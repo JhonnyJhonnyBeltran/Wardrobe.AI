@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Loader2, RotateCw, Star } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Loader2, Star } from 'lucide-react';
 import { haptics } from '@/lib/haptic';
 import { signInWithGoogleNativeOrWeb, initNativeOAuthListener } from '@/lib/auth/nativeOAuth';
 import { useRouter } from 'next/navigation';
@@ -18,7 +18,6 @@ export default function IosNativeLanding() {
 
   const [activeSlide, setActiveSlide] = useState(0);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [isSpinning, setIsSpinning] = useState(false);
   const totalSlides = 5;
 
   // Global deep link listener for OAuth return
@@ -46,13 +45,6 @@ export default function IosNativeLanding() {
     if (activeSlide > 0) {
       setActiveSlide((prev) => prev - 1);
     }
-  };
-
-  const handleQuickSlide = () => {
-    try { haptics.tap(); } catch {}
-    setIsSpinning(true);
-    setTimeout(() => setIsSpinning(false), 500);
-    setActiveSlide((prev) => (prev < totalSlides - 1 ? prev + 1 : 0));
   };
 
   const handleGoogleLogin = async () => {
@@ -88,32 +80,13 @@ export default function IosNativeLanding() {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       style={{
-        paddingTop: 'max(3.75rem, calc(env(safe-area-inset-top, 48px) + 0.5rem))',
+        paddingTop: 'max(2rem, calc(env(safe-area-inset-top, 44px) + 0.25rem))',
         paddingBottom: 'max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem))',
         colorScheme: 'light',
       }}
       className="fixed inset-0 w-screen h-screen bg-white text-zinc-950 flex flex-col justify-between px-4 sm:px-6 z-[999] overflow-hidden select-none"
     >
-      {/* 1. TOP HEADER: Únicamente botón de avance rápido con giro (SIN logo, SIN botón de login) */}
-      <header className="w-full flex items-center justify-end py-1.5 z-20">
-        <motion.button
-          type="button"
-          onClick={handleQuickSlide}
-          whileTap={{ scale: 0.92 }}
-          className="flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-200/90 shadow-xs text-xs font-bold text-zinc-900 transition-all cursor-pointer backdrop-blur-md active:scale-95"
-          aria-label="Deslizar horizontalmente el carrusel"
-        >
-          <span>Deslizar</span>
-          <motion.div
-            animate={{ rotate: isSpinning ? 360 : 0 }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <RotateCw className="w-4 h-4 text-[var(--brand-pink,#FF66C4)]" />
-          </motion.div>
-        </motion.button>
-      </header>
-
-      {/* 2. ATMOSPHERIC BACKDROP AURA */}
+      {/* 1. ATMOSPHERIC BACKDROP AURA */}
       <div
         className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[390px] h-[390px] rounded-full blur-3xl pointer-events-none transition-all duration-700 -z-10 ${
           activeSlide === 0 ? 'bg-pink-300/30' :
@@ -565,6 +538,16 @@ export default function IosNativeLanding() {
                 >
                   ¿Ya tienes cuenta? <span className="font-bold text-zinc-950 underline">Iniciar sesión</span>
                 </Link>
+
+                {/* Botón Atrás para volver al carrusel */}
+                <button
+                  type="button"
+                  onClick={handlePrevSlide}
+                  className="w-full py-1.5 text-center text-xs font-semibold text-zinc-500 hover:text-zinc-900 transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Atrás</span>
+                </button>
               </div>
 
               <p className="mt-4 text-[10px] text-zinc-400">
@@ -577,7 +560,7 @@ export default function IosNativeLanding() {
         </AnimatePresence>
       </div>
 
-      {/* 4. BOTTOM NAVIGATION: 5 DOTS & CONTINUAR BUTTON */}
+      {/* 3. BOTTOM NAVIGATION: 5 DOTS & CONTINUAR / ATRÁS BUTTONS */}
       <footer className="w-full flex flex-col items-center gap-3 z-20">
         {/* Slide Dots */}
         <div className="flex items-center gap-1.5">
@@ -599,16 +582,37 @@ export default function IosNativeLanding() {
           ))}
         </div>
 
-        {/* Big Next Button (Shown on slides 0-3) */}
+        {/* Action Buttons (Shown on slides 0-3) */}
         {activeSlide < totalSlides - 1 && (
-          <button
-            type="button"
-            onClick={handleNextSlide}
-            className="w-full max-w-xs h-13 rounded-full kz-pink-surface text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
-          >
-            <span>Continuar</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="w-full max-w-xs flex items-center gap-2.5">
+            <AnimatePresence>
+              {activeSlide > 0 && (
+                <motion.button
+                  key="landing-back-btn"
+                  type="button"
+                  initial={{ opacity: 0, scale: 0.88, width: 0 }}
+                  animate={{ opacity: 1, scale: 1, width: 'auto' }}
+                  exit={{ opacity: 0, scale: 0.88, width: 0 }}
+                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  onClick={handlePrevSlide}
+                  className="h-13 px-4.5 rounded-full bg-zinc-100 hover:bg-zinc-200 active:scale-95 border border-zinc-200/90 text-zinc-800 font-bold text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
+                  aria-label="Volver a la pantalla anterior"
+                >
+                  <ChevronLeft className="w-4 h-4 text-zinc-700" />
+                  <span>Atrás</span>
+                </motion.button>
+              )}
+            </AnimatePresence>
+
+            <button
+              type="button"
+              onClick={handleNextSlide}
+              className="flex-1 h-13 rounded-full kz-pink-surface text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+            >
+              <span>Continuar</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         )}
       </footer>
     </div>
