@@ -142,31 +142,33 @@ export default function PullToRefresh({
       onTouchCancel={handleTouchCancel}
       className={cn("relative w-full", className)}
     >
-      {/* Inline Pull Indicator directly above the posts */}
+      {/* Inline Pull Indicator directly above the posts - Only the loading gif, no outer circle */}
       <AnimatePresence>
         {(pullDistance > 0 || isRefreshing) && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ 
-              height: isRefreshing ? 44 : Math.min(pullDistance * 0.75, 50),
+              height: isRefreshing ? 48 : Math.min(pullDistance * 0.75, 52),
               opacity: 1 
             }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             className="w-full flex items-center justify-center overflow-hidden pointer-events-none md:hidden py-1"
           >
-            <div className="w-8 h-8 rounded-full bg-[var(--background-secondary)]/95 backdrop-blur-xl border border-[var(--border-color)] shadow-sm flex items-center justify-center">
-              {isRefreshing || isTriggered ? (
-                <LoadingSpinner size="xs" variant="spinner" color="var(--brand-pink)" />
-              ) : (
-                <motion.div
-                  style={{ rotate: progress * 180 }}
-                  className="text-[var(--foreground-secondary)]"
-                >
-                  <ArrowDown className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                </motion.div>
-              )}
-            </div>
+            {isRefreshing || isTriggered ? (
+              <img
+                src="/loading-spinner.gif"
+                alt="Cargando..."
+                className="w-7 h-7 object-contain select-none"
+              />
+            ) : (
+              <motion.div
+                style={{ rotate: progress * 180 }}
+                className="text-[var(--brand-pink,#FF66C4)] flex items-center justify-center"
+              >
+                <ArrowDown className="w-5 h-5 text-[var(--brand-pink,#FF66C4)]" strokeWidth={2.2} />
+              </motion.div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

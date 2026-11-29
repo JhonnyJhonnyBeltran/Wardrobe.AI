@@ -829,9 +829,6 @@ export default function ClosetPage() {
             <KloeHeroBanner />
           </div>
 
-          {/* Progress / Tutorial Bar (disappears permanently at 100%) */}
-          <ProfileProgressBar />
-
           {/* Clear Section Tabs Divider */}
           <div className="flex items-center border-b border-[var(--border-color)]/60 pt-1">
             {([

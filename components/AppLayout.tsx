@@ -57,18 +57,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
       {/* Main Content */}
       <main className={`flex-1 min-w-0 relative overflow-x-hidden ${hideTabBar ? 'pb-0' : 'pb-28 md:pb-0'}`}>
         <AuthGuard>
-          <AnimatePresence initial={false} mode="popLayout">
-            <motion.div
-              key={pathname}
-              initial={{ opacity: 0.96, x: 16 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0.96, x: -16 }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full min-h-full"
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          {children}
         </AuthGuard>
       </main>
 

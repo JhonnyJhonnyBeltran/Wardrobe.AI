@@ -53,7 +53,7 @@ export default function ProfilePage() {
   const { user } = useUser();
   const { t } = useTranslation();
   const router = useRouter();
-  const { openFolderModal, setCreateMenuOpen, refetchTrigger } = useUiStore();
+  const { openFolderModal, setCreateMenuOpen, refetchTrigger, setTabBarHidden } = useUiStore();
   
   // Connect to persistent in-memory Profile Store
   const {
@@ -84,6 +84,16 @@ export default function ProfilePage() {
   const [folderToDelete, setFolderToDelete] = useState<SaveFolder | null>(null);
   const [isDeletingFolder, setIsDeletingFolder] = useState(false);
   const [showAvatarModal, setShowAvatarModal] = useState(false);
+
+  // Hide TabBar when viewing profile photo in fullscreen
+  useEffect(() => {
+    if (showAvatarModal) {
+      setTabBarHidden(true);
+    } else {
+      setTabBarHidden(false);
+    }
+    return () => setTabBarHidden(false);
+  }, [showAvatarModal, setTabBarHidden]);
 
   const postsObserverRef = useRef<HTMLDivElement | null>(null);
   const savedObserverRef = useRef<HTMLDivElement | null>(null);
@@ -443,8 +453,7 @@ export default function ProfilePage() {
               </Link>
             </div>
 
-            {/* Profile & Closet Completeness Progress Bar */}
-            <ProfileProgressBar />
+            {/* Profile Content */}
 
             {/* Smart Taste Discovery Banner */}
             <DiscoveredStyleBanner />

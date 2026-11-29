@@ -4541,3 +4541,26 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
   - Suprimida la barra de navegación simulada con cuadros grises y el botón tosco de "Reintentar".
   - Integrada la barra de navegación real de la aplicación con los iconos Apple oficiales (Inicio, Buscar, logo central Klózet en rosa, Notificaciones y Perfil).
   - Integrado botón de acción "Recargar" sutil en la cabecera superior junto al logo oficial de Klózet, que recarga la aplicación en un toque limpio mediante `window.location.reload()`.
+
+
+---
+
+## 113. Eliminación de Barra Rosa Superior, Corrección de Crash removeChild, Navbar Animado con Cápsula Spring, Ocultación de Navbar en Avatar y Pull-to-Refresh con Solo GIF (Noviembre 2026)
+
+### 1. Eliminación Definitiva de la Barra Rosa Superior (`ProfileProgressBar`)
+- **Diagnóstico**: La barra superior "3/6 Primeros pasos" procedía del componente `ProfileProgressBar` incrustado en `app/(app)/closet/page.tsx` y `app/(app)/profile/page.tsx`. Además, ejecutaba llamadas `HEAD` a `items` que arrojaban errores 404 en la consola DevTools.
+- **Solución**: Se suprimieron las llamadas en `closet/page.tsx` y `profile/page.tsx`, y `components/Profile/ProfileProgressBar.tsx` se configuró para devolver estrictamente `null`. Desaparece por completo la barra rosa superior.
+
+### 2. Corrección del Crash `removeChild` y Navegación Bloqueada (`components/AppLayout.tsx`)
+- **Causa Raíz Revelada por la Consola**: La consola de DevTools arrojaba `Uncaught TypeError: Cannot read properties of null (reading 'removeChild')`. Esto ocurría porque `AnimatePresence` envolvía `{children}` en `AppLayout.tsx`. Al navegar, Framer Motion intentaba ejecutar `removeChild` sobre un nodo DOM que Next.js App Router ya había desmontado de su árbol de fibras, abortando la transición de React en el primer toque y forzando al usuario a pulsar una segunda vez.
+- **Solución**: Se eliminó `AnimatePresence` alrededor de `{children}` en `AppLayout.tsx`. Next.js gestiona ahora el montaje y desmontaje de páginas de forma nativa sin desincronización del DOM, resolviendo al 100% los bloqueos en el primer clic.
+
+### 3. Navbar con Animación Fluida Apple y Selección Optimista (`components/TabBar.tsx`)
+- **Cápsula Activa con Física Spring**: Implementado `motion.div layoutId="tabBarActiveCapsule"` con `type: 'spring', stiffness: 480, damping: 32`. Al pulsar cualquier pestaña, la cápsula de selección se desliza con suavidad de una pestaña a otra.
+- **Respuesta Táctil Inmediata**: Los iconos ejecutan microanimación elástica `scale: [1, 1.18, 1]` y `y: -1` al activarse. Se usa estado optimista (`optimisticTab`) y `router.push(tab.href)` directo, reflejando el cambio visual en 0ms y navegando en el primer toque.
+
+### 4. Ocultación del Navbar al Ver Foto de Perfil (`app/(app)/profile/page.tsx`)
+- Se enlazó el estado de apertura del visor de foto de perfil (`showAvatarModal`) con `setTabBarHidden(true)` de `useUiStore`. Al abrir el modal de avatar en pantalla completa, el `<TabBar />` se oculta por completo y se restaura automáticamente al cerrarlo.
+
+### 5. Pull-to-Refresh en Feed sin Círculo Exterior (`components/PullToRefresh.tsx`)
+- En `components/PullToRefresh.tsx` se retiró el contenedor circular (`rounded-full bg-[var(--background-secondary)] border shadow-sm`), dejando únicamente la animación del GIF `/loading-spinner.gif` limpio y sin adornos al recargar, con la flecha rosa de arrastre al estirar.
