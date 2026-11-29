@@ -444,6 +444,21 @@ export default function SettingsPage() {
                         </Card>
                     </Link>
 
+                    <Link href="/widgets">
+                        <Card className="p-5 mb-4 cursor-pointer hover:border-[var(--brand-pink)]/40 transition-all group">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-[var(--brand-pink)]/10 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                                    <LayoutGrid className="w-5 h-5 text-[var(--brand-pink)]" />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-[var(--foreground)]">Widgets de iOS</div>
+                                    <div className="text-xs text-[var(--foreground-tertiary)]">Personaliza y previsualiza los widgets para la pantalla de inicio de tu iPhone</div>
+                                </div>
+                                <ChevronLeft className="w-5 h-5 text-[var(--foreground-tertiary)] rotate-180 group-hover:text-[var(--brand-pink)] transition-colors shrink-0" />
+                            </div>
+                        </Card>
+                    </Link>
+
                     {/* Ajustes generales */}
                     <Card className="p-5 mb-4">
                         <div className="flex items-center gap-3 mb-4">

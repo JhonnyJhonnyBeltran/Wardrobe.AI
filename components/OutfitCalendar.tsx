@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
-import { ChevronLeft, ChevronRight, CalendarDays, X, Plus, Trash2, Shirt, Search, Heart, Edit2, Sun, Cloud, CloudRain, CloudSnow, MapPin, ArrowLeftRight, Lock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, X, Plus, Trash2, Shirt, Search, Heart, Edit2, Sun, Cloud, CloudRain, CloudSnow, MapPin, ArrowLeftRight, Lock, LayoutGrid } from 'lucide-react';
+import Link from 'next/link';
 import type { DailyWeatherEntry, WeatherCondition } from '@/app/api/weather/route';
 import { supabase } from '@/lib/supabase/client';
 import { useUser } from '@/store';
@@ -589,10 +590,20 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
                   <Shirt className="w-6 h-6 text-[var(--brand-pink)]" />
                   Outfit de Hoy
                 </h3>
-                <Button onClick={() => setSelectedDate(new Date())} variant="outline" size="sm" className="rounded-full border-[var(--brand-pink)] text-[var(--brand-pink)] hover:bg-[var(--brand-pink)] hover:text-white transition-colors">
-                  <Edit2 className="w-4 h-4 mr-1" />
-                  Modificar
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/widgets"
+                    className="p-2 rounded-full border border-[var(--border-color)] bg-[var(--background-secondary)] text-[var(--foreground-secondary)] hover:text-[var(--brand-pink)] hover:border-[var(--brand-pink)]/40 transition-colors"
+                    title="Ver widgets de iOS"
+                    aria-label="Widgets de iOS"
+                  >
+                    <LayoutGrid className="w-4 h-4" />
+                  </Link>
+                  <Button onClick={() => setSelectedDate(new Date())} variant="outline" size="sm" className="rounded-full border-[var(--brand-pink)] text-[var(--brand-pink)] hover:bg-[var(--brand-pink)] hover:text-white transition-colors">
+                    <Edit2 className="w-4 h-4 mr-1" />
+                    Modificar
+                  </Button>
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
                 {todayOutfits.map((outfit) => renderAssignedOutfitCard(outfit))}
@@ -617,8 +628,8 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
             </button>
           </div>
 
-          {/* City Weather Trigger below Month (mobile, and desktop when no Today Outfit card) */}
-          <div className={`flex items-center justify-center mb-4 ${todayOutfits.length > 0 ? 'lg:hidden' : ''}`}>
+          {/* City Weather Trigger & Widgets below Month (mobile, and desktop when no Today Outfit card) */}
+          <div className={`flex items-center justify-center gap-2 mb-4 ${todayOutfits.length > 0 ? 'lg:hidden' : ''}`}>
             <button
               type="button"
               onClick={() => {
@@ -626,7 +637,7 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
                 setWeatherError(null);
                 setShowCityModal(true);
               }}
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--card-bg)] border border-[var(--border-color)] hover:border-[var(--brand-pink)]/45 text-xs font-semibold text-[var(--foreground)] shadow-xs transition-all cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--card-bg)] border border-[var(--border-color)] hover:border-[var(--brand-pink)]/45 text-xs font-semibold text-[var(--foreground)] shadow-xs transition-all cursor-pointer active:scale-95"
             >
               <MapPin className="w-4 h-4 text-[var(--brand-pink)] shrink-0" />
               {weatherCity ? (
@@ -644,6 +655,14 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
                 <span className="text-[var(--foreground-secondary)]">Añadir ciudad</span>
               )}
             </button>
+            <Link
+              href="/widgets"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--card-bg)] border border-[var(--border-color)] hover:border-[var(--brand-pink)]/45 text-xs font-semibold text-[var(--foreground)] hover:text-[var(--brand-pink)] shadow-xs transition-all cursor-pointer active:scale-95"
+              aria-label="Widgets de iOS"
+            >
+              <LayoutGrid className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
+              <span>Widgets</span>
+            </Link>
           </div>
 
           {/* Calendar Grid */}
