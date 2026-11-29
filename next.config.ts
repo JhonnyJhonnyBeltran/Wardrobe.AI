@@ -61,6 +61,19 @@ const nextConfig: NextConfig = {
 
   headers: async () => [
     {
+      source: '/:path*.(png|jpg|jpeg|gif|webp|svg|ico)',
+      headers: [
+        {
+          key: 'Access-Control-Allow-Origin',
+          value: '*',
+        },
+        {
+          key: 'Cross-Origin-Resource-Policy',
+          value: 'cross-origin',
+        },
+      ],
+    },
+    {
       source: '/(.*)',
       headers: [
         {
