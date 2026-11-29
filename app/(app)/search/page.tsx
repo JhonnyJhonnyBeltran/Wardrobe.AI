@@ -1081,41 +1081,6 @@ export default function SearchPage() {
         )}
       </div>
     </PullToRefresh>
-
-    <style jsx global>{`
-        .search-input-no-outline {
-          outline: none !important;
-          border: none !important;
-          box-shadow: none !important;
-        }
-        .search-input-no-outline:focus-visible,
-        .search-input-no-outline:focus {
-          outline: none !important;
-          border: none !important;
-          box-shadow: none !important;
-        }
-        .masonry-grid {
-          column-count: 2;
-          column-gap: 0.5rem;
-        }
-        @media (min-width: 768px) {
-          .masonry-grid {
-            column-count: 3;
-            column-gap: 1rem;
-          }
-        }
-        @media (min-width: 1024px) {
-          .masonry-grid {
-            column-count: 4;
-            column-gap: 1rem;
-          }
-        }
-        @media (min-width: 1440px) {
-          .masonry-grid {
-            column-count: 5;
-          }
-        }
-      `}</style>
     </div>
   );
 }

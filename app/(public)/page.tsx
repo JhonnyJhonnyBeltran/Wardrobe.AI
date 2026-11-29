@@ -214,16 +214,16 @@ export default function LandingPage() {
             <Image 
               src="/landing/klozet-nombre-grande.png" 
               alt="Klozet" 
-              width={120} 
-              height={38} 
-              className="h-6 sm:h-8 w-auto object-contain" 
+              width={145} 
+              height={46} 
+              className="h-8 sm:h-10 w-auto object-contain" 
               priority
             />
           </Link>
         </div>
 
         {/* Right: Language Selector + Auth Buttons */}
-        <div className="pointer-events-auto flex items-center gap-2 sm:gap-3">
+        <div className="pointer-events-auto flex items-center gap-2.5 sm:gap-4">
           {/* Subtle Apple Glass Language Switcher (Always accessible) */}
           <div className="relative pointer-events-auto">
             <button
@@ -232,13 +232,13 @@ export default function LandingPage() {
                 setIsLangMenuOpen((prev) => !prev);
                 triggerHaptic('light');
               }}
-              className="h-8 px-2.5 rounded-full bg-white/90 backdrop-blur-md border border-zinc-200/90 shadow-xs hover:border-zinc-300 flex items-center gap-1.5 text-xs font-semibold text-zinc-800 hover:text-black transition-all active:scale-95 cursor-pointer"
+              className="h-9 sm:h-10 px-3 sm:px-3.5 rounded-full bg-white/90 backdrop-blur-md border border-zinc-200/90 shadow-xs hover:border-zinc-300 flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-zinc-800 hover:text-black transition-all active:scale-95 cursor-pointer"
               aria-label="Seleccionar idioma"
               title="Language"
             >
-              <Globe className="w-3.5 h-3.5 text-zinc-600" />
-              <span className="uppercase text-[11px] font-bold tracking-wide">{language}</span>
-              <ChevronDown className={`w-3 h-3 text-zinc-400 transition-transform duration-200 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
+              <Globe className="w-4 h-4 text-zinc-600" />
+              <span className="uppercase text-xs font-bold tracking-wide">{language}</span>
+              <ChevronDown className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-200 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {isLangMenuOpen && (
@@ -276,29 +276,29 @@ export default function LandingPage() {
           </div>
 
           {/* Auth Buttons (Hidden gracefully on the final frame where big CTAs live) */}
-          <div className={`flex items-center gap-1.5 sm:gap-3 transition-opacity duration-300 ${currentFrame === 4 ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+          <div className={`flex items-center gap-2 sm:gap-3.5 transition-opacity duration-300 ${currentFrame === 4 ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
             {user ? (
               <Link 
                 href="/closet" 
-                className="px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold bg-[var(--brand-pink,#FF66C4)] text-white hover:opacity-95 transition-all shadow-sm active:scale-95 flex items-center gap-1 sm:gap-1.5"
+                className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-xs sm:text-base font-bold bg-[var(--brand-pink,#FF66C4)] text-white hover:opacity-95 transition-all shadow-sm active:scale-95 flex items-center gap-1.5"
               >
                 <span>{t.myCloset}</span>
-                <ArrowRight className="w-3.5 h-3.5 text-white" />
+                <ArrowRight className="w-4 h-4 text-white" />
               </Link>
             ) : (
               <>
                 <Link 
                   href="/auth" 
-                  className="px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold text-zinc-950 hover:text-black bg-white backdrop-blur-md border border-zinc-200 shadow-sm transition-all active:scale-95"
+                  className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-base font-bold text-zinc-950 hover:text-black bg-white backdrop-blur-md border border-zinc-200 shadow-sm transition-all active:scale-95"
                 >
                   {t.login}
                 </Link>
                 <Link 
                   href="/auth" 
-                  className="px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold bg-[var(--brand-pink,#FF66C4)] text-white hover:opacity-95 transition-all shadow-sm active:scale-95 flex items-center gap-1"
+                  className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-xs sm:text-base font-bold bg-[var(--brand-pink,#FF66C4)] text-white hover:opacity-95 transition-all shadow-sm active:scale-95 flex items-center gap-1.5"
                 >
                   <span>{t.register}</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-white" />
+                  <ArrowRight className="w-4 h-4 text-white" />
                 </Link>
               </>
             )}
@@ -1285,19 +1285,6 @@ export default function LandingPage() {
 
         </AnimatePresence>
       </main>
-
-      {/* Floating Bouncing Down Arrow (No Pill, Never Overlaps CTA) */}
-      {currentFrame < totalFrames - 1 && (
-        <motion.button
-          onClick={nextFrame}
-          aria-label={t.aria_next}
-          animate={{ y: [0, 7, 0] }}
-          transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-          className="fixed bottom-2.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 p-2 text-zinc-400 hover:text-zinc-900 transition-colors cursor-pointer pointer-events-auto"
-        >
-          <ChevronDown className="w-6 h-6 stroke-[2.2]" />
-        </motion.button>
-      )}
     </div>
   );
 }

@@ -12,6 +12,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Home, Search, Heart, UserRound } from 'lucide-react';
@@ -70,14 +71,14 @@ export default function TabBar() {
     return getBadgeCount(labelKey) > 0 && labelKey !== 'search';
   };
 
-  const handleTabClick = (href: string) => {
+  const handleTabClick = (e: React.MouseEvent, href: string) => {
     if (href !== pathname) {
       setOptimisticTab(href);
       try {
         triggerHaptic('medium');
       } catch {}
-      router.push(href);
     } else {
+      e.preventDefault();
       try {
         triggerHaptic('light');
       } catch {}
@@ -105,10 +106,11 @@ export default function TabBar() {
               (tab.href !== '/feed' && effectivePath.startsWith(tab.href + '/'));
 
             return (
-              <button
+              <Link
                 key={tab.href}
-                type="button"
-                onClick={() => handleTabClick(tab.href)}
+                href={tab.href}
+                prefetch={true}
+                onClick={(e) => handleTabClick(e, tab.href)}
                 aria-label={t.nav[tab.labelKey]}
                 className="relative flex-1 flex justify-center items-center h-full group touch-manipulation z-10 cursor-pointer"
               >
@@ -160,7 +162,7 @@ export default function TabBar() {
                     </motion.div>
                   )}
                 </div>
-              </button>
+              </Link>
             );
           })}
         </div>

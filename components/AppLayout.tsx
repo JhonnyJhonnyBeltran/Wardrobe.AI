@@ -144,7 +144,6 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
       {/* Global Modals */}
       <SaveModal />
-      <GuidedTourModal />
       <PremiumModal />
 
       {/* Global Save Toast */}

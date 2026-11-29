@@ -828,30 +828,6 @@ export default function ProfilePage() {
         name={user?.name || undefined}
         username={user?.username || undefined}
       />
-
-      <style jsx global>{`
-        .profile-masonry-grid {
-          column-count: 2;
-          column-gap: 10px;
-        }
-        @media (min-width: 640px) {
-          .profile-masonry-grid {
-            column-count: 3;
-            column-gap: 14px;
-          }
-        }
-        @media (min-width: 768px) {
-          .profile-masonry-grid {
-            column-count: 3;
-            column-gap: 16px;
-          }
-        }
-        .break-inside-avoid {
-          break-inside: avoid;
-          page-break-inside: avoid;
-          -webkit-column-break-inside: avoid;
-        }
-      `}</style>
     </div>
   );
 }

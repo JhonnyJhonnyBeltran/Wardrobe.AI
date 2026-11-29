@@ -443,36 +443,6 @@ export default function FeedPage() {
           )}
         </div>
       </PullToRefresh>
-
-      <style jsx global>{`
-        .masonry-grid {
-          column-count: 2;
-          column-gap: 10px;
-        }
-        @media (min-width: 768px) {
-          .masonry-grid {
-            column-count: 3;
-            column-gap: 16px;
-          }
-        }
-        @media (min-width: 1024px) {
-          .masonry-grid {
-            column-count: 4;
-            column-gap: 20px;
-          }
-        }
-        @media (min-width: 1280px) {
-          .masonry-grid {
-            column-count: 5;
-            column-gap: 24px;
-          }
-        }
-        .break-inside-avoid {
-          break-inside: avoid;
-          page-break-inside: avoid;
-          -webkit-column-break-inside: avoid;
-        }
-      `}</style>
     </div>
   );
 }

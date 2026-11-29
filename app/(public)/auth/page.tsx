@@ -16,6 +16,7 @@ import {
     XCircle,
     Loader2,
     ArrowLeft,
+    ChevronLeft,
 } from 'lucide-react';
 import { Button } from '@/components';
 import { useAuth } from '@/lib/hooks/useAuth';
@@ -474,7 +475,7 @@ export default function AuthPage() {
             style={{ colorScheme: 'light' }}
             className="relative min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-white text-black overflow-x-hidden selection:bg-[#FF66C4] selection:text-white antialiased"
         >
-            {/* Top Return Pill with iOS safe area inset (placed well below status bar/Dynamic Island) */}
+            {/* Top Return Pill with Apple HIG alignment and safe area support */}
             <button
                 type="button"
                 onClick={() => {
@@ -485,14 +486,10 @@ export default function AuthPage() {
                         router.push('/');
                     }
                 }}
-                style={{
-                    top: 'max(4.25rem, calc(env(safe-area-inset-top, 54px) + 1rem))',
-                    left: 'max(1.25rem, calc(env(safe-area-inset-left, 0px) + 1rem))',
-                }}
-                className="fixed z-50 min-h-[44px] px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-[#F2F2F7] hover:bg-[#E5E5EA] border border-black/[0.08] text-black shadow-xs transition-all flex items-center gap-1.5 active:scale-[0.96] touch-manipulation cursor-pointer"
+                className="fixed top-[max(1rem,env(safe-area-inset-top,1rem))] left-[max(1rem,env(safe-area-inset-left,1rem))] z-50 min-h-[44px] px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.12] text-zinc-900 dark:text-white shadow-sm hover:shadow transition-all flex items-center gap-1.5 active:scale-95 touch-manipulation cursor-pointer"
             >
-                <ArrowLeft className="w-4 h-4 text-black" />
-                <span>Inicio</span>
+                <ChevronLeft className="w-4 h-4 text-zinc-800 dark:text-zinc-200" />
+                <span>Atrás</span>
             </button>
 
             <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-[max(6rem,calc(env(safe-area-inset-top,54px)+2.5rem))] lg:pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] my-auto">

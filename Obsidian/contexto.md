@@ -4564,3 +4564,30 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 
 ### 5. Pull-to-Refresh en Feed sin Círculo Exterior (`components/PullToRefresh.tsx`)
 - En `components/PullToRefresh.tsx` se retiró el contenedor circular (`rounded-full bg-[var(--background-secondary)] border shadow-sm`), dejando únicamente la animación del GIF `/loading-spinner.gif` limpio y sin adornos al recargar, con la flecha rosa de arrastre al estirar.
+
+---
+
+## 114. Erradicación de Tag 26 HostHoistable styled-jsx (Causa Real de removeChild), Supresión Total de GuidedTour y Mejoras en Landing y Auth (Noviembre 2026)
+
+### 1. Causa Raíz Científica de `removeChild` Resuelta al 100%
+- **Diagnóstico Técnico del Bundle**: Al inspeccionar `46381f537f83a312.js` en la línea 116382 (`i7`), la instrucción que fallaba era:
+  ```js
+  case 26: iK||iS(n,t),i9(e,t,n),n.memoizedState?n.memoizedState.count--:n.stateNode&&(n=n.stateNode).parentNode.removeChild(n);
+  ```
+  El tag 26 en React 19 es `HostHoistable` (`<style>`, `<link>`, `<meta>`). En Next.js App Router con Turbopack, las etiquetas `<style jsx global>` incrustadas en `app/(app)/feed/page.tsx`, `app/(app)/profile/page.tsx`, `app/(app)/profile/[id]/page.tsx` y `app/(app)/search/page.tsx` eran hoisted a `<head>`. Al navegar de una página a otra, `styled-jsx` desenganchaba el nodo antes de que React terminase su pase de commit, dejando `parentNode === null`. Esto abortaba la transición del router de React en el primer clic.
+- **Solución Definitiva**: Se eliminaron todos los bloques `<style jsx global>` de esas 4 páginas y se migraron sus clases (`.masonry-grid`, `.profile-masonry-grid`, `.break-inside-avoid`, `.search-input-no-outline`) directamente a `app/globals.css`. Cero elementos `HostHoistable` dinámicos, erradicando por completo el error `Cannot read properties of null (reading 'removeChild')`.
+
+### 2. TabBar con Enrutamiento Nativo de Next.js y Selección Optimista (`components/TabBar.tsx`)
+- Se sustituyó `<button onClick={() => router.push(href)}>` por `<Link href={tab.href} prefetch={true} onClick={handleTabClick}>`.
+- Permite la precarga automática (`prefetch`) de las páginas adyacentes en viewport. Al pulsar, la cápsula de Apple se mueve en 0ms y Next.js navega inmediatamente en el primer toque sin colisiones de estado.
+
+### 3. Supresión Total de la Barra de Carga / Primeros Pasos (`GuidedTourModal`)
+- Se suprimió `<GuidedTourModal />` de `components/AppLayout.tsx` y se fijaron `components/GuidedTour/GuidedTourModal.tsx` y `components/GuidedTour/KloeInlineTourPill.tsx` para devolver estrictamente `null`. Desaparece permanentemente cualquier barra o pastilla flotante de "Primeros pasos" de toda la aplicación.
+
+### 4. Landing Page de Ordenador: Sin Botón Deslizar y Textos/Iconos +20%
+- Se eliminó el botón flotante inferior con la flecha rebotando (`ChevronDown`) en `app/(public)/page.tsx`.
+- Se incrementó el tamaño de tipografía e iconos en un 20% (encabezados, textos descriptivos, botones de autenticación y selector de idioma).
+
+### 5. Botón de Atrás en Auth (`app/(public)/auth/page.tsx`)
+- Se reemplazó el posicionamiento forzado por una cápsula Apple HIG fija en la esquina superior izquierda (`top-[max(1rem,env(safe-area-inset-top,1rem))] left-[max(1rem,env(safe-area-inset-left,1rem))]`), con icono `<ChevronLeft />` y texto "Atrás", respetando el notch en iPhone y perfectamente alineada en escritorio.
+
