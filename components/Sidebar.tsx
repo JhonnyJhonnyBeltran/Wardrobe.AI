@@ -39,7 +39,13 @@ export default function Sidebar() {
       icon: <Heart />,
       action: (e) => {
         e?.preventDefault();
-        setShowNotifications(prev => !prev);
+        setShowNotifications(prev => {
+          const next = !prev;
+          if (next) {
+            useRealtimeStore.getState().markActivityAsViewed();
+          }
+          return next;
+        });
       }
     },
     { href: '/profile', labelKey: 'profile', icon: <UserRound /> },

@@ -41,6 +41,22 @@ export function RealtimeProvider({
           console.warn('[ServiceWorker] Registration failed:', err);
         });
     }
+
+    // Native Capacitor Local Notifications Click Listener (iOS & Android)
+    if (typeof window !== 'undefined') {
+      import('@capacitor/core').then(({ Capacitor }) => {
+        if (Capacitor.isNativePlatform()) {
+          import('@capacitor/local-notifications').then(({ LocalNotifications }) => {
+            LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
+              const url = action.notification.extra?.url || '/notifications';
+              if (url && typeof window !== 'undefined') {
+                window.location.href = url;
+              }
+            });
+          }).catch(() => {});
+        }
+      }).catch(() => {});
+    }
   }, []);
 
   // Initialize periodic 3-hour smart reminders
@@ -85,10 +101,8 @@ export function RealtimeProvider({
 
   // Auto-request desktop/mobile notification permission if setting is on and user is authenticated
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window && user) {
-      if (Notification.permission === 'default' && settings.popupToasts) {
-        requestSystemNotificationPermission().catch(() => {});
-      }
+    if (typeof window !== 'undefined' && user && settings.popupToasts) {
+      requestSystemNotificationPermission().catch(() => {});
     }
   }, [user, settings.popupToasts]);
 

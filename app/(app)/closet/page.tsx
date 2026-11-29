@@ -1155,10 +1155,10 @@ export default function ClosetPage() {
 
       </main>
 
-      {/* FAB stack: Filter + Add — hidden until active tab has items/outfits */}
-      {!showAddModal && !selectedItem && !selectedOutfit && (
+      {/* FAB stack: Filter + Add — hidden until active tab has items/outfits (never in calendar) */}
+      {!showAddModal && !selectedItem && !selectedOutfit && activeTab !== 'calendar' && (
         (activeTab === 'items' && items.length > 0) ||
-        ((activeTab === 'outfits' || activeTab === 'calendar') && outfits.length > 0)
+        (activeTab === 'outfits' && outfits.length > 0)
       ) && (
         <div className={`fixed right-6 z-[4990] flex flex-col items-end gap-3 transition-all duration-300 ${
           selectionMode 
@@ -1166,54 +1166,50 @@ export default function ClosetPage() {
             : 'bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom,0px)+36px)]'
         } md:bottom-[42px]`}>
           {/* Desktop Select Button */}
-          {activeTab !== 'calendar' && (
-            <motion.button
-              whileTap={{ scale: 0.97 }}
-              transition={{ duration: 0.08, ease: 'easeOut' }}
-              onClick={() => {
-                if (selectionMode) {
-                  setSelectionMode(false);
-                  setSelectedIds(new Set());
-                } else {
-                  setSelectionMode(true);
-                }
-              }}
-              className={`h-12 px-5 rounded-full hidden md:flex items-center justify-center gap-2 transition-all cursor-pointer touch-manipulation ${
-                selectionMode
-                  ? 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 shadow-md'
-                  : 'kz-pink-surface text-white border border-white/25 hover:scale-[1.03]'
-              }`}
-              aria-label={selectionMode ? 'Cancelar selección' : 'Seleccionar prendas'}
-            >
-              <Check className={`w-5 h-5 flex-shrink-0 ${selectionMode ? 'text-white dark:text-zinc-950' : 'text-white'}`} strokeWidth={2.5} />
-              <span className="text-sm font-bold whitespace-nowrap">
-                {selectionMode ? 'Cancelar' : 'Seleccionar'}
-              </span>
-            </motion.button>
-          )}
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            transition={{ duration: 0.08, ease: 'easeOut' }}
+            onClick={() => {
+              if (selectionMode) {
+                setSelectionMode(false);
+                setSelectedIds(new Set());
+              } else {
+                setSelectionMode(true);
+              }
+            }}
+            className={`h-12 px-5 rounded-full hidden md:flex items-center justify-center gap-2 transition-all cursor-pointer touch-manipulation ${
+              selectionMode
+                ? 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 shadow-md'
+                : 'kz-pink-surface text-white border border-white/25 hover:scale-[1.03]'
+            }`}
+            aria-label={selectionMode ? 'Cancelar selección' : 'Seleccionar prendas'}
+          >
+            <Check className={`w-5 h-5 flex-shrink-0 ${selectionMode ? 'text-white dark:text-zinc-950' : 'text-white'}`} strokeWidth={2.5} />
+            <span className="text-sm font-bold whitespace-nowrap">
+              {selectionMode ? 'Cancelar' : 'Seleccionar'}
+            </span>
+          </motion.button>
 
           {/* Search / Filter Button */}
-          {activeTab !== 'calendar' && (
-            <motion.button
-              whileTap={{ scale: 0.97 }}
-              transition={{ duration: 0.08, ease: 'easeOut' }}
-              onClick={() => setShowFilters(prev => !prev)}
-              className="h-12 min-w-[48px] px-0 md:px-5 rounded-full kz-pink-surface border border-white/25 flex items-center justify-center gap-2 text-white transition-all cursor-pointer relative touch-manipulation"
-              aria-label="Buscar y filtrar"
-            >
-              <Search className="w-5 h-5 flex-shrink-0" strokeWidth={2.4} />
-              <span className="hidden md:block text-sm font-bold whitespace-nowrap pr-0.5">
-                Filtrar
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            transition={{ duration: 0.08, ease: 'easeOut' }}
+            onClick={() => setShowFilters(prev => !prev)}
+            className="h-12 min-w-[48px] px-0 md:px-5 rounded-full kz-pink-surface border border-white/25 flex items-center justify-center gap-2 text-white transition-all cursor-pointer relative touch-manipulation"
+            aria-label="Buscar y filtrar"
+          >
+            <Search className="w-5 h-5 flex-shrink-0" strokeWidth={2.4} />
+            <span className="hidden md:block text-sm font-bold whitespace-nowrap pr-0.5">
+              Filtrar
+            </span>
+            {activeFilterCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 text-[10px] font-bold flex items-center justify-center border-2 border-[var(--background)] shadow-sm">
+                {activeFilterCount}
               </span>
-              {activeFilterCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 text-[10px] font-bold flex items-center justify-center border-2 border-[var(--background)] shadow-sm">
-                  {activeFilterCount}
-                </span>
-              )}
-            </motion.button>
-          )}
+            )}
+          </motion.button>
 
-          {/* Action Button: Nueva Prenda / Nuevo Outfit / Añadir outfit para hoy (Oculto al abrir filtros) */}
+          {/* Action Button: Nueva Prenda / Nuevo Outfit (Oculto al abrir filtros) */}
           <AnimatePresence>
             {!showFilters && (
               <motion.button
@@ -1228,18 +1224,14 @@ export default function ClosetPage() {
                     setShowAddModal(true);
                   } else if (activeTab === 'outfits') {
                     router.push('/create');
-                  } else if (activeTab === 'calendar') {
-                    if (typeof window !== 'undefined') {
-                      window.dispatchEvent(new CustomEvent('klozet:calendar_add_today'));
-                    }
                   }
                 }}
                 className="h-12 min-w-[48px] px-0 md:px-5 rounded-full kz-pink-surface border border-white/25 flex items-center justify-center gap-2 text-white transition-all cursor-pointer group"
-                aria-label={activeTab === 'items' ? 'Nueva Prenda' : activeTab === 'outfits' ? 'Nuevo Outfit' : 'Añadir outfit para hoy'}
+                aria-label={activeTab === 'items' ? 'Nueva Prenda' : 'Nuevo Outfit'}
               >
                 <Plus className="w-5 h-5 flex-shrink-0" strokeWidth={2.5} />
                 <span className="hidden md:block text-sm font-bold whitespace-nowrap pr-0.5">
-                  {activeTab === 'items' ? 'Nueva Prenda' : activeTab === 'outfits' ? 'Nuevo Outfit' : 'Añadir outfit para hoy'}
+                  {activeTab === 'items' ? 'Nueva Prenda' : 'Nuevo Outfit'}
                 </span>
               </motion.button>
             )}

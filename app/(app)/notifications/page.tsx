@@ -15,6 +15,10 @@ import { useRealtimeStore } from '@/store/realtimeStore';
 export default function NotificationsPage() {
   const router = useRouter();
 
+  useEffect(() => {
+    useRealtimeStore.getState().markActivityAsViewed();
+  }, []);
+
   const swipeHandlers = useSwipe({
     onSwipeRight: () => router.push('/closet'),
     onSwipeLeft: () => router.push('/profile')

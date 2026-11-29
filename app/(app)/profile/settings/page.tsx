@@ -36,6 +36,9 @@ import {
     ExternalLink,
     X,
     Loader2,
+    Eye,
+    EyeOff,
+    Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { resetRevenueCatUser } from '@/lib/revenuecat/client';
@@ -101,6 +104,8 @@ export default function SettingsPage() {
     // Password state
     const [showPasswordModal, setShowPasswordModal] = useState(false);
     const [newPassword, setNewPassword] = useState('');
+    const [showOldPassword, setShowOldPassword] = useState(false);
+    const [showNewPassword, setShowNewPassword] = useState(false);
     const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
     useEffect(() => {
@@ -377,22 +382,13 @@ export default function SettingsPage() {
                             </div>
 
                             {/* Right action */}
-                            {!isPro ? (
+                            {!isPro && (
                                 <button
                                     onClick={() => openPremiumModal('yearly')}
                                     className="px-4 py-2 rounded-full kz-pink-surface border border-white/25 text-white text-xs font-bold shrink-0 hover:scale-[1.03] active:scale-[0.97] transition-all cursor-pointer shadow-sm"
                                 >
                                     Mejorar
                                 </button>
-                            ) : (
-                                <Link
-                                    href="/premium"
-                                    className="flex items-center gap-1 text-xs font-semibold text-[var(--foreground-secondary)] hover:text-[var(--brand-pink)] px-3.5 py-1.5 rounded-full bg-[var(--background-secondary)] border border-[var(--border-color)] hover:border-[var(--brand-pink)] transition-all shrink-0 cursor-pointer"
-                                    title="Ver ventajas"
-                                >
-                                    <span>Ventajas</span>
-                                    <ChevronRight className="w-3.5 h-3.5" />
-                                </Link>
                             )}
                         </div>
 
@@ -591,25 +587,27 @@ export default function SettingsPage() {
                     </Card>
 
                     {/* Seguridad */}
-                    <Card className="p-5 mb-4">
-                        <div className="flex items-center gap-3 mb-4">
-                            <div className="w-10 h-10 rounded-xl bg-[var(--brand-pink)]/10 flex items-center justify-center">
-                                <Key className="w-5 h-5 text-[var(--brand-pink)]" />
-                            </div>
-                            <div>
-                                <div className="font-medium text-[var(--foreground)]">{t.profile.security}</div>
-                                <div className="text-xs text-[var(--foreground-tertiary)]">
-                                    {t.profile.securityDesc}
+                    {/* Seguridad / Contraseña */}
+                    <Card 
+                        onClick={() => setShowPasswordModal(true)}
+                        className="p-5 mb-4 cursor-pointer hover:border-[var(--brand-pink)]/40 transition-all group"
+                    >
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3.5">
+                                <div className="w-10 h-10 rounded-2xl bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                                    <Key className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <div className="font-semibold text-sm text-[var(--foreground)]">{t.profile.security}</div>
+                                    <div className="text-xs text-[var(--foreground-tertiary)]">
+                                        Cambiar contraseña de acceso
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                        <div className="space-y-2">
-                            <Button 
-                                onClick={() => setShowPasswordModal(true)}
-                                className="w-full !bg-[var(--background-secondary)] !text-[var(--foreground)]"
-                            >
-                                {t.profile.changePassword}
-                            </Button>
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs font-semibold text-[var(--brand-pink)] hidden sm:inline">Modificar</span>
+                                <ChevronRight className="w-4 h-4 text-[var(--foreground-tertiary)] group-hover:text-[var(--brand-pink)] transition-colors" />
+                            </div>
                         </div>
                     </Card>
 
@@ -749,77 +747,145 @@ export default function SettingsPage() {
                 </motion.div>
 
                 {/* Password Modal */}
+                {/* Modal: Cambiar Contraseña */}
                 <AnimatePresence>
                     {showPasswordModal && (
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            className="fixed inset-0 z-[6100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-                            onClick={() => setShowPasswordModal(false)}
-                        >
+                        <div className="fixed inset-0 z-[6100] flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
                             <motion.div
-                                initial={{ scale: 0.9, opacity: 0 }}
-                                animate={{ scale: 1, opacity: 1 }}
-                                exit={{ scale: 0.9, opacity: 0 }}
-                                className="bg-[var(--card-bg)] rounded-3xl p-6 max-w-md w-full border border-[var(--border-color)] shadow-2xl max-h-[90dvh] overflow-y-auto no-scrollbar"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                className="absolute inset-0"
+                                onClick={() => {
+                                    setShowPasswordModal(false);
+                                    setPasswordError(null);
+                                    setPasswordSuccess(false);
+                                }}
+                            />
+                            <motion.div
+                                initial={{ scale: 0.95, opacity: 0, y: 15 }}
+                                animate={{ scale: 1, opacity: 1, y: 0 }}
+                                exit={{ scale: 0.95, opacity: 0, y: 15 }}
+                                transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+                                className="relative bg-[var(--card-bg)] rounded-3xl p-6 sm:p-7 max-w-md w-full border border-[var(--border-color)] shadow-2xl max-h-[90dvh] overflow-y-auto no-scrollbar z-10"
                                 onClick={(e) => e.stopPropagation()}
                             >
-                                <div className="text-center mb-6">
-                                    <div className="w-16 h-16 rounded-full bg-[var(--brand-pink)]/10 flex items-center justify-center mx-auto mb-4">
-                                        <Key className="w-8 h-8 text-[var(--brand-pink)]" />
+                                <div className="flex items-center justify-between pb-4 border-b border-[var(--border-color)]/60 mb-5">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 rounded-2xl bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] flex items-center justify-center font-bold">
+                                            <Key className="w-5 h-5" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-base font-bold text-[var(--foreground)] tracking-tight">
+                                                Cambiar Contraseña
+                                            </h3>
+                                            <p className="text-xs text-[var(--foreground-tertiary)]">
+                                                Seguridad de tu cuenta
+                                            </p>
+                                        </div>
                                     </div>
-                                    <h3 className="text-xl font-bold text-[var(--foreground)] mb-2">
-                                        Cambiar Contraseña
-                                    </h3>
-                                    <p className="text-[var(--foreground-tertiary)] text-sm mb-4">
-                                        Introduce tu contraseña actual y la nueva contraseña (mínimo 6 caracteres).
-                                    </p>
-                                    <div className="space-y-3">
-                                        <input 
-                                            type="password" 
-                                            value={oldPassword}
-                                            onChange={(e) => setOldPassword(e.target.value)}
-                                            placeholder="Contraseña actual" 
-                                            className="w-full bg-[var(--background-secondary)] text-[var(--foreground)] px-4 py-3 rounded-xl border border-[var(--border-color)] focus:border-[var(--foreground-tertiary)] outline-none"
-                                        />
-                                        <input 
-                                            type="password" 
-                                            value={newPassword}
-                                            onChange={(e) => setNewPassword(e.target.value)}
-                                            placeholder="Nueva contraseña" 
-                                            className="w-full bg-[var(--background-secondary)] text-[var(--foreground)] px-4 py-3 rounded-xl border border-[var(--border-color)] focus:border-[var(--foreground-tertiary)] outline-none"
-                                        />
-                                    </div>
-
-                                    {passwordError && (
-                                        <p className="text-red-500 text-xs mt-3">{passwordError}</p>
-                                    )}
-                                    {passwordSuccess && (
-                                        <p className="text-green-500 text-xs mt-3 font-semibold">¡Contraseña actualizada correctamente!</p>
-                                    )}
-                                </div>
-                                <div className="flex gap-3">
-                                    <Button
+                                    <button
                                         onClick={() => {
                                             setShowPasswordModal(false);
                                             setPasswordError(null);
                                             setPasswordSuccess(false);
                                         }}
-                                        className="flex-1 !bg-[var(--background-secondary)] !text-[var(--foreground)]"
+                                        className="w-8 h-8 rounded-full bg-[var(--background-secondary)] text-[var(--foreground-tertiary)] hover:text-[var(--foreground)] flex items-center justify-center transition-colors cursor-pointer"
+                                        aria-label="Cerrar"
                                     >
-                                        {t.common.cancel}
-                                    </Button>
-                                    <Button
-                                        onClick={handleUpdatePassword}
-                                        disabled={isUpdatingPassword}
-                                        className="flex-1 !bg-[var(--brand-pink)] !text-white disabled:opacity-50"
-                                    >
-                                        {isUpdatingPassword ? 'Guardando...' : 'Guardar'}
-                                    </Button>
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                </div>
+
+                                <div className="space-y-4">
+                                    <div>
+                                        <label className="block text-xs font-semibold text-[var(--foreground-secondary)] uppercase tracking-wider mb-2">
+                                            Contraseña actual
+                                        </label>
+                                        <div className="relative">
+                                            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-tertiary)] pointer-events-none" />
+                                            <input 
+                                                type={showOldPassword ? 'text' : 'password'}
+                                                value={oldPassword}
+                                                onChange={(e) => setOldPassword(e.target.value)}
+                                                placeholder="Introduce tu contraseña actual" 
+                                                className="w-full bg-[var(--background-secondary)] text-[var(--foreground)] pl-10 pr-11 py-3 rounded-2xl border border-[var(--border-color)] focus:border-[var(--brand-pink)] focus:ring-1 focus:ring-[var(--brand-pink)] outline-none text-sm transition-all placeholder:text-[var(--foreground-tertiary)]"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowOldPassword(!showOldPassword)}
+                                                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--foreground-tertiary)] hover:text-[var(--foreground)] cursor-pointer"
+                                            >
+                                                {showOldPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-xs font-semibold text-[var(--foreground-secondary)] uppercase tracking-wider mb-2">
+                                            Nueva contraseña
+                                        </label>
+                                        <div className="relative">
+                                            <Key className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-tertiary)] pointer-events-none" />
+                                            <input 
+                                                type={showNewPassword ? 'text' : 'password'}
+                                                value={newPassword}
+                                                onChange={(e) => setNewPassword(e.target.value)}
+                                                placeholder="Mínimo 6 caracteres" 
+                                                className="w-full bg-[var(--background-secondary)] text-[var(--foreground)] pl-10 pr-11 py-3 rounded-2xl border border-[var(--border-color)] focus:border-[var(--brand-pink)] focus:ring-1 focus:ring-[var(--brand-pink)] outline-none text-sm transition-all placeholder:text-[var(--foreground-tertiary)]"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowNewPassword(!showNewPassword)}
+                                                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--foreground-tertiary)] hover:text-[var(--foreground)] cursor-pointer"
+                                            >
+                                                {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {passwordError && (
+                                        <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs font-medium">
+                                            {passwordError}
+                                        </div>
+                                    )}
+                                    {passwordSuccess && (
+                                        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-xs font-semibold">
+                                            ¡Contraseña actualizada correctamente!
+                                        </div>
+                                    )}
+
+                                    <div className="flex gap-3 pt-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setShowPasswordModal(false);
+                                                setPasswordError(null);
+                                                setPasswordSuccess(false);
+                                            }}
+                                            className="flex-1 py-3 px-4 rounded-full bg-[var(--background-secondary)] text-[var(--foreground)] text-xs font-bold hover:bg-[var(--border-color)] transition-colors cursor-pointer"
+                                        >
+                                            {t.common.cancel}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={handleUpdatePassword}
+                                            disabled={isUpdatingPassword}
+                                            className="flex-1 py-3 px-4 rounded-full kz-pink-surface border border-white/25 text-white text-xs font-bold hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-md disabled:opacity-50 flex items-center justify-center gap-2"
+                                        >
+                                            {isUpdatingPassword ? (
+                                                <>
+                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                    <span>Guardando...</span>
+                                                </>
+                                            ) : (
+                                                'Actualizar contraseña'
+                                            )}
+                                        </button>
+                                    </div>
                                 </div>
                             </motion.div>
-                        </motion.div>
+                        </div>
                     )}
                 </AnimatePresence>
 
@@ -962,14 +1028,23 @@ export default function SettingsPage() {
                                     <div className="p-4 rounded-2xl bg-[var(--background-secondary)]/80 border border-[var(--border-color)]/60">
                                         <h4 className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider mb-2 flex items-center gap-1.5">
                                             <Smartphone className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                                            <span>Pagos en Móvil (iPhone / Android)</span>
+                                            <span>Pagos en Móvil (App Store / Google Play)</span>
                                         </h4>
-                                        <div className="space-y-2 text-xs text-[var(--foreground-secondary)] leading-relaxed">
+                                        <div className="space-y-2.5 text-xs text-[var(--foreground-secondary)] leading-relaxed">
                                             <p>
-                                                <strong className="text-[var(--foreground)]">En iPhone:</strong> Ve a <em>Ajustes &gt; Tu Nombre &gt; Suscripciones &gt; Klozet &gt; Cancelar suscripción</em>.
+                                                Si te suscribiste desde tu iPhone o iPad, tu suscripción está vinculada a tu Apple ID y se cancela o modifica directamente en Apple:
                                             </p>
-                                            <p>
-                                                <strong className="text-[var(--foreground)]">En Android:</strong> Abre <em>Google Play &gt; Perfil &gt; Pagos y suscripciones &gt; Cancelar</em>.
+                                            <a
+                                                href="https://apps.apple.com/account/subscriptions"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="w-full py-2.5 px-4 rounded-full bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold hover:opacity-90 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm text-center"
+                                            >
+                                                <span>Abrir suscripciones de Apple ID</span>
+                                                <ExternalLink className="w-3.5 h-3.5" />
+                                            </a>
+                                            <p className="text-[11px] text-[var(--foreground-tertiary)] pt-1">
+                                                En Android: Abre <em>Google Play Store &gt; Perfil &gt; Pagos y suscripciones</em>.
                                             </p>
                                         </div>
                                     </div>

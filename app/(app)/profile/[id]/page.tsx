@@ -58,6 +58,7 @@ export default function PublicProfilePage() {
   const [followStatus, setFollowStatus] = useState<'none' | 'pending' | 'accepted'>('none');
   const [isFollowedByMe, setIsFollowedByMe] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
+  const [blockStatus, setBlockStatus] = useState<followService.BlockStatus>({ isBlockedByMe: false, isBlockedByThem: false, isBlocked: false });
   const [isBlocking, setIsBlocking] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [showAvatarModal, setShowAvatarModal] = useState(false);
@@ -145,9 +146,17 @@ export default function PublicProfilePage() {
         setFollowStatus(status);
         setIsFollowedByMe(status === 'accepted');
         
-        // 5. Check if user is blocked
-        const blocked = await followService.isBlocked(currentUser.id, targetId);
-        setIsBlocked(blocked);
+        // 5. Check bidirectional block status
+        const bStatus = await followService.checkBlockStatus(currentUser.id, targetId);
+        setBlockStatus(bStatus);
+        setIsBlocked(bStatus.isBlocked);
+
+        if (bStatus.isBlocked) {
+          setPosts([]);
+          setOutfits([]);
+          setIsLoading(false);
+          return;
+        }
 
         // 6. Fetch Outfits unconditionally (public profiles)
         const { data: outfitsData, error: outfitsError } = await supabase
@@ -276,10 +285,11 @@ export default function PublicProfilePage() {
     
     setIsBlocking(true);
     
-    if (isBlocked) {
+    if (blockStatus.isBlockedByMe) {
       // Unblock the user
       const result = await followService.unblockUser(currentUser.id, profileId);
       if (result.success) {
+        setBlockStatus(prev => ({ ...prev, isBlockedByMe: false, isBlocked: prev.isBlockedByThem }));
         setIsBlocked(false);
       } else {
         console.error('Error unblocking:', result.error);
@@ -288,6 +298,7 @@ export default function PublicProfilePage() {
       // Block the user
       const result = await followService.blockUser(currentUser.id, profileId);
       if (result.success) {
+        setBlockStatus(prev => ({ ...prev, isBlockedByMe: true, isBlocked: true }));
         setIsBlocked(true);
         // Navigate away after blocking
         router.push('/feed');
@@ -304,18 +315,19 @@ export default function PublicProfilePage() {
     return <SkeletonProfile />;
   }
 
-  if (isBlocked) {
+  if (blockStatus.isBlocked) {
+    const isBlockedByMe = blockStatus.isBlockedByMe;
     return (
       <div className="min-h-screen bg-[var(--background)] pb-24">
         {/* Header */}
         <header className="sticky top-0 z-30 bg-[var(--background)]/80 backdrop-blur-md border-b border-[var(--border-color)]/50">
           <div className="flex items-center justify-between px-4 h-14 w-full md:max-w-[70%] mx-auto">
             <div className="flex items-center gap-3">
-              <button onClick={() => window.history.length > 2 ? router.back() : router.push('/feed')} className="p-1 -ml-1 hover:bg-[var(--background-secondary)] rounded-full transition-colors">
+              <button onClick={() => window.history.length > 2 ? router.back() : router.push('/feed')} className="p-1 -ml-1 hover:bg-[var(--background-secondary)] rounded-full transition-colors cursor-pointer">
                 <ArrowLeft className="w-6 h-6 text-[var(--foreground)]" />
               </button>
               <span className="font-bold text-[var(--foreground)] truncate max-w-[200px] sm:max-w-[280px]">
-                Usuario bloqueado
+                {isBlockedByMe ? 'Usuario bloqueado' : 'Perfil no disponible'}
               </span>
             </div>
           </div>
@@ -325,17 +337,23 @@ export default function PublicProfilePage() {
           <div className="w-24 h-24 bg-red-100 dark:bg-red-900/20 rounded-full flex items-center justify-center mb-6">
             <Lock className="w-12 h-12 text-red-500" />
           </div>
-          <h2 className="text-2xl font-bold mb-2">Has bloqueado a este usuario</h2>
+          <h2 className="text-2xl font-bold mb-2">
+            {isBlockedByMe ? 'Has bloqueado a este usuario' : 'Este perfil no está disponible'}
+          </h2>
           <p className="text-[var(--foreground-secondary)] mb-8 max-w-sm mx-auto">
-            No puedes ver las publicaciones ni los outfits de los usuarios que has bloqueado. Ellos tampoco pueden ver tu perfil ni interactuar contigo.
+            {isBlockedByMe
+              ? 'No puedes ver las publicaciones ni los outfits de los usuarios que has bloqueado. Ellos tampoco pueden ver tu perfil ni interactuar contigo.'
+              : 'No tienes acceso al perfil, outfits ni publicaciones de este usuario.'}
           </p>
-          <button
-            onClick={handleBlock}
-            disabled={isBlocking}
-            className="flex items-center justify-center gap-2 px-8 py-3 rounded-xl bg-[var(--brand-pink)] text-white font-semibold hover:opacity-90 transition-opacity"
-          >
-            {isBlocking ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Desbloquear'}
-          </button>
+          {isBlockedByMe && (
+            <button
+              onClick={handleBlock}
+              disabled={isBlocking}
+              className="flex items-center justify-center gap-2 px-8 py-3 rounded-xl bg-[var(--brand-pink)] text-white font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              {isBlocking ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Desbloquear'}
+            </button>
+          )}
         </main>
       </div>
     );

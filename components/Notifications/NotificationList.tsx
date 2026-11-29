@@ -59,7 +59,20 @@ export default function NotificationList({ compact = false, onClose }: Notificat
         const actorKey = (item as any)?.actor?.id || (item as any)?.actor_id || (item as any)?.sender_id || 'unknown';
         const typeKey = (item as any)?.type || 'notification';
         const entityKey = (item as any)?.postId || (item as any)?.entity_id || (item as any)?.resource_id || (item as any)?.data?.post_id || '';
-        const dedupeKey = item.type === 'system' ? (item.id || `${actorKey}_${typeKey}_${entityKey}`) : `${actorKey}_${typeKey}_${entityKey}`;
+        
+        let dedupeKey = '';
+        if (typeKey === 'follow' || typeKey === 'follow_request') {
+            dedupeKey = `follow_${actorKey}`;
+        } else if (typeKey === 'like') {
+            dedupeKey = `like_${actorKey}_${entityKey}`;
+        } else if (typeKey === 'comment') {
+            const contentSnippet = ((item as any)?.content || '').slice(0, 20);
+            dedupeKey = `comment_${actorKey}_${entityKey}_${contentSnippet}`;
+        } else if (item.type === 'system') {
+            dedupeKey = item.id || `system_${entityKey}_${actorKey}`;
+        } else {
+            dedupeKey = `${actorKey}_${typeKey}_${entityKey}`;
+        }
         
         if (!deduplicatedMap.has(dedupeKey)) {
             deduplicatedMap.set(dedupeKey, item);

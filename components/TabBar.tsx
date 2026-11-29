@@ -69,6 +69,9 @@ export default function TabBar() {
   };
 
   const handleTabClick = (e: React.MouseEvent, href: string) => {
+    if (href === '/notifications') {
+      useRealtimeStore.getState().markActivityAsViewed();
+    }
     if (href !== activeTab) {
       setActiveTab(href);
       try {

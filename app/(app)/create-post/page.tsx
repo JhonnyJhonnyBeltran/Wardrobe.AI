@@ -236,6 +236,52 @@ export default function CreatePostPage() {
     const [editingPostId, setEditingPostId] = useState<string | null>(null);
     const [originalPost, setOriginalPost] = useState<any>(null);
 
+    const DRAFT_KEY = 'klozet_post_draft';
+
+    const saveDraft = () => {
+        try {
+            const draft = {
+                caption,
+                selectedStyles,
+                realImage,
+            };
+            sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        } catch (e) {
+            console.warn('Could not save post draft to sessionStorage', e);
+        }
+    };
+
+    const restoreDraft = () => {
+        try {
+            const raw = sessionStorage.getItem(DRAFT_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed.caption) setCaption(parsed.caption);
+                if (Array.isArray(parsed.selectedStyles) && parsed.selectedStyles.length > 0) {
+                    setSelectedStyles(parsed.selectedStyles);
+                }
+                if (parsed.realImage) {
+                    setRealImage(parsed.realImage);
+                    if (parsed.realImage.startsWith('data:')) {
+                        const arr = parsed.realImage.split(',');
+                        const mime = arr[0].match(/:(.*?);/)?.[1] || 'image/jpeg';
+                        const bstr = atob(arr[1]);
+                        let n = bstr.length;
+                        const u8arr = new Uint8Array(n);
+                        while (n--) {
+                            u8arr[n] = bstr.charCodeAt(n);
+                        }
+                        const restoredFile = new File([u8arr], 'post-image.jpg', { type: mime });
+                        setImageFile(restoredFile);
+                    }
+                }
+                sessionStorage.removeItem(DRAFT_KEY);
+            }
+        } catch (e) {
+            console.warn('Could not restore post draft', e);
+        }
+    };
+
     // Check for postId (Edit Mode) or outfitId (Return from Create Page)
     useEffect(() => {
         const pId = searchParams.get('postId');
@@ -245,6 +291,7 @@ export default function CreatePostPage() {
             setEditingPostId(pId);
             fetchExistingPost(pId);
         } else if (oId) {
+            restoreDraft();
             fetchSingleOutfit(oId);
         }
     }, [searchParams]);
@@ -402,6 +449,7 @@ export default function CreatePostPage() {
                     .eq('id', editingPostId);
 
                 if (updateError) throw updateError;
+                try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
                 router.push(`/post/${editingPostId}`);
             } else {
                 // 2. Create Post in DB
@@ -424,6 +472,7 @@ export default function CreatePostPage() {
                     console.warn('[CreatePost] Error updating tour step:', tourErr);
                 }
 
+                try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
                 router.push('/profile');
             }
 
@@ -470,7 +519,10 @@ export default function CreatePostPage() {
                     </button>
                 ) : (
                     <button
-                        onClick={() => router.push(`/create?returnTo=/create-post${editingPostId ? `%3FpostId=${editingPostId}` : ''}`)}
+                        onClick={() => {
+                            saveDraft();
+                            router.push(`/create?returnTo=/create-post${editingPostId ? `%3FpostId=${editingPostId}` : ''}`);
+                        }}
                         className="text-[var(--brand-pink)] font-bold text-sm px-2 py-1 flex items-center gap-1 hover:opacity-80"
                     >
                         <Plus className="w-4 h-4" />
@@ -710,7 +762,10 @@ export default function CreatePostPage() {
                                                     Cambiar
                                                 </button>
                                                 <button
-                                                    onClick={() => router.push(`/create?outfitId=${selectedOutfit.id}&returnTo=/create-post${editingPostId ? `%3FpostId=${editingPostId}` : ''}`)}
+                                                    onClick={() => {
+                                                        saveDraft();
+                                                        router.push(`/create?outfitId=${selectedOutfit.id}&returnTo=/create-post${editingPostId ? `%3FpostId=${editingPostId}` : ''}`);
+                                                    }}
                                                     className="text-[var(--brand-pink)] hover:text-[var(--brand-pink)]/80 flex items-center"
                                                 >
                                                     <Edit2 className="w-3.5 h-3.5 mr-1" />

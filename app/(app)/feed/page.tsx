@@ -12,7 +12,7 @@ import { supabase } from '@/lib/supabase/client';
 
 import { useUser } from '@/store/userStore';
 import { useFeedStore } from '@/store/feedStore';
-import { getFollowing } from '@/lib/services/followService';
+import { getFollowing, getBlockedUserIds } from '@/lib/services/followService';
 import { likeManager } from '@/lib/services/likeManager';
 import { interestManager } from '@/lib/services/interestManager';
 
@@ -171,11 +171,15 @@ export default function FeedPage() {
         }
       }
 
+      // 4. Filter out any posts from blocked users (bidirectional)
+      const blockedIds = await getBlockedUserIds(user.id);
+
       // Combine and rank all candidate posts:
       // Priority 1: Following + Recency
       // Priority 2: Friends of Friends + Recency
       // Priority 3: Affinity / Community + Recency
-      const allCandidatePosts = [...followingPostsData, ...fofPostsData, ...suggestedPostsData];
+      const allCandidatePosts = [...followingPostsData, ...fofPostsData, ...suggestedPostsData]
+        .filter(post => !blockedIds.has(post.user_id));
       
       // Deduplicate by ID
       const uniquePostsMap = new Map<string, any>();

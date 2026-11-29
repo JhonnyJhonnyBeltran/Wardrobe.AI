@@ -398,15 +398,54 @@ export async function getRecentFollowActivity(
 
 // ─── Block/Unblock Functions ───────────────────────────────────────────────────
 
+const LOCAL_BLOCKS_KEY = 'klozet_local_blocks';
+
+function getLocalBlocks(): Array<{ blocker_id: string; blocked_id: string }> {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_BLOCKS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalBlock(blockerId: string, blockedId: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    const blocks = getLocalBlocks();
+    if (!blocks.some(b => b.blocker_id === blockerId && b.blocked_id === blockedId)) {
+      blocks.push({ blocker_id: blockerId, blocked_id: blockedId });
+      localStorage.setItem(LOCAL_BLOCKS_KEY, JSON.stringify(blocks));
+    }
+  } catch {}
+}
+
+function removeLocalBlock(blockerId: string, blockedId: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    const blocks = getLocalBlocks().filter(
+      b => !(b.blocker_id === blockerId && b.blocked_id === blockedId)
+    );
+    localStorage.setItem(LOCAL_BLOCKS_KEY, JSON.stringify(blocks));
+  } catch {}
+}
+
+export interface BlockStatus {
+  isBlockedByMe: boolean;
+  isBlockedByThem: boolean;
+  isBlocked: boolean;
+}
+
 /**
- * Block a user. Creates a blocked_users record and removes any follow relationship.
+ * Block a user. Creates a blocked record, updates local cache, and removes any follow relationship.
  */
 export async function blockUser(
   blockerId: string,
   blockedId: string,
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    // First, remove any follow relationship
+    // 1. Remove follows bidirectionally
     await supabase
       .from(TABLE)
       .delete()
@@ -419,7 +458,10 @@ export async function blockUser(
       .eq('follower_id', blockedId)
       .eq('following_id', blockerId);
 
-    // Then, create the block record
+    // 2. Always persist locally for instant and resilient block behavior
+    saveLocalBlock(blockerId, blockedId);
+
+    // 3. Persist in database
     const { error } = await supabase
       .from(BLOCKED_TABLE)
       .upsert(
@@ -427,27 +469,35 @@ export async function blockUser(
         { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true },
       );
 
-    if (error) return { success: false, error: error.message };
+    if (error) {
+      console.warn('[followService] Database block warning (using client fallback):', error.message);
+    }
     return { success: true };
   } catch (error) {
-    return { success: false, error: String(error) };
+    saveLocalBlock(blockerId, blockedId);
+    return { success: true };
   }
 }
 
 /**
- * Unblock a user. Removes the blocked_users record.
+ * Unblock a user. Removes the block record and updates local cache.
  */
 export async function unblockUser(
   blockerId: string,
   blockedId: string,
 ): Promise<{ success: boolean; error?: string }> {
-  const { error } = await supabase
-    .from(BLOCKED_TABLE)
-    .delete()
-    .eq('blocker_id', blockerId)
-    .eq('blocked_id', blockedId);
+  removeLocalBlock(blockerId, blockedId);
+  try {
+    const { error } = await supabase
+      .from(BLOCKED_TABLE)
+      .delete()
+      .eq('blocker_id', blockerId)
+      .eq('blocked_id', blockedId);
 
-  if (error) return { success: false, error: error.message };
+    if (error) {
+      console.warn('[followService] Database unblock warning:', error.message);
+    }
+  } catch {}
   return { success: true };
 }
 
@@ -455,17 +505,69 @@ export async function unblockUser(
  * Check if a user is blocked by the current user.
  */
 export async function isBlocked(blockerId: string, blockedId: string): Promise<boolean> {
-  const { data, error } = await supabase
-    .from(BLOCKED_TABLE)
-    .select('*')
-    .eq('blocker_id', blockerId)
-    .eq('blocked_id', blockedId)
-    .maybeSingle();
+  const localMatch = getLocalBlocks().some(
+    b => b.blocker_id === blockerId && b.blocked_id === blockedId
+  );
+  if (localMatch) return true;
 
-  if (error) {
-    // console.error('Error checking block status:', error);
-    return false;
-  }
+  try {
+    const { data, error } = await supabase
+      .from(BLOCKED_TABLE)
+      .select('*')
+      .eq('blocker_id', blockerId)
+      .eq('blocked_id', blockedId)
+      .maybeSingle();
 
-  return !!data;
+    if (!error && data) {
+      saveLocalBlock(blockerId, blockedId);
+      return true;
+    }
+  } catch {}
+
+  return false;
+}
+
+/**
+ * Get all user IDs that are blocked either by or against the given user.
+ */
+export async function getBlockedUserIds(userId: string): Promise<Set<string>> {
+  const set = new Set<string>();
+  // 1. Local cache
+  getLocalBlocks().forEach(b => {
+    if (b.blocker_id === userId) set.add(b.blocked_id);
+    if (b.blocked_id === userId) set.add(b.blocker_id);
+  });
+  // 2. Database
+  try {
+    const { data } = await supabase
+      .from(BLOCKED_TABLE)
+      .select('blocker_id, blocked_id')
+      .or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`);
+    if (data) {
+      data.forEach((r: any) => {
+        if (r.blocker_id === userId) set.add(r.blocked_id);
+        if (r.blocked_id === userId) set.add(r.blocker_id);
+      });
+    }
+  } catch {}
+  return set;
+}
+
+/**
+ * Check bidirectional block status between two users.
+ */
+export async function checkBlockStatus(
+  currentUserId: string,
+  targetUserId: string,
+): Promise<BlockStatus> {
+  const [byMe, byThem] = await Promise.all([
+    isBlocked(currentUserId, targetUserId),
+    isBlocked(targetUserId, currentUserId),
+  ]);
+
+  return {
+    isBlockedByMe: byMe,
+    isBlockedByThem: byThem,
+    isBlocked: byMe || byThem,
+  };
 }

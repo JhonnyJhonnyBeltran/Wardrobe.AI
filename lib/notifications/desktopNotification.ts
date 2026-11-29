@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
+
 /**
  * Native System / Desktop & Mobile Push Notification Dispatcher
  * Sends true OS-level notifications (Windows Action Center, macOS Notification Center, Android & iOS notification trays)
@@ -20,14 +23,28 @@ export interface SystemNotificationPayload {
  * Checks if system notifications are supported in the current environment
  */
 export function isSystemNotificationSupported(): boolean {
-  return typeof window !== 'undefined' && ('Notification' in window || 'serviceWorker' in navigator);
+  if (typeof window === 'undefined') return false;
+  if (Capacitor.isNativePlatform()) return true;
+  return 'Notification' in window || 'serviceWorker' in navigator;
 }
 
 /**
  * Requests native system notification permission from the user
  */
 export async function requestSystemNotificationPermission(): Promise<NotificationPermission> {
-  if (typeof window === 'undefined' || !('Notification' in window)) {
+  if (typeof window === 'undefined') return 'denied';
+
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const perm = await LocalNotifications.requestPermissions();
+      return perm.display === 'granted' ? 'granted' : 'denied';
+    } catch (capErr) {
+      console.warn('[SystemNotification] Capacitor requestPermissions error:', capErr);
+      return 'denied';
+    }
+  }
+
+  if (!('Notification' in window)) {
     return 'denied';
   }
 
@@ -45,6 +62,32 @@ export async function requestSystemNotificationPermission(): Promise<Notificatio
  */
 export async function sendSystemNotification(payload: SystemNotificationPayload): Promise<boolean> {
   if (typeof window === 'undefined') return false;
+
+  // 1. Native Mobile App via Capacitor (iOS & Android)
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const status = await LocalNotifications.checkPermissions();
+      if (status.display !== 'granted') {
+        const req = await LocalNotifications.requestPermissions();
+        if (req.display !== 'granted') return false;
+      }
+
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            id: Math.floor(Math.random() * 1000000),
+            title: payload.title || 'Klozet',
+            body: payload.body || 'Tienes nueva actividad en Klozet',
+            sound: 'beep.wav',
+            extra: payload.data || { url: '/notifications' },
+          },
+        ],
+      });
+      return true;
+    } catch (capErr) {
+      console.warn('[SystemNotification] Native Capacitor notification failed:', capErr);
+    }
+  }
 
   const defaultIcon = '/klozet-logo-dark.png';
   const defaultBadge = '/klozet-logo-dark.png';

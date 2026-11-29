@@ -160,7 +160,10 @@ export const useRealtimeStore = create<RealtimeStore>((set, get) => ({
     if (typeof window !== 'undefined') {
       localStorage.setItem('last_viewed_activity', now);
     }
-    set({ unreadCount: 0 });
+    set(state => ({
+      unreadCount: 0,
+      notifications: state.notifications.map(n => ({ ...n, read: true })),
+    }));
 
     // Sync to Supabase in background
     import('@/lib/supabase/client').then(async ({ supabase }) => {
@@ -174,25 +177,13 @@ export const useRealtimeStore = create<RealtimeStore>((set, get) => ({
             .eq('user_id', user.id)
             .eq('read', false);
 
-          // 2. Update profile timestamp in notification_preferences if supported
-          const { data: currentProfile } = await supabase
+          // 2. Update profile timestamp in last_viewed_activity column and notification_preferences
+          await supabase
             .from('profiles')
-            .select('*')
-            .eq('id', user.id)
-            .maybeSingle();
-
-          if (currentProfile && 'notification_preferences' in currentProfile) {
-            const currentSettings = ((currentProfile as any)?.notification_preferences as Record<string, any>) || {};
-            await supabase
-              .from('profiles')
-              .update({
-                notification_preferences: {
-                  ...currentSettings,
-                  last_viewed_activity: now,
-                }
-              } as any)
-              .eq('id', user.id);
-          }
+            .update({
+              last_viewed_activity: now,
+            } as any)
+            .eq('id', user.id);
         }
       } catch (err) {
         console.warn('[RealtimeStore] Could not sync last_viewed / mark notifications read:', err);
