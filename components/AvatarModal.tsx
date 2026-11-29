@@ -66,7 +66,6 @@ export default function AvatarModal({
                 fill
                 className="object-cover"
                 sizes="320px"
-                priority
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-[var(--brand-pink)]">

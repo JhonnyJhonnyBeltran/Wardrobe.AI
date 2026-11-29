@@ -343,7 +343,6 @@ export default function PostPreviewModal({
                       className="object-cover"
                       sizes="(max-width: 768px) 100vw, 600px"
                       quality={85}
-                      priority
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-gray-900 text-white/60">
@@ -362,7 +361,6 @@ export default function PostPreviewModal({
                       className="object-cover"
                       sizes="(max-width: 768px) 100vw, 600px"
                       quality={85}
-                      priority
                     />
                   </div>
                 )}

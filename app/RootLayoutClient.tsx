@@ -85,6 +85,7 @@ export default function RootLayoutClient({ children }: RootLayoutClientProps) {
     const handleError = (event: ErrorEvent) => {
       const msg = event?.message || '';
       if (
+        msg.includes('removeChild') ||
         msg.includes("Cannot read properties of undefined (reading 'startTime')") ||
         msg.includes('reportAllChanges') ||
         msg.includes('ResizeObserver loop')

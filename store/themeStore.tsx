@@ -79,25 +79,28 @@ export function syncThemeToDom(isDark: boolean) {
         body.style.colorScheme = isDark ? 'dark' : 'light';
     }
 
-    // 2. iOS Safari & Android Theme-Color meta replacement:
-    // WebKit only recalculates status bar / notch color when meta elements are inserted or removed.
-    // Query and remove ALL existing theme-color tags (including SSR media query variants).
+    // 2. iOS Safari & Android Theme-Color meta update:
+    // Update existing meta tags without removing them so React 19 hoisted fibers are never detached
     const existingThemeMetas = document.querySelectorAll('meta[name="theme-color"]');
-    existingThemeMetas.forEach(el => el.remove());
-
-    const newThemeMeta = document.createElement('meta');
-    newThemeMeta.name = 'theme-color';
-    newThemeMeta.content = targetColor;
-    document.head.appendChild(newThemeMeta);
+    if (existingThemeMetas.length > 0) {
+        existingThemeMetas.forEach(el => el.setAttribute('content', targetColor));
+    } else {
+        const newThemeMeta = document.createElement('meta');
+        newThemeMeta.name = 'theme-color';
+        newThemeMeta.content = targetColor;
+        document.head.appendChild(newThemeMeta);
+    }
 
     // 3. Apple Mobile Web App Status Bar Style (iOS PWA / standalone)
     const existingAppleMetas = document.querySelectorAll('meta[name="apple-mobile-web-app-status-bar-style"]');
-    existingAppleMetas.forEach(el => el.remove());
-
-    const newAppleMeta = document.createElement('meta');
-    newAppleMeta.name = 'apple-mobile-web-app-status-bar-style';
-    newAppleMeta.content = isDark ? 'black-translucent' : 'default';
-    document.head.appendChild(newAppleMeta);
+    if (existingAppleMetas.length > 0) {
+        existingAppleMetas.forEach(el => el.setAttribute('content', isDark ? 'black-translucent' : 'default'));
+    } else {
+        const newAppleMeta = document.createElement('meta');
+        newAppleMeta.name = 'apple-mobile-web-app-status-bar-style';
+        newAppleMeta.content = isDark ? 'black-translucent' : 'default';
+        document.head.appendChild(newAppleMeta);
+    }
 
     // 4. Capacitor native iOS & Android StatusBar bridge (instant sync)
     try {

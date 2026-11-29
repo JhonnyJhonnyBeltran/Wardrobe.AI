@@ -187,7 +187,6 @@ const InteractiveOutfitViewer = ({
                     quality={92}
                     className="object-cover transform-gpu"
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 70vw, 50vw"
-                    priority
                 />
             </div>
         );
@@ -264,7 +263,6 @@ const InteractiveOutfitViewer = ({
                                 quality={92}
                                 className="object-contain transform-gpu select-none pointer-events-none"
                                 sizes="(max-width: 768px) 60vw, 40vw"
-                                priority={i < 2}
                             />
                         </div>
                     </motion.div>
