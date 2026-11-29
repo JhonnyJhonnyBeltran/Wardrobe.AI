@@ -111,36 +111,36 @@ export default function IosNativeLanding() {
               className="w-full flex flex-col items-center text-center my-auto"
             >
               <div className="flex flex-col items-center">
-                <h1 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter uppercase leading-[0.92] text-zinc-950">
+                <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter uppercase leading-[0.92] text-zinc-950">
                   <span className="text-[1.25em] italic font-serif text-[var(--brand-pink,#FF66C4)] mr-0.5">{t.f0_title1_drop}</span>{t.f0_title1_rest}
                 </h1>
-                <h2 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter uppercase leading-[0.92] bg-gradient-to-r from-[var(--brand-pink,#FF66C4)] via-pink-400 to-purple-500 bg-clip-text text-transparent mt-1.5">
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter uppercase leading-[0.92] bg-gradient-to-r from-[var(--brand-pink,#FF66C4)] via-pink-400 to-purple-500 bg-clip-text text-transparent mt-1">
                   <span className="text-[1.25em] italic font-serif text-pink-400 mr-0.5">{t.f0_title2_drop}</span>{t.f0_title2_rest}
                 </h2>
               </div>
 
-              <p className="mt-4 sm:mt-5 text-base sm:text-lg md:text-xl text-zinc-600 max-w-lg sm:max-w-xl leading-relaxed font-normal">
+              <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm md:text-base text-zinc-600 max-w-sm sm:max-w-md leading-relaxed font-normal">
                 {t.f0_desc}
               </p>
 
-              {/* Floating Real Garments (+30% Scale & Interactive) */}
-              <div className="w-full max-w-[480px] sm:max-w-[580px] md:max-w-[680px] h-[330px] sm:h-[400px] md:h-[450px] relative flex items-center justify-center my-4 sm:my-6">
+              {/* Floating Real Garments (Well proportioned & Interactive) */}
+              <div className="w-full max-w-[390px] sm:max-w-[440px] h-[250px] sm:h-[280px] relative flex items-center justify-center my-2 sm:my-3">
                 {/* Left: Top Halter */}
                 <motion.div
                   animate={{ y: [0, 8, 0], rotate: [-8, -6, -8] }}
                   transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute left-1 sm:left-4 top-2 sm:top-4 w-36 sm:w-44 md:w-52 drop-shadow-md z-10 cursor-pointer"
+                  className="absolute left-1 top-2 w-28 sm:w-32 drop-shadow-md z-10 cursor-pointer"
                   onClick={() => { try { haptics.tap(); } catch {} }}
                 >
                   <Image
                     src="/landing/piezas/top-halter-oliva.png"
                     alt={t.tag_top_halter}
-                    width={260}
-                    height={300}
+                    width={220}
+                    height={260}
                     className="w-full h-auto object-contain -rotate-8"
                     priority
                   />
-                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-3 sm:px-3.5 py-1 rounded-full bg-white border border-zinc-200/90 shadow-sm text-xs sm:text-sm font-bold text-zinc-950 whitespace-nowrap">
+                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-white border border-zinc-200/90 shadow-sm text-[10px] sm:text-xs font-bold text-zinc-950 whitespace-nowrap">
                     {t.tag_top_halter}
                   </div>
                 </motion.div>
@@ -149,19 +149,19 @@ export default function IosNativeLanding() {
                 <motion.div
                   animate={{ y: [0, -10, 0], rotate: [2, 0, 2] }}
                   transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
-                  className="relative z-20 w-60 sm:w-72 md:w-84 drop-shadow-[0_24px_48px_rgba(255,102,196,0.36)] cursor-pointer"
+                  className="relative z-20 w-46 sm:w-52 drop-shadow-[0_18px_36px_rgba(255,102,196,0.32)] cursor-pointer"
                   onClick={() => { try { haptics.tap(); } catch {} }}
                 >
                   <Image
                     src="/landing/piezas/chaqueta-militar.png"
                     alt={t.tag_jacket_militar}
-                    width={400}
-                    height={400}
+                    width={340}
+                    height={340}
                     className="w-full h-auto object-contain rotate-2"
                     priority
                   />
-                  <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-white border border-zinc-200/90 shadow-sm text-xs sm:text-sm font-bold text-zinc-950 whitespace-nowrap flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[var(--brand-pink,#FF66C4)]" />
+                  <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-white border border-zinc-200/90 shadow-sm text-[10px] sm:text-xs font-bold text-zinc-950 whitespace-nowrap flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-[var(--brand-pink,#FF66C4)]" />
                     <span>{t.tag_jacket_militar}</span>
                   </div>
                 </motion.div>
@@ -170,18 +170,18 @@ export default function IosNativeLanding() {
                 <motion.div
                   animate={{ y: [0, 8, 0], rotate: [8, 10, 8] }}
                   transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute right-1 sm:right-4 top-2 sm:top-4 w-36 sm:w-44 md:w-52 drop-shadow-md z-10 cursor-pointer"
+                  className="absolute right-1 top-2 w-28 sm:w-32 drop-shadow-md z-10 cursor-pointer"
                   onClick={() => { try { haptics.tap(); } catch {} }}
                 >
                   <Image
                     src="/landing/piezas/jeans-wide-mujer.png"
                     alt={t.tag_denim_wide}
-                    width={260}
-                    height={340}
+                    width={220}
+                    height={300}
                     className="w-full h-auto object-contain rotate-8"
                     priority
                   />
-                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-3 sm:px-3.5 py-1 rounded-full bg-white border border-zinc-200/90 shadow-sm text-xs sm:text-sm font-bold text-zinc-950 whitespace-nowrap">
+                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-white border border-zinc-200/90 shadow-sm text-[10px] sm:text-xs font-bold text-zinc-950 whitespace-nowrap">
                     {t.tag_denim_wide}
                   </div>
                 </motion.div>
@@ -190,17 +190,17 @@ export default function IosNativeLanding() {
                 <motion.div
                   animate={{ y: [0, -7, 0], rotate: [-4, -2, -4] }}
                   transition={{ duration: 4.4, repeat: Infinity, ease: 'easeInOut', delay: 0.2 }}
-                  className="absolute -bottom-2 right-8 sm:right-16 w-32 sm:w-38 md:w-44 drop-shadow-md z-25 cursor-pointer"
+                  className="absolute -bottom-2 right-6 sm:right-10 w-24 sm:w-28 drop-shadow-md z-25 cursor-pointer"
                   onClick={() => { try { haptics.tap(); } catch {} }}
                 >
                   <Image
                     src="/landing/piezas/bailarinas-alaia.png"
                     alt={t.tag_alaia_strass}
-                    width={220}
-                    height={230}
+                    width={180}
+                    height={190}
                     className="w-full h-auto object-contain -rotate-4"
                   />
-                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-white border border-zinc-200/90 shadow-sm text-[11px] sm:text-xs font-bold text-zinc-950 whitespace-nowrap">
+                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-white border border-zinc-200/90 shadow-sm text-[9px] sm:text-[10px] font-bold text-zinc-950 whitespace-nowrap">
                     {t.tag_alaia_strass}
                   </div>
                 </motion.div>
@@ -219,34 +219,34 @@ export default function IosNativeLanding() {
               className="w-full flex flex-col items-center text-center my-auto"
             >
               <div className="flex flex-col items-center">
-                <h2 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter uppercase leading-[0.92] text-zinc-950">
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter uppercase leading-[0.92] text-zinc-950">
                   <span className="text-[1.25em] italic font-serif text-[var(--brand-pink,#FF66C4)] mr-0.5">{t.f1_title1_drop}</span>{t.f1_title1_rest}
                 </h2>
-                <h3 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter uppercase leading-[0.92] text-[var(--brand-pink,#FF66C4)] mt-1.5">
+                <h3 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter uppercase leading-[0.92] text-[var(--brand-pink,#FF66C4)] mt-1">
                   <span className="text-[1.25em] italic font-serif text-purple-400 mr-0.5">{t.f1_title2_drop}</span>{t.f1_title2_rest}
                 </h3>
               </div>
 
-              <p className="mt-4 sm:mt-5 text-base sm:text-lg md:text-xl text-zinc-600 max-w-lg sm:max-w-xl leading-relaxed font-normal">
+              <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm md:text-base text-zinc-600 max-w-sm sm:max-w-md leading-relaxed font-normal">
                 {t.f1_desc}
               </p>
 
-              {/* Laser Scanner Visual (+30% Scale) */}
-              <div className="w-full max-w-[480px] sm:max-w-[580px] md:max-w-[680px] h-[330px] sm:h-[400px] md:h-[450px] relative flex items-center justify-center my-4 sm:my-6">
+              {/* Laser Scanner Visual */}
+              <div className="w-full max-w-[390px] sm:max-w-[440px] h-[250px] sm:h-[280px] relative flex items-center justify-center my-2 sm:my-3">
                 {/* Top-Left: Jersey Punto */}
                 <motion.div
                   animate={{ y: [0, -7, 0] }}
                   transition={{ duration: 4.4, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute left-1 sm:left-4 top-2 sm:top-4 w-36 sm:w-44 md:w-52 drop-shadow-md z-10"
+                  className="absolute left-1 top-2 w-28 sm:w-32 drop-shadow-md z-10"
                 >
                   <Image
                     src="/landing/piezas/jersey-rayas-hombre.png"
                     alt={t.tag_jersey_punto}
-                    width={260}
-                    height={240}
+                    width={220}
+                    height={200}
                     className="w-full h-auto object-contain -rotate-8"
                   />
-                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-3 sm:px-3.5 py-1 rounded-full bg-white border border-zinc-200/90 shadow-sm text-xs sm:text-sm font-bold text-zinc-950 whitespace-nowrap">
+                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-white border border-zinc-200/90 shadow-sm text-[10px] sm:text-xs font-bold text-zinc-950 whitespace-nowrap">
                     {t.tag_jersey_punto}
                   </div>
                 </motion.div>
@@ -255,14 +255,14 @@ export default function IosNativeLanding() {
                 <motion.div
                   animate={{ y: [0, 8, 0] }}
                   transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
-                  className="relative z-20 w-60 sm:w-72 md:w-84 drop-shadow-[0_24px_48px_rgba(255,102,196,0.36)]"
+                  className="relative z-20 w-46 sm:w-52 drop-shadow-[0_18px_36px_rgba(255,102,196,0.32)]"
                 >
                   <div className="relative overflow-hidden rounded-2xl p-1 bg-white/40 backdrop-blur-xs">
                     <Image
                       src="/landing/piezas/top-halter-oliva.png"
                       alt={t.tag_top_plisado}
-                      width={400}
-                      height={400}
+                      width={340}
+                      height={340}
                       className="w-full h-auto object-contain rotate-2"
                       priority
                     />
@@ -273,8 +273,8 @@ export default function IosNativeLanding() {
                       className="absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[var(--brand-pink,#FF66C4)] to-transparent shadow-[0_0_16px_var(--brand-pink,#FF66C4)] pointer-events-none"
                     />
                   </div>
-                  <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-white border border-zinc-200/90 shadow-sm text-xs sm:text-sm font-bold text-zinc-950 whitespace-nowrap flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-white border border-zinc-200/90 shadow-sm text-[10px] sm:text-xs font-bold text-zinc-950 whitespace-nowrap flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     <span>{t.tag_top_plisado}</span>
                   </div>
                 </motion.div>
@@ -283,16 +283,16 @@ export default function IosNativeLanding() {
                 <motion.div
                   animate={{ y: [0, -7, 0] }}
                   transition={{ duration: 4.6, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute right-1 sm:right-4 top-2 sm:top-4 w-36 sm:w-44 md:w-52 drop-shadow-md z-10"
+                  className="absolute right-1 top-2 w-28 sm:w-32 drop-shadow-md z-10"
                 >
                   <Image
                     src="/landing/piezas/zapatillas-margiela.png"
                     alt={t.tag_replica_gat}
-                    width={260}
-                    height={280}
+                    width={200}
+                    height={220}
                     className="w-full h-auto object-contain rotate-8"
                   />
-                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-3 sm:px-3.5 py-1 rounded-full bg-white border border-zinc-200/90 shadow-sm text-xs sm:text-sm font-bold text-zinc-950 whitespace-nowrap">
+                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-white border border-zinc-200/90 shadow-sm text-[10px] sm:text-xs font-bold text-zinc-950 whitespace-nowrap">
                     {t.tag_replica_gat}
                   </div>
                 </motion.div>
@@ -311,31 +311,31 @@ export default function IosNativeLanding() {
               className="w-full flex flex-col items-center text-center my-auto"
             >
               <div className="flex flex-col items-center">
-                <h2 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter uppercase leading-[0.92] text-zinc-950">
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter uppercase leading-[0.92] text-zinc-950">
                   <span className="text-[1.25em] italic font-serif text-pink-400 mr-0.5">{t.f2_title1_drop}</span>{t.f2_title1_rest}
                 </h2>
-                <h3 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter uppercase leading-[0.92] bg-gradient-to-r from-[var(--brand-pink,#FF66C4)] via-pink-400 to-purple-500 bg-clip-text text-transparent mt-1.5">
+                <h3 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter uppercase leading-[0.92] bg-gradient-to-r from-[var(--brand-pink,#FF66C4)] via-pink-400 to-purple-500 bg-clip-text text-transparent mt-1">
                   <span className="text-[1.25em] italic font-serif text-[var(--brand-pink,#FF66C4)] mr-0.5">{t.f2_title2_drop}</span>{t.f2_title2_rest}
                 </h3>
               </div>
 
-              <p className="mt-4 sm:mt-5 text-base sm:text-lg md:text-xl text-zinc-600 max-w-lg sm:max-w-xl leading-relaxed font-normal">
+              <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm md:text-base text-zinc-600 max-w-sm sm:max-w-md leading-relaxed font-normal">
                 {t.f2_desc}
               </p>
 
               {/* Kloe Mascot & Apple Dialogue Speech Bubbles */}
-              <div className="w-full max-w-[480px] sm:max-w-[580px] md:max-w-[680px] h-[330px] sm:h-[400px] md:h-[450px] relative flex flex-col items-center justify-center my-4 sm:my-6">
-                {/* Central Kloe Character (+30% Scale) */}
+              <div className="w-full max-w-[390px] sm:max-w-[440px] h-[250px] sm:h-[280px] relative flex flex-col items-center justify-center my-2 sm:my-3">
+                {/* Central Kloe Character */}
                 <motion.div
                   animate={{ y: [0, -8, 0] }}
                   transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
-                  className="relative z-10 w-48 h-48 sm:w-60 sm:h-60 md:w-72 md:h-72 flex items-center justify-center drop-shadow-[0_24px_52px_rgba(255,102,196,0.42)]"
+                  className="relative z-10 w-36 h-36 sm:w-42 sm:h-42 flex items-center justify-center drop-shadow-[0_16px_36px_rgba(255,102,196,0.35)]"
                 >
                   <Image
                     src="/landing/kloe-grande-landing.png"
                     alt="Kloe Estilista"
-                    width={360}
-                    height={360}
+                    width={280}
+                    height={280}
                     className="w-full h-auto object-contain"
                     priority
                   />
@@ -346,9 +346,9 @@ export default function IosNativeLanding() {
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1 }}
-                  className="absolute top-2 left-1 sm:left-4 bg-white/95 backdrop-blur-md border border-zinc-200/90 rounded-2xl rounded-bl-xs px-4 sm:px-5 py-2.5 sm:py-3 shadow-md max-w-[250px] sm:max-w-[310px] text-left z-20"
+                  className="absolute top-1 left-1 bg-white/95 backdrop-blur-md border border-zinc-200/90 rounded-2xl rounded-bl-xs px-3.5 py-2 shadow-md max-w-[210px] sm:max-w-[240px] text-left z-20"
                 >
-                  <p className="text-xs sm:text-sm font-semibold text-zinc-800 leading-snug">
+                  <p className="text-[11px] sm:text-xs font-semibold text-zinc-800 leading-snug">
                     {t.f2_chat_user}
                   </p>
                 </motion.div>
@@ -358,13 +358,13 @@ export default function IosNativeLanding() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.2 }}
-                  className="absolute bottom-2 right-1 sm:right-4 bg-[var(--brand-pink,#FF66C4)] text-white rounded-2xl rounded-tr-xs px-5 sm:px-6 py-3 sm:py-3.5 shadow-md max-w-[260px] sm:max-w-[320px] text-left z-20"
+                  className="absolute bottom-2 right-1 bg-[var(--brand-pink,#FF66C4)] text-white rounded-2xl rounded-tr-xs px-4 py-2.5 shadow-md max-w-[220px] sm:max-w-[250px] text-left z-20"
                 >
-                  <div className="flex items-center gap-1.5 mb-0.5">
-                    <Star className="w-3.5 h-3.5 text-white" />
-                    <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider">Kloe</span>
+                  <div className="flex items-center gap-1 mb-0.5">
+                    <Star className="w-3 h-3 text-white" />
+                    <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">Kloe</span>
                   </div>
-                  <p className="text-xs sm:text-sm font-medium text-white/95 leading-snug">
+                  <p className="text-[11px] sm:text-xs font-medium text-white/95 leading-snug">
                     {t.f2_chat_kloe}
                   </p>
                 </motion.div>
@@ -383,25 +383,25 @@ export default function IosNativeLanding() {
               className="w-full flex flex-col items-center text-center my-auto"
             >
               <div className="flex flex-col items-center">
-                <h2 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter uppercase leading-[0.92] text-zinc-950">
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter uppercase leading-[0.92] text-zinc-950">
                   <span className="text-[1.25em] italic font-serif text-purple-400 mr-0.5">{t.f3_title1_drop}</span>{t.f3_title1_rest}
                 </h2>
-                <h3 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter uppercase leading-[0.92] text-[var(--brand-pink,#FF66C4)] mt-1.5">
+                <h3 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter uppercase leading-[0.92] text-[var(--brand-pink,#FF66C4)] mt-1">
                   <span className="text-[1.25em] italic font-serif text-[var(--brand-pink,#FF66C4)] mr-0.5">{t.f3_title2_drop}</span>{t.f3_title2_rest}
                 </h3>
               </div>
 
-              <p className="mt-4 sm:mt-5 text-base sm:text-lg md:text-xl text-zinc-600 max-w-lg sm:max-w-xl leading-relaxed font-normal">
+              <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm md:text-base text-zinc-600 max-w-sm sm:max-w-md leading-relaxed font-normal">
                 {t.f3_desc}
               </p>
 
-              {/* Moodboard Real Editorial Outfits (+30% Scale) */}
-              <div className="w-full max-w-[480px] sm:max-w-[580px] md:max-w-[680px] h-[330px] sm:h-[400px] md:h-[450px] relative flex items-center justify-center my-4 sm:my-6">
+              {/* Moodboard Real Editorial Outfits */}
+              <div className="w-full max-w-[390px] sm:max-w-[440px] h-[250px] sm:h-[280px] relative flex items-center justify-center my-2 sm:my-3">
                 {/* Look 1: Mujer Halter */}
                 <motion.div
                   animate={{ y: [0, 7, 0], rotate: [-8, -6, -8] }}
                   transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute left-2 sm:left-4 w-44 sm:w-52 md:w-60 aspect-[3/4] rounded-2xl overflow-hidden bg-white border border-zinc-200/90 shadow-lg -rotate-8 p-1 z-10"
+                  className="absolute left-2 w-32 sm:w-36 aspect-[3/4] rounded-2xl overflow-hidden bg-white border border-zinc-200/90 shadow-lg -rotate-8 p-1 z-10"
                 >
                   <Image
                     src="/landing/outfits/mujer-halter-alaia.jpg"
@@ -409,7 +409,7 @@ export default function IosNativeLanding() {
                     fill
                     className="object-contain p-1"
                   />
-                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-white border border-zinc-200 shadow-xs text-xs sm:text-sm font-bold text-zinc-950 whitespace-nowrap">
+                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-white border border-zinc-200 shadow-xs text-[10px] sm:text-xs font-bold text-zinc-950 whitespace-nowrap">
                     {t.tag_look_mujer}
                   </div>
                 </motion.div>
@@ -418,7 +418,7 @@ export default function IosNativeLanding() {
                 <motion.div
                   animate={{ y: [0, -8, 0] }}
                   transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
-                  className="relative z-20 w-54 sm:w-66 md:w-76 aspect-[3/4] rounded-2xl overflow-hidden bg-white border border-zinc-200/90 shadow-xl p-2"
+                  className="relative z-20 w-40 sm:w-46 aspect-[3/4] rounded-2xl overflow-hidden bg-white border border-zinc-200/90 shadow-xl p-1.5"
                 >
                   <Image
                     src="/landing/outfits/hombre-militar-margiela.png"
@@ -426,8 +426,8 @@ export default function IosNativeLanding() {
                     fill
                     className="object-contain p-1"
                   />
-                  <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full bg-white border border-zinc-200/90 shadow-sm text-xs sm:text-sm font-bold text-zinc-950 whitespace-nowrap flex items-center gap-1.5">
-                    <Star className="w-3.5 h-3.5 text-[var(--brand-pink,#FF66C4)]" />
+                  <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-white border border-zinc-200/90 shadow-sm text-[10px] sm:text-xs font-bold text-zinc-950 whitespace-nowrap flex items-center gap-1">
+                    <Star className="w-3 h-3 text-[var(--brand-pink,#FF66C4)]" />
                     <span>{t.tag_lienzo_hoy}</span>
                   </div>
                 </motion.div>
@@ -436,7 +436,7 @@ export default function IosNativeLanding() {
                 <motion.div
                   animate={{ y: [0, 7, 0], rotate: [8, 6, 8] }}
                   transition={{ duration: 4.6, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute right-2 sm:right-4 w-44 sm:w-52 md:w-60 aspect-[3/4] rounded-2xl overflow-hidden bg-white border border-zinc-200/90 shadow-lg rotate-8 p-1 z-15"
+                  className="absolute right-2 w-32 sm:w-36 aspect-[3/4] rounded-2xl overflow-hidden bg-white border border-zinc-200/90 shadow-lg rotate-8 p-1 z-15"
                 >
                   <Image
                     src="/landing/outfits/mujer-rayas-miumiu-byredo.jpg"
@@ -444,7 +444,7 @@ export default function IosNativeLanding() {
                     fill
                     className="object-contain p-1"
                   />
-                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-white border border-zinc-200 shadow-xs text-xs sm:text-sm font-bold text-[var(--brand-pink,#FF66C4)] whitespace-nowrap">
+                  <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-white border border-zinc-200 shadow-xs text-[10px] sm:text-xs font-bold text-[var(--brand-pink,#FF66C4)] whitespace-nowrap">
                     {t.tag_look_diario}
                   </div>
                 </motion.div>
@@ -462,43 +462,43 @@ export default function IosNativeLanding() {
               transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
               className="w-full flex flex-col items-center text-center my-auto"
             >
-              <div className="mb-4">
+              <div className="mb-3">
                 <Image
                   src="/landing/klozet-nombre-grande.png"
                   alt="Klozet"
-                  width={240}
-                  height={72}
-                  className="h-14 sm:h-18 md:h-20 w-auto object-contain mx-auto"
+                  width={200}
+                  height={60}
+                  className="h-10 sm:h-12 w-auto object-contain mx-auto"
                   priority
                 />
               </div>
 
               <div className="flex flex-col items-center">
-                <h2 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter uppercase leading-[0.92] text-zinc-950">
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter uppercase leading-[0.92] text-zinc-950">
                   <span className="text-[1.25em] italic font-serif text-[var(--brand-pink,#FF66C4)] mr-0.5">{t.f4_title1_drop}</span>{t.f4_title1_rest}
                 </h2>
-                <h3 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter uppercase leading-[0.92] bg-gradient-to-r from-[var(--brand-pink,#FF66C4)] to-purple-500 bg-clip-text text-transparent mt-1.5">
+                <h3 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter uppercase leading-[0.92] bg-gradient-to-r from-[var(--brand-pink,#FF66C4)] to-purple-500 bg-clip-text text-transparent mt-1">
                   <span className="text-[1.25em] italic font-serif text-pink-400 mr-0.5">{t.f4_title2_drop}</span>{t.f4_title2_rest}
                 </h3>
               </div>
 
-              <p className="mt-4 sm:mt-5 text-base sm:text-lg md:text-xl text-zinc-600 max-w-lg sm:max-w-xl leading-relaxed font-normal mb-6">
+              <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm md:text-base text-zinc-600 max-w-sm sm:max-w-md leading-relaxed font-normal mb-4">
                 {t.f4_desc}
               </p>
 
-              {/* Action Buttons Stack (+30% Scale) */}
-              <div className="w-full max-w-sm sm:max-w-md flex flex-col gap-3.5">
+              {/* Action Buttons Stack */}
+              <div className="w-full max-w-xs sm:max-w-sm flex flex-col gap-2.5 sm:gap-3">
                 {/* Continuar con Google */}
                 <button
                   type="button"
                   onClick={handleGoogleLogin}
                   disabled={googleLoading}
-                  className="w-full h-14 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200/90 shadow-sm flex items-center justify-center gap-3 text-sm sm:text-base font-bold text-zinc-900 transition-all active:scale-[0.98] cursor-pointer"
+                  className="w-full h-12 sm:h-13 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200/90 shadow-sm flex items-center justify-center gap-3 text-xs sm:text-sm font-bold text-zinc-900 transition-all active:scale-[0.98] cursor-pointer"
                 >
                   {googleLoading ? (
-                    <Loader2 className="w-5 h-5 animate-spin text-zinc-600" />
+                    <Loader2 className="w-4 h-4 animate-spin text-zinc-600" />
                   ) : (
-                    <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                       <path
                         fill="#4285F4"
                         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -524,17 +524,17 @@ export default function IosNativeLanding() {
                 <Link
                   href="/auth?mode=register"
                   onClick={() => { try { haptics.tap(); } catch {} }}
-                  className="w-full h-14 rounded-full kz-pink-surface text-white shadow-md flex items-center justify-center gap-2 text-sm sm:text-base font-bold transition-all active:scale-[0.98]"
+                  className="w-full h-12 sm:h-13 rounded-full kz-pink-surface text-white shadow-md flex items-center justify-center gap-2 text-xs sm:text-sm font-bold transition-all active:scale-[0.98]"
                 >
                   <span>Empezar gratis</span>
-                  <ArrowRight className="w-5 h-5" />
+                  <ArrowRight className="w-4 h-4" />
                 </Link>
 
                 {/* Iniciar sesión (Login directo) */}
                 <Link
                   href="/auth?mode=login"
                   onClick={() => { try { haptics.tap(); } catch {} }}
-                  className="w-full py-2.5 text-center text-sm sm:text-base font-semibold text-zinc-600 hover:text-black transition-colors"
+                  className="w-full py-2 text-center text-xs font-semibold text-zinc-600 hover:text-black transition-colors"
                 >
                   ¿Ya tienes cuenta? <span className="font-bold text-zinc-950 underline">Iniciar sesión</span>
                 </Link>
@@ -543,14 +543,14 @@ export default function IosNativeLanding() {
                 <button
                   type="button"
                   onClick={handlePrevSlide}
-                  className="w-full py-2 text-center text-sm font-semibold text-zinc-500 hover:text-zinc-900 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-1.5 text-center text-xs font-semibold text-zinc-500 hover:text-zinc-900 transition-colors flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Atrás</span>
                 </button>
               </div>
 
-              <p className="mt-5 text-[11px] sm:text-xs text-zinc-400">
+              <p className="mt-3.5 text-[10px] sm:text-[11px] text-zinc-400">
                 Al continuar, aceptas nuestros{' '}
                 <Link href="/terms" className="underline hover:text-zinc-600">Términos</Link> y{' '}
                 <Link href="/privacy" className="underline hover:text-zinc-600">Privacidad</Link>.
@@ -560,10 +560,10 @@ export default function IosNativeLanding() {
         </AnimatePresence>
       </div>
 
-      {/* 3. BOTTOM NAVIGATION: 5 DOTS & CONTINUAR / ATRÁS BUTTONS (+30% Scale) */}
-      <footer className="w-full flex flex-col items-center gap-3.5 z-20 pb-1 sm:pb-3">
+      {/* 3. BOTTOM NAVIGATION: 5 DOTS & CONTINUAR / ATRÁS BUTTONS */}
+      <footer className="w-full flex flex-col items-center gap-2.5 sm:gap-3 z-20 pb-1 sm:pb-2">
         {/* Slide Dots */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {Array.from({ length: totalSlides }).map((_, idx) => (
             <button
               key={idx}
@@ -572,10 +572,10 @@ export default function IosNativeLanding() {
                 try { haptics.selection(); } catch {}
                 setActiveSlide(idx);
               }}
-              className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer ${
+              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
                 activeSlide === idx
-                  ? 'w-9 sm:w-10 bg-[var(--brand-pink,#FF66C4)]'
-                  : 'w-2.5 sm:w-3 bg-zinc-200 hover:bg-zinc-300'
+                  ? 'w-7 sm:w-8 bg-[var(--brand-pink,#FF66C4)]'
+                  : 'w-2 bg-zinc-200 hover:bg-zinc-300'
               }`}
               aria-label={`Ir al paso ${idx + 1}`}
             />
@@ -584,7 +584,7 @@ export default function IosNativeLanding() {
 
         {/* Action Buttons (Shown on slides 0-3) */}
         {activeSlide < totalSlides - 1 && (
-          <div className="w-full max-w-sm sm:max-w-md flex items-center gap-3">
+          <div className="w-full max-w-xs sm:max-w-sm flex items-center gap-2.5">
             <AnimatePresence>
               {activeSlide > 0 && (
                 <motion.button
@@ -595,10 +595,10 @@ export default function IosNativeLanding() {
                   exit={{ opacity: 0, scale: 0.88, width: 0 }}
                   transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                   onClick={handlePrevSlide}
-                  className="h-14 sm:h-15 px-6 rounded-full bg-zinc-100 hover:bg-zinc-200 active:scale-95 border border-zinc-200/90 text-zinc-800 font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
+                  className="h-12 sm:h-13 px-4.5 sm:px-5 rounded-full bg-zinc-100 hover:bg-zinc-200 active:scale-95 border border-zinc-200/90 text-zinc-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
                   aria-label="Volver a la pantalla anterior"
                 >
-                  <ChevronLeft className="w-5 h-5 text-zinc-700" />
+                  <ChevronLeft className="w-4 h-4 text-zinc-700" />
                   <span>Atrás</span>
                 </motion.button>
               )}
@@ -607,10 +607,10 @@ export default function IosNativeLanding() {
             <button
               type="button"
               onClick={handleNextSlide}
-              className="flex-1 h-14 sm:h-15 rounded-full kz-pink-surface text-white font-bold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+              className="flex-1 h-12 sm:h-13 rounded-full kz-pink-surface text-white font-bold text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
             >
               <span>Continuar</span>
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         )}
