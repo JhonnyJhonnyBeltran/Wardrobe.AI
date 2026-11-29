@@ -32,16 +32,10 @@ interface TabItem {
 export default function TabBar() {
   const router = useRouter();
   const pathname = usePathname();
-  const [optimisticTab, setOptimisticTab] = useState<string | null>(null);
   const { isTabBarHidden: storeTabBarHidden } = useUiStore();
   const { t } = useTranslation();
 
   const notificationUnreadCount = useRealtimeStore(selectUnreadCount);
-
-  // Synchronize optimistic tab on path changes
-  useEffect(() => {
-    setOptimisticTab(null);
-  }, [pathname]);
 
   const tabs: TabItem[] = [
     { href: '/feed', labelKey: 'home', icon: <Home /> },
@@ -60,8 +54,6 @@ export default function TabBar() {
 
   if (hideTabBar) return null;
 
-  const effectivePath = optimisticTab || pathname;
-
   const getBadgeCount = (labelKey: string): number => {
     if (labelKey === 'notifications') return notificationUnreadCount;
     return 0;
@@ -73,7 +65,6 @@ export default function TabBar() {
 
   const handleTabClick = (e: React.MouseEvent, href: string) => {
     if (href !== pathname) {
-      setOptimisticTab(href);
       try {
         triggerHaptic('medium');
       } catch {}
@@ -102,8 +93,8 @@ export default function TabBar() {
         >
           {tabs.map((tab) => {
             const isActive =
-              effectivePath === tab.href ||
-              (tab.href !== '/feed' && effectivePath.startsWith(tab.href + '/'));
+              pathname === tab.href ||
+              (tab.href !== '/feed' && pathname.startsWith(tab.href + '/'));
 
             return (
               <Link
@@ -114,12 +105,10 @@ export default function TabBar() {
                 aria-label={t.nav[tab.labelKey]}
                 className="relative flex-1 flex justify-center items-center h-full group touch-manipulation z-10 cursor-pointer"
               >
-                {/* Active Sliding Capsule Indicator */}
+                {/* Active Indicator */}
                 {isActive && !tab.isLogoMark && (
-                  <motion.div
-                    layoutId="tabBarActiveCapsule"
-                    transition={{ type: 'spring', stiffness: 480, damping: 32 }}
-                    className="absolute inset-1 rounded-full bg-[var(--brand-pink,#FF66C4)]/12 dark:bg-[var(--brand-pink,#FF66C4)]/20"
+                  <div
+                    className="absolute inset-1 rounded-full bg-[var(--brand-pink,#FF66C4)]/12 dark:bg-[var(--brand-pink,#FF66C4)]/20 transition-all duration-200"
                   />
                 )}
 

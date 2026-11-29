@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Image from 'next/image';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
 
 interface NavbarKlozetLogoProps {
@@ -15,11 +14,10 @@ type LogoVariant = 'klzt' | 'k' | 'klozet';
  * NavbarKlozetLogo
  * Logo reactivo para navbars (ordenador y móvil).
  * 1. Secuencia cíclica: klzt -> k -> klozet -> klzt -> ... cada 15 segundos.
- * 2. Set de 2 animaciones diferenciadas:
- *    - Salida: "shrink to center" (se encoge acelerando al punto central scale: 0).
- *    - Entrada: "al contrario" (emerge desde el primer plano con zoom-in elástico scale: 1.4 -> 1.0 con enfoque y rebote Apple spring).
+ * 2. Set de 2 animaciones diferenciadas (zoom-in elástico y shrink to center).
  * 3. En reposo se muestra en negro (o blanco en dark mode).
  * 4. Al estar activo se tiñe de rosa de marca (--brand-pink / #FF66C4).
+ * Usamos <img> estándar para evitar hoisting de <link rel="preload"> en React 19.
  */
 export default function NavbarKlozetLogo({ isActive, className = '' }: NavbarKlozetLogoProps) {
   const [logoIndex, setLogoIndex] = useState<number>(0);
@@ -29,11 +27,10 @@ export default function NavbarKlozetLogo({ isActive, className = '' }: NavbarKlo
   useEffect(() => {
     const timer = setInterval(() => {
       setLogoIndex((prev) => (prev + 1) % sequence.length);
-    }, 15000); // 15 segundos exactos
+    }, 15000);
     return () => clearInterval(timer);
   }, [sequence.length]);
 
-  // Set de 2 animaciones: Entrada (Zoom in desde fuera con rebote) + Salida (Shrink to center)
   const variants: Variants = {
     initial: {
       scale: 1.45,
@@ -58,7 +55,7 @@ export default function NavbarKlozetLogo({ isActive, className = '' }: NavbarKlo
       filter: 'blur(2px)',
       transition: {
         duration: 0.3,
-        ease: [0.4, 0, 0.7, -0.4], // Aceleración centrípeta hacia el centro
+        ease: [0.4, 0, 0.7, -0.4],
         filter: { duration: 0.25, ease: 'easeIn' },
       },
     },
@@ -77,30 +74,27 @@ export default function NavbarKlozetLogo({ isActive, className = '' }: NavbarKlo
             className="relative flex items-center justify-center w-[24px] h-[26px] sm:w-[26px] sm:h-[28px]"
           >
             {isActive ? (
-              <Image
+              <img
                 src="/klzt-pink.png"
                 alt="KLZT"
                 width={26}
                 height={28}
-                priority
                 className="object-contain w-full h-full transition-transform duration-200 scale-105"
               />
             ) : (
               <>
-                <Image
+                <img
                   src="/klzt-black.png"
                   alt="KLZT"
                   width={26}
                   height={28}
-                  priority
                   className="object-contain w-full h-full dark:hidden opacity-80 group-hover:opacity-100 transition-opacity duration-200"
                 />
-                <Image
+                <img
                   src="/klzt-white.png"
                   alt="KLZT"
                   width={26}
                   height={28}
-                  priority
                   className="object-contain w-full h-full hidden dark:block opacity-80 group-hover:opacity-100 transition-opacity duration-200"
                 />
               </>
@@ -118,30 +112,27 @@ export default function NavbarKlozetLogo({ isActive, className = '' }: NavbarKlo
             className="relative flex items-center justify-center w-[22px] h-[26px] sm:w-[24px] sm:h-[28px]"
           >
             {isActive ? (
-              <Image
+              <img
                 src="/k-bubble-pink.png"
                 alt="Klozet Mascot"
                 width={24}
                 height={28}
-                priority
                 className="object-contain w-full h-full transition-transform duration-200 scale-105"
               />
             ) : (
               <>
-                <Image
+                <img
                   src="/k-bubble-black.png"
                   alt="Klozet Mascot"
                   width={24}
                   height={28}
-                  priority
                   className="object-contain w-full h-full dark:hidden opacity-80 group-hover:opacity-100 transition-opacity duration-200"
                 />
-                <Image
+                <img
                   src="/k-bubble-white.png"
                   alt="Klozet Mascot"
                   width={24}
                   height={28}
-                  priority
                   className="object-contain w-full h-full hidden dark:block opacity-80 group-hover:opacity-100 transition-opacity duration-200"
                 />
               </>
@@ -159,30 +150,27 @@ export default function NavbarKlozetLogo({ isActive, className = '' }: NavbarKlo
             className="relative flex items-center justify-center w-[46px] h-[20px] sm:w-[50px] sm:h-[22px]"
           >
             {isActive ? (
-              <Image
+              <img
                 src="/klozet-bubble-pink.png"
                 alt="Klozet"
                 width={50}
                 height={22}
-                priority
                 className="object-contain w-full h-full transition-transform duration-200 scale-105"
               />
             ) : (
               <>
-                <Image
+                <img
                   src="/klozet-bubble-black.png"
                   alt="Klozet"
                   width={50}
                   height={22}
-                  priority
                   className="object-contain w-full h-full dark:hidden opacity-80 group-hover:opacity-100 transition-opacity duration-200"
                 />
-                <Image
+                <img
                   src="/klozet-bubble-white.png"
                   alt="Klozet"
                   width={50}
                   height={22}
-                  priority
                   className="object-contain w-full h-full hidden dark:block opacity-80 group-hover:opacity-100 transition-opacity duration-200"
                 />
               </>

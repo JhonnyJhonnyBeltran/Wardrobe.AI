@@ -4591,3 +4591,17 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 ### 5. Botón de Atrás en Auth (`app/(public)/auth/page.tsx`)
 - Se reemplazó el posicionamiento forzado por una cápsula Apple HIG fija en la esquina superior izquierda (`top-[max(1rem,env(safe-area-inset-top,1rem))] left-[max(1rem,env(safe-area-inset-left,1rem))]`), con icono `<ChevronLeft />` y texto "Atrás", respetando el notch en iPhone y perfectamente alineada en escritorio.
 
+---
+
+## 115. Eliminación de Preload Tags en NavbarKlozetLogo, Supresión de MutationObserver y Navegación Nítida a 1 Toque (Noviembre 2026)
+
+### 1. Eliminación de Preload Tags `priority` en `NavbarKlozetLogo`
+- En `components/NavbarKlozetLogo.tsx` se sustituyeron las 9 imágenes de Next.js con atributo `priority` por etiquetas estándar `<img>`. Las imágenes con `priority` forzaban el hoisting de etiquetas `<link rel="preload">` que React 19 intentaba desmontar durante transiciones de ruta provocando el fallo `parentNode.removeChild(n)`.
+
+### 2. Desactivación de `LanguageDomTranslator`
+- Se neutralizó `LanguageDomTranslator.tsx` para evitar que un `MutationObserver` y `TreeWalker` manipulen `TextNodes` y atributos del DOM durante el ciclo de commit de React 19.
+
+### 3. Simplificación de `TabBar` y Eliminación de `layoutId`
+- Se retiró `layoutId="tabBarActiveCapsule"` y el estado `optimisticTab` de `components/TabBar.tsx` para evitar reparenting y colisiones de estado concurrentes con la navegación de Next.js. El active indicator ahora responde mediante transiciones CSS puras gobernadas por la ruta activa.
+
+
