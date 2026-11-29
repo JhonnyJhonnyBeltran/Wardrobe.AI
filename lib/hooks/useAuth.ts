@@ -18,6 +18,7 @@ interface UseAuthReturn {
   signInWithGoogle: () => Promise<void>;
   resetPasswordForEmail: (email: string) => Promise<{ success: boolean; error?: string }>;
   updatePassword: (password: string) => Promise<{ success: boolean; error?: string }>;
+  resendConfirmationEmail: (email: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 export function useAuth(): UseAuthReturn {
@@ -207,6 +208,25 @@ export function useAuth(): UseAuthReturn {
     }
   };
 
+  const resendConfirmationEmail = async (email: string) => {
+    try {
+      const redirectTo = typeof window !== 'undefined'
+        ? `${window.location.origin}/auth/callback`
+        : undefined;
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: {
+          emailRedirectTo: redirectTo,
+        },
+      });
+      if (error) throw error;
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message };
+    }
+  };
+
   return {
     user,
     loading,
@@ -216,5 +236,6 @@ export function useAuth(): UseAuthReturn {
     signInWithGoogle,
     resetPasswordForEmail,
     updatePassword,
+    resendConfirmationEmail,
   };
 }

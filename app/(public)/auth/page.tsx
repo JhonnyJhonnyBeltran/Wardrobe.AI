@@ -81,12 +81,48 @@ const KLOE_PLAYFUL_QUIPS = [
 
 export default function AuthPage() {
     const router = useRouter();
-    const { signIn, signUp, resetPasswordForEmail } = useAuth();
+    const { signIn, signUp, resetPasswordForEmail, resendConfirmationEmail } = useAuth();
     const { checkEmailAvailability, checkUsernameAvailability } = useSocial();
     const { user, isLoading } = useUser();
     const searchParams = useSearchParams();
     const mode = searchParams?.get('mode');
     const urlError = searchParams?.get('error');
+
+    const [resendLoading, setResendLoading] = useState(false);
+    const [resendCooldown, setResendCooldown] = useState(0);
+    const [resendStatusMsg, setResendStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+    useEffect(() => {
+        if (resendCooldown <= 0) return;
+        const timer = setInterval(() => {
+            setResendCooldown((prev) => Math.max(0, prev - 1));
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [resendCooldown]);
+
+    const handleResendEmail = async () => {
+        if (resendLoading || resendCooldown > 0 || !email) return;
+        setResendLoading(true);
+        setResendStatusMsg(null);
+        try {
+            const res = await resendConfirmationEmail(email);
+            if (res.success) {
+                setResendStatusMsg({ type: 'success', text: 'Enlace reenviado. Revisa tu bandeja y SPAM.' });
+                setResendCooldown(60);
+            } else {
+                setResendStatusMsg({
+                    type: 'error',
+                    text: res.error?.includes('rate limit')
+                        ? 'Límite de envíos alcanzado (Supabase limita a 3 por hora). Espera unos minutos.'
+                        : (res.error || 'No se pudo reenviar el correo.')
+                });
+            }
+        } catch (err: any) {
+            setResendStatusMsg({ type: 'error', text: err?.message || 'Error al reenviar.' });
+        } finally {
+            setResendLoading(false);
+        }
+    };
 
     // Enforce crisp light mode on Login / Auth screen at all times
     useEffect(() => {
@@ -453,18 +489,55 @@ export default function AuthPage() {
                     <p className="text-sm sm:text-base text-zinc-600 mb-5 leading-relaxed">
                         Te hemos enviado un enlace de confirmación a <strong className="text-black">{email}</strong>.
                     </p>
-                    <div className="bg-[#F5F5F7] border border-black/[0.06] rounded-2xl px-4 py-3.5 mb-6 text-left">
+                    <div className="bg-[#F5F5F7] border border-black/[0.06] rounded-2xl px-4 py-3.5 mb-5 text-left">
                         <p className="text-black text-xs font-semibold mb-1">¿No lo ves?</p>
                         <p className="text-zinc-600 text-xs leading-relaxed">
                             Echa un ojo en <strong>SPAM o correo no deseado</strong>. A veces los filtros lo mandan ahí.
                         </p>
                     </div>
-                    <button
-                        onClick={() => { setEmailConfirmPending(false); setIsLogin(true); }}
-                        className="w-full h-12 rounded-full bg-[#FF66C4] hover:bg-[#ED4C9E] text-white text-sm font-semibold transition-all active:scale-[0.97] cursor-pointer"
-                    >
-                        Ya lo confirmé, iniciar sesión
-                    </button>
+
+                    {resendStatusMsg && (
+                        <div className={`mb-4 px-4 py-2.5 rounded-xl text-xs font-medium ${
+                            resendStatusMsg.type === 'success'
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                : 'bg-red-50 text-red-800 border border-red-200'
+                        }`}>
+                            {resendStatusMsg.text}
+                        </div>
+                    )}
+
+                    <div className="flex flex-col gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => { setEmailConfirmPending(false); setIsLogin(true); }}
+                            className="w-full h-12 rounded-full bg-[#FF66C4] hover:bg-[#ED4C9E] text-white text-sm font-semibold transition-all active:scale-[0.97] cursor-pointer"
+                        >
+                            Ya lo confirmé, iniciar sesión
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleResendEmail}
+                            disabled={resendLoading || resendCooldown > 0}
+                            className="w-full h-11 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+                        >
+                            {resendLoading ? (
+                                <span>Reenviando...</span>
+                            ) : resendCooldown > 0 ? (
+                                <span>Reenviar correo en {resendCooldown}s</span>
+                            ) : (
+                                <span>Reenviar enlace de confirmación</span>
+                            )}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => { setEmailConfirmPending(false); }}
+                            className="w-full py-2 text-center text-xs font-medium text-zinc-500 hover:text-black transition-colors"
+                        >
+                            Usar otro correo o volver
+                        </button>
+                    </div>
                 </motion.div>
             </div>
         );
