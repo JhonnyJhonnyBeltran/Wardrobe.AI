@@ -32,8 +32,13 @@ interface TabItem {
 export default function TabBar() {
   const router = useRouter();
   const pathname = usePathname();
+  const [activeTab, setActiveTab] = useState(pathname);
   const { isTabBarHidden: storeTabBarHidden } = useUiStore();
   const { t } = useTranslation();
+
+  useEffect(() => {
+    setActiveTab(pathname);
+  }, [pathname]);
 
   const notificationUnreadCount = useRealtimeStore(selectUnreadCount);
 
@@ -64,7 +69,8 @@ export default function TabBar() {
   };
 
   const handleTabClick = (e: React.MouseEvent, href: string) => {
-    if (href !== pathname) {
+    if (href !== activeTab) {
+      setActiveTab(href);
       try {
         triggerHaptic('medium');
       } catch {}
@@ -93,8 +99,8 @@ export default function TabBar() {
         >
           {tabs.map((tab) => {
             const isActive =
-              pathname === tab.href ||
-              (tab.href !== '/feed' && pathname.startsWith(tab.href + '/'));
+              activeTab === tab.href ||
+              (tab.href !== '/feed' && activeTab.startsWith(tab.href + '/'));
 
             return (
               <Link
@@ -105,10 +111,17 @@ export default function TabBar() {
                 aria-label={t.nav[tab.labelKey]}
                 className="relative flex-1 flex justify-center items-center h-full group touch-manipulation z-10 cursor-pointer"
               >
-                {/* Active Indicator */}
-                {isActive && !tab.isLogoMark && (
-                  <div
-                    className="absolute inset-1 rounded-full bg-[var(--brand-pink,#FF66C4)]/12 dark:bg-[var(--brand-pink,#FF66C4)]/20 transition-all duration-200"
+                {/* Active Sliding Indicator with Apple Glass and Pink Border */}
+                {isActive && (
+                  <motion.div
+                    layoutId="tabBarActivePill"
+                    transition={{
+                      type: 'spring',
+                      stiffness: 420,
+                      damping: 32,
+                      mass: 0.8,
+                    }}
+                    className="absolute inset-1 rounded-full bg-[var(--brand-pink,#FF66C4)]/14 dark:bg-[var(--brand-pink,#FF66C4)]/22 border border-[var(--brand-pink,#FF66C4)]/35 shadow-[0_0_12px_rgba(255,102,196,0.22)]"
                   />
                 )}
 
