@@ -78,7 +78,6 @@ export async function sendSystemNotification(payload: SystemNotificationPayload)
             id: Math.floor(Math.random() * 1000000),
             title: payload.title || 'Klozet',
             body: payload.body || 'Tienes nueva actividad en Klozet',
-            sound: 'beep.wav',
             extra: payload.data || { url: '/notifications' },
           },
         ],

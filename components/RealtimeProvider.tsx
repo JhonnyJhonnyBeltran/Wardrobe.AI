@@ -71,23 +71,22 @@ export function RealtimeProvider({
         return;
       }
 
-      // Show native desktop/mobile system notification ONLY for live fresh notifications (< 2 minutes old)
-      const notifTime = notification.created_at ? new Date(notification.created_at).getTime() : Date.now();
-      const isFresh = Date.now() - notifTime < 2 * 60 * 1000;
-
-      if (showToasts && settings.popupToasts && isFresh) {
+      // Show native desktop/mobile system notification (iOS Notification Center / Desktop OS tray)
+      if (settings.popupToasts) {
         const targetUrl: string = typeof notification.data?.targetUrl === 'string'
           ? notification.data.targetUrl
           : (
             notification.type === 'like' || notification.type === 'comment'
-              ? `/post/${notification.data?.post_id || ''}`
+              ? `/post/${notification.data?.post_id || (notification as any).postId || (notification as any).entity_id || ''}`
+              : notification.actor_id
+              ? `/profile/${notification.actor_id}`
               : '/notifications'
           );
 
         sendSystemNotification({
           title: notification.title || 'Klozet',
           body: notification.message || 'Tienes nueva actividad en Klozet',
-          icon: notification.sender?.avatar_url || '/klozet-logo-dark.png',
+          icon: notification.sender?.avatar_url || (notification as any).actor?.avatar || '/klozet-logo-dark.png',
           badge: '/klozet-logo-dark.png',
           tag: notification.id,
           data: { url: targetUrl }

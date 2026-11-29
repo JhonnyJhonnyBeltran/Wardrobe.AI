@@ -196,10 +196,6 @@ export const useRealtimeStore = create<RealtimeStore>((set, get) => ({
   // Add notification with atomic deduplication and unread badge increment
   addNotification: (notification) => {
     if (notification.read) return false;
-    if (notification.created_at) {
-      const diff = Date.now() - new Date(notification.created_at).getTime();
-      if (diff > 120 * 1000) return false;
-    }
 
     const normType = (t: string | undefined) => (t === 'new_follower' ? 'follow' : (t || ''));
     const getActor = (n: any) =>
