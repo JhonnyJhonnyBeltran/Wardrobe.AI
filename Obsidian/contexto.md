@@ -4640,6 +4640,23 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - **Registro de Tokens:** Creados `lib/notifications/nativePush.ts` y el endpoint `/api/notifications/register-device` para almacenar los device tokens de los usuarios en `public.device_tokens` y `public.push_subscriptions`.
 - **Servidor APNs HTTP/2:** Implementado `lib/server/apns.ts` con firma JWT ES256 y conexión HTTP/2 a los servidores de Apple (`api.push.apple.com`), conectado a `lib/server/notificationDispatch.ts` para enviar notificaciones remotas en tiempo real al usuario cuando la app está cerrada.
 
+---
+
+## 118. Cuadrícula Definitiva de Calendario en Escritorio, Modales Edge-to-Edge con Iconos Sin Fondo y Lienzo Fluido a 120 FPS (Noviembre 2026)
+
+### 1. Cuadrícula Indestructible del Calendario en Ordenador (`components/OutfitCalendar.tsx`)
+- Se implementó un layout CSS Grid estricto: `grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]`.
+- Se eliminaron las proyecciones `layout` de Framer Motion y los wrappers `AnimatePresence mode="popLayout"` sobre las columnas principales, garantizando que el calendario mensual mantenga siempre su ancho completo (800-900px) y nunca sea aplastado por el look de hoy.
+
+### 2. Modales de Prenda y Look a Ancho Completo (`ProductModal.tsx` & `OutfitDetailModal.tsx`)
+- **Stage a borde completo:** Eliminados márgenes interiores innecesarios (`p-6 sm:p-8` a `p-2 sm:p-3`), cubriendo toda la parte superior del modal de lado a lado (`rounded-t-[32px] md:rounded-t-[36px]`).
+- **Botones sin fondo circular:** Se eliminaron fondos negros o pastillas redondas en los botones flotantes de arriba a la derecha. Ahora son iconos limpios `Heart` y `X` (`w-6 h-6`) con drop shadow sutil, respuesta elástica al toque y área táctil accesible HIG (≥44x44pt).
+
+### 3. Lienzo de Outfits Fluido a 120 FPS (`DraggableItem.tsx`)
+- **Gestos por PointerCapture:** Se desacopló la rotación y el redimensionado de las actualizaciones de estado de React.
+- **MotionValues en GPU:** Se utilizan `rotateVal` y `scaleVal` de Framer Motion con `setPointerCapture` en punteros. La rotación mediante trigonometría angular `Math.atan2` y el escalado proporcional se computan a 120 FPS en el hilo gráfico sin re-renderizar la página durante el arrastre, confirmando el estado final únicamente en `pointerup`.
+
+
 
 
 
