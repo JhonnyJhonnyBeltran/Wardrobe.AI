@@ -16,6 +16,7 @@ struct KlozetWidgetSnapshot: Codable {
     let outfitImageUrl: String?
     let itemImageUrls: [String]
     let updatedAt: Date
+    let condition: String?
 
     static let emptyFallback = KlozetWidgetSnapshot(
         date: "",
@@ -25,7 +26,8 @@ struct KlozetWidgetSnapshot: Codable {
         outfitName: nil,
         outfitImageUrl: nil,
         itemImageUrls: [],
-        updatedAt: Date()
+        updatedAt: Date(),
+        condition: "sunny"
     )
 
     static let galleryPlaceholder = KlozetWidgetSnapshot(
@@ -33,11 +35,19 @@ struct KlozetWidgetSnapshot: Codable {
         city: "Sevilla",
         tempC: 21,
         hasOutfitToday: true,
-        outfitName: "Outfit de hoy",
+        outfitName: "Look de hoy",
         outfitImageUrl: nil,
         itemImageUrls: [],
-        updatedAt: Date()
+        updatedAt: Date(),
+        condition: "sunny"
     )
+
+    static var widgetImageURL: URL? {
+        if let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: KlozetWidgetShared.appGroupId) {
+            return containerURL.appendingPathComponent("widget_outfit_today.jpg")
+        }
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("widget_outfit_today.jpg")
+    }
 
     static func loadFromAppGroup() -> KlozetWidgetSnapshot {
         if let defaults = UserDefaults(suiteName: KlozetWidgetShared.appGroupId),
@@ -64,7 +74,13 @@ struct KlozetWidgetSnapshot: Codable {
     }
 
     static func fetchLiveSnapshot(completion: @escaping (KlozetWidgetSnapshot?) -> Void) {
-        guard let url = URL(string: "https://klozet.es/api/widgets/today") else {
+        var urlString = "https://klozet.es/api/widgets/today"
+        let defaults = UserDefaults(suiteName: KlozetWidgetShared.appGroupId) ?? UserDefaults.standard
+        if let userId = defaults.string(forKey: "klozet_user_id"), !userId.isEmpty {
+            urlString += "?userId=\(userId)"
+        }
+
+        guard let url = URL(string: urlString) else {
             completion(nil)
             return
         }
@@ -82,6 +98,7 @@ struct KlozetWidgetSnapshot: Codable {
             struct ApiResponse: Decodable {
                 let city: String?
                 let temp: Int?
+                let condition: String?
                 let hasOutfit: Bool?
                 let outfit: OutfitData?
 
@@ -104,15 +121,27 @@ struct KlozetWidgetSnapshot: Codable {
                 outfitName: res.outfit?.name,
                 outfitImageUrl: res.outfit?.image_url,
                 itemImageUrls: [],
-                updatedAt: Date()
+                updatedAt: Date(),
+                condition: res.condition ?? "sunny"
             )
 
-            // Cache for instant offline access
-            if let encoded = try? JSONEncoder().encode(snapshot) {
-                UserDefaults.standard.set(encoded, forKey: KlozetWidgetShared.snapshotKey)
-            }
+            // Cache snapshot for instant offline access
+            KlozetWidgetSnapshot.saveToAppGroup(snapshot)
 
-            completion(snapshot)
+            // If outfit has an image, download it locally so WidgetKit renders it instantly offline
+            if let imgUrlStr = res.outfit?.image_url,
+               let imgUrl = URL(string: imgUrlStr) {
+                var imgReq = URLRequest(url: imgUrl)
+                imgReq.timeoutInterval = 10
+                URLSession.shared.dataTask(with: imgReq) { imgData, _, _ in
+                    if let imgData = imgData, let fileURL = KlozetWidgetSnapshot.widgetImageURL {
+                        try? imgData.write(to: fileURL)
+                    }
+                    completion(snapshot)
+                }.resume()
+            } else {
+                completion(snapshot)
+            }
         }.resume()
     }
 }

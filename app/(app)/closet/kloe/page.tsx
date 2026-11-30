@@ -41,6 +41,7 @@ import CameraModal from '@/components/CameraModal';
 import KloeMascot from '@/components/KloeMascot';
 import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 import { resolveImageUrl } from '@/lib/imageUtils';
+import { syncNativeWidget } from '@/lib/widgets/syncWidget';
 import { MAX_PER_DAY_FREE } from '@/lib/closy/rateLimiter';
 
 interface ChatMessage {
@@ -398,6 +399,7 @@ export default function KloePage() {
       if (error) throw error;
 
       setScheduledTodayKeys(prev => new Set(prev).add(outfitKey));
+      syncNativeWidget(user?.id);
       toast.success('¡Outfit programado para hoy en tu calendario!');
     } catch (err: any) {
       console.error('[KloeChat] Error scheduling outfit to today:', err);

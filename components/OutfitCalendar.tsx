@@ -15,6 +15,7 @@ import type { Outfit } from '@/types/outfit';
 import { Button } from '@/components';
 import { useUiStore } from '@/store/uiStore';
 import { useTourStore } from '@/store/tourStore';
+import { syncNativeWidget } from '@/lib/widgets/syncWidget';
 
 // Helper to format date as YYYY-MM-DD in exact local calendar timezone
 const formatDateToSQL = (date: Date) => {
@@ -150,6 +151,7 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
         });
       });
       setCalendarData(grouped);
+      syncNativeWidget(user.id);
     } catch (error) {
       console.error('Error fetching calendar data:', error);
     } finally {
