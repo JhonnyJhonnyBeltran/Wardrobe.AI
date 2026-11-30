@@ -155,15 +155,6 @@ function CreateOutfitContent() {
     
     const savedOutfitIdRef = useRef<string | null>(null);
 
-    // Success Modal State
-    const [successModalConfig, setSuccessModalConfig] = useState<{
-        isOpen: boolean;
-        outfitName: string;
-        isUpdate: boolean;
-        savedOutfitId?: string | null;
-        returnTo?: string | null;
-    }>({ isOpen: false, outfitName: '', isUpdate: false });
-
     const scheduledDateParam = searchParams.get('date') || searchParams.get('scheduledDate') || searchParams.get('scheduled_for');
 
     useEffect(() => {
@@ -636,17 +627,21 @@ function CreateOutfitContent() {
                 console.warn('[CreateOutfit] Error updating tour step:', tourErr);
             }
 
-            setSuccessModalConfig({
-                isOpen: true,
-                outfitName,
-                isUpdate: !!outfitId,
-                savedOutfitId,
-                returnTo: searchParams.get('returnTo')
-            });
+            try { haptics.success(); } catch {}
+            toast.success(outfitId ? 'Outfit actualizado' : 'Outfit guardado en tu armario');
+
+            // Redirigir directamente al armario en la sección de outfits
+            const rTo = searchParams.get('returnTo');
+            if (rTo) {
+                const separator = rTo.includes('?') ? '&' : '?';
+                router.push(`${rTo}${separator}outfitId=${savedOutfitId}`);
+            } else {
+                router.push('/closet?tab=outfits');
+            }
 
         } catch (error) {
             console.error('Error saving outfit:', error);
-            toast.error('Error al guardar el outfit. Inténtalo de nuevo.');
+            try { haptics.error(); } catch {}
             showDatabaseError(error, 'No se pudo guardar el outfit.');
         } finally {
             setLoading(false);
@@ -1441,78 +1436,6 @@ function CreateOutfitContent() {
                                 <ArrowRight className="w-4 h-4 ml-2" />
                             </Button>
                         </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            {/* Success Modal with Kloe celebration */}
-            <AnimatePresence>
-                {successModalConfig.isOpen && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-                    >
-                         <motion.div
-                            initial={{ scale: 0.84, opacity: 0, y: 18 }}
-                            animate={{ scale: 1, opacity: 1, y: 0 }}
-                            exit={{ scale: 0.9, opacity: 0, y: 12 }}
-                            transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-                            className="kz-surface-card p-6 rounded-[20px] w-full max-w-sm flex flex-col items-center text-center relative overflow-hidden"
-                         >
-                              <div className="relative w-20 h-20 rounded-[20px] kz-kloe-hero flex items-center justify-center mb-3">
-                                  <KloeMascot mood="excited" size="lg" />
-                              </div>
-                              <h3 className="kz-title text-[var(--foreground)] mb-1">
-                                  ¡Outfit {successModalConfig.isUpdate ? 'actualizado' : 'creado'}!
-                              </h3>
-                              <p className="kz-body text-[var(--foreground-secondary)] text-xs mb-5">
-                                  El look &quot;{successModalConfig.outfitName}&quot; ya está guardado en tu armario.
-                              </p>
-                              <div className="w-full flex flex-col gap-2.5">
-                                  <Button
-                                      onClick={() => {
-                                          try { haptics.success(); } catch {}
-                                          setSuccessModalConfig({ ...successModalConfig, isOpen: false });
-                                          const rTo = successModalConfig.returnTo;
-                                          if (rTo) {
-                                              const separator = rTo.includes('?') ? '&' : '?';
-                                              router.push(`${rTo}${separator}outfitId=${successModalConfig.savedOutfitId}`);
-                                          } else {
-                                              router.push('/closet?tab=calendar');
-                                          }
-                                      }}
-                                      className="w-full rounded-full py-2.5 text-xs sm:text-sm font-semibold kz-pink-surface border-0 text-white cursor-pointer flex items-center justify-center gap-2 shadow-sm"
-                                  >
-                                      <Calendar className="w-4 h-4" />
-                                      <span>Ver en el calendario</span>
-                                  </Button>
-                                  <button
-                                      type="button"
-                                      onClick={() => {
-                                          try { haptics.tap(); } catch {}
-                                          setSuccessModalConfig({ ...successModalConfig, isOpen: false });
-                                          router.push(`/create-post?outfitId=${successModalConfig.savedOutfitId}`);
-                                      }}
-                                      className="w-full rounded-full py-2.5 text-xs sm:text-sm font-semibold bg-[var(--background-secondary)] text-[var(--foreground)] hover:bg-[var(--border-color)] transition-colors cursor-pointer flex items-center justify-center gap-2 border border-[var(--border-color)]"
-                                  >
-                                      <Share2 className="w-4 h-4 text-[var(--brand-pink)]" />
-                                      <span>Compartir en el feed</span>
-                                  </button>
-                                  <button
-                                      type="button"
-                                      onClick={() => {
-                                          try { haptics.tap(); } catch {}
-                                          setSuccessModalConfig({ ...successModalConfig, isOpen: false });
-                                          router.push('/closet?tab=outfits');
-                                      }}
-                                      className="w-full py-1.5 text-xs text-[var(--foreground-tertiary)] hover:text-[var(--foreground)] transition-colors cursor-pointer text-center"
-                                  >
-                                      Ir al armario de outfits
-                                  </button>
-                              </div>
-                         </motion.div>
                     </motion.div>
                 )}
             </AnimatePresence>

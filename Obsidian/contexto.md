@@ -4656,6 +4656,12 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - **Gestos por PointerCapture:** Se desacopló la rotación y el redimensionado de las actualizaciones de estado de React.
 - **MotionValues en GPU:** Se utilizan `rotateVal` y `scaleVal` de Framer Motion con `setPointerCapture` en punteros. La rotación mediante trigonometría angular `Math.atan2` y el escalado proporcional se computan a 120 FPS en el hilo gráfico sin re-renderizar la página durante el arrastre, confirmando el estado final únicamente en `pointerup`.
 
+### 4. Redirección Directa a Outfits del Armario sin Modal Intermedio (`app/(app)/create/page.tsx`)
+- Se suprimió el modal emergente de éxito ('¡Outfit creado!' / '¡Outfit actualizado!').
+- Tras guardar exitosamente el outfit en base de datos, redirige de inmediato a `/closet?tab=outfits`.
+- Si ocurre algún error en el guardado, se lanza el modal de error y el usuario permanece en `/create` para no perder su progreso.
+
+
 
 
 
