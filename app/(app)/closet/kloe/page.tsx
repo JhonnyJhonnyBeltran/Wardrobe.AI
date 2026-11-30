@@ -37,6 +37,7 @@ import { haptics } from '@/lib/haptic';
 import ProductModal from '@/components/ProductModal';
 import KloeProModal from '@/components/KloeProModal';
 import AvatarCalibrationModal from '@/components/AvatarCalibrationModal';
+import CameraModal from '@/components/CameraModal';
 import KloeMascot from '@/components/KloeMascot';
 import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 import { resolveImageUrl } from '@/lib/imageUtils';
@@ -289,6 +290,7 @@ export default function KloePage() {
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [attachedItems, setAttachedItems] = useState<AttachedItem[]>([]);
   const [attachedPost, setAttachedPost] = useState<AttachedPost | null>(null);
+  const [showKloeCamera, setShowKloeCamera] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
   const [savingOutfitKey, setSavingOutfitKey] = useState<string | null>(null);
   const [publishingOutfitKey, setPublishingOutfitKey] = useState<string | null>(null);
@@ -580,6 +582,22 @@ export default function KloePage() {
     };
     reader.readAsDataURL(file);
     if (chatImageInputRef.current) chatImageInputRef.current.value = '';
+  };
+
+  const handleKloeCameraCapture = (file: File) => {
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('La imagen no puede superar los 10MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAttachedImage(reader.result);
+        haptics.selection();
+        toast.success('Foto adjuntada para análisis de estilo');
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   // Cycling thinking messages with realistic AI Stylist reasoning stages
@@ -1781,7 +1799,7 @@ export default function KloePage() {
                     toast.info('Subir fotos para que Kloe te asesore es exclusivo de Klozet Pro');
                     return;
                   }
-                  chatImageInputRef.current?.click();
+                  setShowKloeCamera(true);
                 }}
                 className="relative p-2 rounded-full text-zinc-700 dark:text-zinc-200 hover:text-[var(--brand-pink)] dark:hover:text-[var(--brand-pink)] transition-colors cursor-pointer"
                 title={isPremium() ? 'Subir foto para que Kloe la analice' : 'Subir foto (Klozet Pro)'}
@@ -2215,6 +2233,13 @@ export default function KloePage() {
           occasion={exportModalOutfit.occasion}
         />
       )}
+
+      {/* Live Floating Camera Modal */}
+      <CameraModal
+        isOpen={showKloeCamera}
+        onClose={() => setShowKloeCamera(false)}
+        onCapture={handleKloeCameraCapture}
+      />
     </div>
   );
 }

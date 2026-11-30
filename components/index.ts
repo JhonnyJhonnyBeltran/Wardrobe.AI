@@ -54,3 +54,4 @@ export { default as FeedbackModal } from './FeedbackModal';
 export { default as ExportStoryModal } from './ExportStoryModal';
 export { default as KloeEmptyVisual } from './KloeEmptyVisual';
 export { default as PinchZoomPhoto } from './PinchZoomPhoto';
+export { default as CameraModal } from './CameraModal';

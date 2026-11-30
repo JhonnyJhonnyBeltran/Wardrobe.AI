@@ -434,6 +434,7 @@ export default function AddItemModal({
                                                 isProcessing={isProcessing}
                                                 processingMessage={processingMessage}
                                                 onImageUpload={handleImageUpload}
+                                                onCameraCapture={(file) => appendFiles([file])}
                                                 onRemoveImage={image ? removeSingleImage : undefined}
                                             />
                                         </div>

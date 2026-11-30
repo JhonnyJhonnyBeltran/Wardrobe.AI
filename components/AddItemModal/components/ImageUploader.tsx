@@ -10,9 +10,10 @@
  * - Optimized for mobile view
  */
 
-import React, { memo, useRef } from 'react';
+import React, { memo, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Upload, Trash2 } from 'lucide-react';
+import { Upload, Trash2, Camera, Image as ImageIcon } from 'lucide-react';
+import CameraModal from '@/components/CameraModal';
 import type { ImageUploaderProps } from '../types';
 
 /**
@@ -79,10 +80,26 @@ export const ImageUploader = memo(function ImageUploader({
     isProcessing,
     processingMessage,
     onImageUpload,
+    onCameraCapture,
     onRemoveImage,
 }: Omit<ImageUploaderProps, 'onRotate' | 'onScale'>) {
 
     const galleryInputRef = useRef<HTMLInputElement>(null);
+    const [showCamera, setShowCamera] = useState(false);
+
+    const handleCameraCapture = (file: File) => {
+        if (onCameraCapture) {
+            onCameraCapture(file);
+        } else {
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(file);
+            if (galleryInputRef.current) {
+                galleryInputRef.current.files = dataTransfer.files;
+                const event = new Event('change', { bubbles: true }) as any;
+                onImageUpload(event);
+            }
+        }
+    };
 
     return (
         <div className="w-full">
@@ -90,7 +107,7 @@ export const ImageUploader = memo(function ImageUploader({
                 Foto de la prenda
             </label>
             
-            {/* Native File Input (Triggers iOS/Android native picker with Camera & Gallery directly) */}
+            {/* Native File Input */}
             <input
                 type="file"
                 accept="image/*"
@@ -153,6 +170,39 @@ export const ImageUploader = memo(function ImageUploader({
                     />
                 )}
             </div>
+
+            {/* Quick Action Pill Controls: Hacer Foto (Live floating camera) & Galería */}
+            <div className="flex items-center justify-center gap-2 mt-3">
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        setShowCamera(true);
+                    }}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--brand-pink)] hover:text-white text-[var(--foreground)] text-xs font-semibold border border-[var(--border-color)] transition-all active:scale-95 cursor-pointer shadow-xs"
+                >
+                    <Camera className="w-3.5 h-3.5 text-[var(--brand-pink)] group-hover:text-white" />
+                    <span>Hacer foto</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        galleryInputRef.current?.click();
+                    }}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] text-[var(--foreground)] text-xs font-semibold border border-[var(--border-color)] transition-all active:scale-95 cursor-pointer shadow-xs"
+                >
+                    <ImageIcon className="w-3.5 h-3.5 text-[var(--foreground-secondary)]" />
+                    <span>Galería</span>
+                </button>
+            </div>
+
+            {/* Smooth Floating Live Camera Modal */}
+            <CameraModal
+                isOpen={showCamera}
+                onClose={() => setShowCamera(false)}
+                onCapture={handleCameraCapture}
+            />
         </div>
     );
 });
