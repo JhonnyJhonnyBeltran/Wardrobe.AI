@@ -38,30 +38,26 @@ struct KlozetTodayWidgetView: View {
     }
 
     // MARK: - Weather Icon Dynamic Resolver
-    @ViewBuilder
-    private func weatherIcon(size: CGFloat) -> some View {
+    private var weatherSymbolData: (name: String, color: Color) {
         let cond = snap.condition?.lowercased() ?? "sunny"
-        let iconName: String
-        let iconColor: Color
-
         switch cond {
         case "rain", "drizzle", "shower", "thunder":
-            iconName = "cloud.rain.fill"
-            iconColor = .cyan
+            return ("cloud.rain.fill", .cyan)
         case "cloudy", "cloud", "overcast", "fog":
-            iconName = "cloud.sun.fill"
-            iconColor = .gray
+            return ("cloud.sun.fill", .gray)
         case "snow":
-            iconName = "snowflake"
-            iconColor = .blue
+            return ("snowflake", .blue)
         default: // sunny / clear
-            iconName = "sun.max.fill"
-            iconColor = .orange
+            return ("sun.max.fill", .orange)
         }
+    }
 
-        Image(systemName: iconName)
+    @ViewBuilder
+    private func weatherIcon(size: CGFloat) -> some View {
+        let sym = weatherSymbolData
+        Image(systemName: sym.name)
             .font(.system(size: size, weight: .semibold))
-            .foregroundStyle(iconColor)
+            .foregroundStyle(sym.color)
             .symbolRenderingMode(.multicolor)
     }
 
@@ -169,7 +165,6 @@ struct KlozetTodayWidgetView: View {
                         Text("TU LOOK DE HOY")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(klozetPink)
-                            .tracking(0.5)
                         Text(snap.outfitName ?? "Outfit asignado")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(.primary)
