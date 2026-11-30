@@ -51,6 +51,65 @@ platform :ios do
       keychain_password: "ci_password_klozet"
     )
 
+    # 1. Inspect and ensure Bundle IDs and capabilities via App Store Connect API
+    widget_bundle_id = "es.klozet.app.KlozetWidgets"
+    begin
+      all_bundles = Spaceship::ConnectAPI::BundleId.all
+      UI.message("Available Bundle IDs in App Store Connect:")
+      all_bundles.each { |b| UI.message(" - #{b.identifier} (#{b.name})") }
+
+      main_b = all_bundles.find { |b| b.identifier == "es.klozet.app" }
+      if main_b
+        UI.message("Ensuring Push Notifications capability on es.klozet.app...")
+        begin
+          type_push = defined?(Spaceship::ConnectAPI::BundleIdCapability::Type::PUSH_NOTIFICATIONS) ? Spaceship::ConnectAPI::BundleIdCapability::Type::PUSH_NOTIFICATIONS : "PUSH_NOTIFICATIONS"
+          Spaceship::ConnectAPI::BundleIdCapability.create(
+            bundle_id_id: main_b.id,
+            capability_type: type_push
+          )
+          UI.message("Push Notifications capability successfully added to es.klozet.app")
+        rescue => e
+          UI.message("Push capability check note: #{e.message}")
+        end
+      end
+
+      found_widget = all_bundles.find { |b| b.identifier.casecmp(widget_bundle_id) == 0 }
+      if found_widget
+        widget_bundle_id = found_widget.identifier
+        UI.message("Found existing widget Bundle ID: #{widget_bundle_id}")
+      else
+        UI.message("Creating missing widget Bundle ID: #{widget_bundle_id}...")
+        begin
+          created = Spaceship::ConnectAPI::BundleId.create(
+            name: "Klozet Widgets",
+            identifier: widget_bundle_id,
+            platform: "IOS"
+          )
+          found_widget = created
+          widget_bundle_id = created.identifier
+          UI.message("Successfully created widget Bundle ID: #{widget_bundle_id}")
+        rescue => e
+          UI.important("Could not auto-create widget bundle ID: #{e.message}")
+        end
+      end
+
+      if found_widget
+        UI.message("Ensuring App Groups capability on #{widget_bundle_id}...")
+        begin
+          type_grp = defined?(Spaceship::ConnectAPI::BundleIdCapability::Type::APP_GROUPS) ? Spaceship::ConnectAPI::BundleIdCapability::Type::APP_GROUPS : "APP_GROUPS"
+          Spaceship::ConnectAPI::BundleIdCapability.create(
+            bundle_id_id: found_widget.id,
+            capability_type: type_grp
+          )
+          UI.message("App Groups capability successfully added to #{widget_bundle_id}")
+        rescue => e
+          UI.message("Widget App Groups capability note: #{e.message}")
+        end
+      end
+    rescue => ex
+      UI.important("Non-fatal bundle capabilities check note: #{ex.message}")
+    end
+
     get_provisioning_profile(
       api_key: api_key,
       app_identifier: "es.klozet.app",
@@ -76,7 +135,7 @@ platform :ios do
     begin
       get_provisioning_profile(
         api_key: api_key,
-        app_identifier: "es.klozet.app.KlozetWidgets",
+        app_identifier: widget_bundle_id,
         force: true
       )
       widget_profile_name = lane_context[SharedValues::SIGH_NAME]
@@ -90,14 +149,14 @@ platform :ios do
         profile_uuid: widget_profile_uuid,
         team_id: "QH686PH7MM",
         code_sign_identity: "Apple Distribution",
-        bundle_identifier: "es.klozet.app.KlozetWidgets"
+        bundle_identifier: widget_bundle_id
       )
     rescue => ex
       UI.important("KlozetWidgets provisioning profile notice: #{ex.message}")
     end
 
     prov_profiles = { "es.klozet.app" => profile_name }
-    prov_profiles["es.klozet.app.KlozetWidgets"] = widget_profile_name if widget_profile_name
+    prov_profiles[widget_bundle_id] = widget_profile_name if widget_profile_name
 
     build_app(
       project: "App.xcodeproj",
