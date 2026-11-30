@@ -12,6 +12,7 @@ import { usePeriodicReminders } from '@/lib/hooks/usePeriodicReminders';
 import { useUser } from '@/store/userStore';
 import { useNotificationSettingsStore } from '@/store/notificationSettingsStore';
 import { sendSystemNotification, requestSystemNotificationPermission } from '@/lib/notifications/desktopNotification';
+import { setupNativeBackgroundReminders } from '@/lib/notifications/nativeSchedule';
 
 interface RealtimeProviderProps {
   children: React.ReactNode;
@@ -53,6 +54,8 @@ export function RealtimeProvider({
                 window.location.href = url;
               }
             });
+            // Ensure native iOS background reminders are scheduled in UNUserNotificationCenter
+            setupNativeBackgroundReminders();
           }).catch(() => {});
         }
       }).catch(() => {});

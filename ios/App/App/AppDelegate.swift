@@ -8,7 +8,7 @@ import WidgetKit
 @objc(KlozetWidgetBridge)
 public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "KlozetWidgetBridge"
-    public let jsLoadedName = "KlozetWidgetBridge"
+    public let jsName = "KlozetWidgetBridge"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "syncUser", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reloadWidget", returnType: CAPPluginReturnPromise)

@@ -935,7 +935,7 @@ export default function PostDetailPage() {
             </div>
 
             {/* Main Content Area - Full width with left image area and right details column docked to the right edge */}
-            <div className="flex flex-col md:flex-row w-full flex-1 md:h-screen overflow-hidden">
+            <div className={`flex flex-col md:flex-row w-full flex-1 md:h-screen overflow-hidden ${showMobileComments ? 'pointer-events-none select-none' : ''}`}>
 
                 {/* IMAGE CAROUSEL - Native smooth scroll snap track */}
                 <div 
@@ -1381,7 +1381,7 @@ export default function PostDetailPage() {
                                     setShowMobileComments(false);
                                 }
                             }}
-                            className="relative w-full max-h-[85dvh] h-[85dvh] bg-white dark:bg-[#121214] rounded-t-[32px] flex flex-col shadow-2xl border-t border-black/5 dark:border-white/10 overflow-hidden overscroll-contain"
+                            className="relative w-full max-h-[85dvh] h-[85dvh] bg-white dark:bg-[#121214] rounded-t-[32px] flex flex-col shadow-2xl border-t border-black/5 dark:border-white/10 overflow-hidden overscroll-contain after:content-[''] after:absolute after:top-full after:left-0 after:right-0 after:h-[100vh] after:bg-white dark:after:bg-[#121214]"
                         >
                             {/* Drag Handle Bar */}
                             <div className="w-full flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing touch-none select-none">
@@ -1450,7 +1450,7 @@ export default function PostDetailPage() {
                             </div>
 
                             {/* Comment Input in Overlay - Sticky at bottom */}
-                            <div className="border-t border-neutral-100 dark:border-neutral-800 bg-white/95 dark:bg-[#121214]/95 backdrop-blur-md">
+                            <div className="border-t border-neutral-100 dark:border-neutral-800 bg-white dark:bg-[#121214] pb-[max(env(safe-area-inset-bottom),14px)]">
                                 {replyingTo && (
                                     <div className="flex items-center justify-between px-6 py-2 bg-neutral-50 dark:bg-neutral-900/60 border-b border-neutral-100 dark:border-neutral-800 text-xs text-neutral-500">
                                         <span>Respondiendo a <strong className="text-[var(--brand-pink)] font-semibold">@{replyingTo.username}</strong></span>
@@ -1466,13 +1466,18 @@ export default function PostDetailPage() {
                                 )}
                                 <form 
                                     onSubmit={handleAddComment} 
-                                    className="px-4 py-3 flex gap-2.5 items-center pb-[max(env(safe-area-inset-bottom),14px)]"
+                                    className="px-4 py-3 flex gap-2.5 items-center"
                                 >
                                     <Avatar src={user?.avatar || null} alt="Tú" size="sm" />
                                     <div className="flex-1">
                                         <input
                                             ref={mobileCommentInputRef}
                                             type="text"
+                                            autoComplete="off"
+                                            autoCorrect="off"
+                                            autoCapitalize="sentences"
+                                            spellCheck={false}
+                                            name="comment_text_mobile"
                                             placeholder={replyingTo ? `Responde a @${replyingTo.username}...` : "Añadir comentario..."}
                                             className="w-full bg-neutral-100 dark:bg-neutral-800/80 rounded-full px-4 py-2.5 text-[15px] text-gray-900 dark:text-white placeholder-neutral-400 outline-none focus:ring-1 focus:ring-[var(--brand-pink)]"
                                             value={newComment}
