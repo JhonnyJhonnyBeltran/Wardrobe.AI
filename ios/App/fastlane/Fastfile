@@ -92,20 +92,6 @@ platform :ios do
           UI.important("Could not auto-create widget bundle ID: #{e.message}")
         end
       end
-
-      if found_widget
-        UI.message("Ensuring App Groups capability on #{widget_bundle_id}...")
-        begin
-          type_grp = defined?(Spaceship::ConnectAPI::BundleIdCapability::Type::APP_GROUPS) ? Spaceship::ConnectAPI::BundleIdCapability::Type::APP_GROUPS : "APP_GROUPS"
-          Spaceship::ConnectAPI::BundleIdCapability.create(
-            bundle_id_id: found_widget.id,
-            capability_type: type_grp
-          )
-          UI.message("App Groups capability successfully added to #{widget_bundle_id}")
-        rescue => e
-          UI.message("Widget App Groups capability note: #{e.message}")
-        end
-      end
     rescue => ex
       UI.important("Non-fatal bundle capabilities check note: #{ex.message}")
     end
