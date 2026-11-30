@@ -109,7 +109,7 @@ class RealtimeManager {
     
     const channel = supabase
       .channel(channelName)
-      // Listen for follow requests
+      // Listen for follow requests / new follows
       .on(
         'postgres_changes',
         {
@@ -120,7 +120,18 @@ class RealtimeManager {
         },
         (payload: any) => this.handleFollowEvent(payload, 'new')
       )
-      // Listen for follow status updates
+      // Listen for incoming follow updates (when someone re-follows or updates status to me)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: TABLES.FOLLOWS,
+          filter: `following_id=eq.${this.userId}`,
+        },
+        (payload: any) => this.handleFollowEvent(payload, 'new')
+      )
+      // Listen for outgoing follow status updates (when someone accepts my request)
       .on(
         'postgres_changes',
         {

@@ -10,10 +10,9 @@
  * - Optimized for mobile view
  */
 
-import React, { memo, useRef, useState } from 'react';
+import React, { memo, useRef } from 'react';
 import Image from 'next/image';
-import { Upload, Camera, Image as ImageIcon, X, Trash2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Upload, Trash2 } from 'lucide-react';
 import type { ImageUploaderProps } from '../types';
 
 /**
@@ -83,20 +82,7 @@ export const ImageUploader = memo(function ImageUploader({
     onRemoveImage,
 }: Omit<ImageUploaderProps, 'onRotate' | 'onScale'>) {
 
-    const [showOptions, setShowOptions] = useState(false);
     const galleryInputRef = useRef<HTMLInputElement>(null);
-    const cameraInputRef = useRef<HTMLInputElement>(null);
-
-    const handleOptionSelect = (type: 'camera' | 'gallery') => {
-        setShowOptions(false);
-        setTimeout(() => {
-            if (type === 'camera' && cameraInputRef.current) {
-                cameraInputRef.current.click();
-            } else if (type === 'gallery' && galleryInputRef.current) {
-                galleryInputRef.current.click();
-            }
-        }, 150); // Small delay to let modal close animation start
-    };
 
     return (
         <div className="w-full">
@@ -104,7 +90,7 @@ export const ImageUploader = memo(function ImageUploader({
                 Foto de la prenda
             </label>
             
-            {/* Hidden Inputs */}
+            {/* Native File Input (Triggers iOS/Android native picker with Camera & Gallery directly) */}
             <input
                 type="file"
                 accept="image/*"
@@ -112,22 +98,13 @@ export const ImageUploader = memo(function ImageUploader({
                 onChange={onImageUpload}
                 ref={galleryInputRef}
                 className="hidden"
-                aria-label="Subir desde galería"
-            />
-            <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={onImageUpload}
-                ref={cameraInputRef}
-                className="hidden"
-                aria-label="Tomar foto"
+                aria-label="Subir foto de la prenda"
             />
             
             {/* Image Upload Area */}
             <div 
                 className="w-full max-w-[240px] mx-auto aspect-square rounded-3xl overflow-hidden bg-[var(--card-bg)] border border-[var(--border-color)] hover:border-[var(--brand-pink)]/50 hover:bg-[var(--background-secondary)]/60 relative flex items-center justify-center transition-all duration-300 shadow-sm hover:shadow-lg active:scale-[0.98] cursor-pointer group"
-                onClick={() => setShowOptions(true)}
+                onClick={() => galleryInputRef.current?.click()}
             >
                 {image ? (
                     <>
@@ -176,64 +153,6 @@ export const ImageUploader = memo(function ImageUploader({
                     />
                 )}
             </div>
-
-            {/* Selection Modal */}
-            <AnimatePresence>
-                {showOptions && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-                        onClick={() => setShowOptions(false)}
-                    >
-                        <motion.div
-                            initial={{ scale: 0.9, opacity: 0, y: 20 }}
-                            animate={{ scale: 1, opacity: 1, y: 0 }}
-                            exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                            className="bg-[var(--card-bg)] w-full max-w-sm rounded-[32px] p-6 shadow-2xl relative"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <button
-                                onClick={() => setShowOptions(false)}
-                                className="absolute top-4 right-4 p-2 text-[var(--foreground-tertiary)] hover:bg-[var(--background-secondary)] rounded-full transition-colors"
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
-                            
-                            <h3 className="text-xl font-bold text-[var(--foreground)] mb-6 text-center">Añadir Foto</h3>
-                            
-                            <div className="flex flex-col gap-3">
-                                <button
-                                    onClick={() => handleOptionSelect('camera')}
-                                    className="flex items-center gap-4 p-4 rounded-2xl bg-[var(--background-secondary)] hover:bg-[var(--brand-pink)] hover:text-white transition-all group"
-                                >
-                                    <div className="w-12 h-12 rounded-full bg-[var(--background)] flex items-center justify-center group-hover:bg-white/20">
-                                        <Camera className="w-6 h-6" />
-                                    </div>
-                                    <div className="text-left">
-                                        <span className="block font-bold text-[var(--foreground)] group-hover:text-white">Cámara</span>
-                                        <span className="text-sm text-[var(--foreground-tertiary)] group-hover:text-white/80">Tomar una foto nueva</span>
-                                    </div>
-                                </button>
-
-                                <button
-                                    onClick={() => handleOptionSelect('gallery')}
-                                    className="flex items-center gap-4 p-4 rounded-2xl bg-[var(--background-secondary)] hover:bg-[var(--brand-pink)] hover:text-white transition-all group"
-                                >
-                                    <div className="w-12 h-12 rounded-full bg-[var(--background)] flex items-center justify-center group-hover:bg-white/20">
-                                        <ImageIcon className="w-6 h-6" />
-                                    </div>
-                                    <div className="text-left">
-                                        <span className="block font-bold text-[var(--foreground)] group-hover:text-white">Galería</span>
-                                        <span className="text-sm text-[var(--foreground-tertiary)] group-hover:text-white/80">Elegir de tus fotos</span>
-                                    </div>
-                                </button>
-                            </div>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
         </div>
     );
 });

@@ -31,7 +31,6 @@ import {
     CustomSelect,
     ImageUploader,
     BatchCarousel,
-    AddMoreModal,
 } from './components';
 import {
     SIZE_OPTIONS,
@@ -92,8 +91,8 @@ export default function AddItemModal({
     // Cancel confirmation state
     const [showCancelConfirm, setShowCancelConfirm] = React.useState(false);
 
-    // Add more photos modal state
-    const [showAddMore, setShowAddMore] = React.useState(false);
+    // Native hidden input for adding more photos
+    const addMoreInputRef = React.useRef<HTMLInputElement>(null);
 
     const isBatch = batchItems.length > 0;
 
@@ -601,16 +600,32 @@ export default function AddItemModal({
                             {/* ── Bottom Action Buttons (Zero duplicate Cancel button; X header handles dismiss) ── */}
                             <div className="flex-shrink-0 p-4 pt-3 pb-6 md:pb-4 bg-[var(--background)] border-t border-[var(--border-color)] safe-bottom space-y-2.5">
                                 {!isEditing && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowAddMore(true)}
-                                        disabled={isSubmitting || (isBatch && batchItems.length >= 20)}
-                                        className="w-full py-2.5 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] text-[var(--foreground)] font-semibold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 border border-[var(--border-color)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-                                        title="Añadir más fotos de prendas"
-                                    >
-                                        <Plus className="w-4 h-4 text-[var(--brand-pink)] stroke-[2.5]" />
-                                        <span>Añadir más prendas</span>
-                                    </button>
+                                    <>
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            multiple
+                                            onChange={(e) => {
+                                                if (e.target.files && e.target.files.length > 0) {
+                                                    appendFiles(e.target.files);
+                                                }
+                                                e.target.value = '';
+                                            }}
+                                            ref={addMoreInputRef}
+                                            className="hidden"
+                                            aria-label="Añadir más fotos de prendas"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => addMoreInputRef.current?.click()}
+                                            disabled={isSubmitting || (isBatch && batchItems.length >= 20)}
+                                            className="w-full py-2.5 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] text-[var(--foreground)] font-semibold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 border border-[var(--border-color)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+                                            title="Añadir más fotos de prendas"
+                                        >
+                                            <Plus className="w-4 h-4 text-[var(--brand-pink)] stroke-[2.5]" />
+                                            <span>Añadir más prendas</span>
+                                        </button>
+                                    </>
                                 )}
 
                                 {/* Primary Save CTA */}
@@ -752,13 +767,6 @@ export default function AddItemModal({
                 isOpen={showAdvisor}
                 onClose={() => setShowAdvisor(false)}
                 onConfirm={handleAdvisorConfirm}
-            />
-
-            <AddMoreModal
-                isOpen={showAddMore}
-                onClose={() => setShowAddMore(false)}
-                onFilesSelected={(files) => appendFiles(files)}
-                maxAllowed={20 - batchItems.length}
             />
         </>
     );

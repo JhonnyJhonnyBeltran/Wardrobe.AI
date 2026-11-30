@@ -56,8 +56,12 @@ export default function NotificationList({ compact = false, onClose }: Notificat
     const rawList = [...realtimeNotifications, ...fetchedNotifications];
     const deduplicatedMap = new Map();
     for (const item of rawList) {
-        const actorKey = (item as any)?.actor?.id || (item as any)?.actor_id || (item as any)?.sender_id || 'unknown';
-        const typeKey = (item as any)?.type || 'notification';
+        const rawActorId = (item as any)?.actor?.id || (item as any)?.actor_id || (item as any)?.sender_id || (item as any)?.data?.actor_id || (item as any)?.data?.sender_id || (item as any)?.data?.follower_id || (item as any)?.entity_id;
+        const actorNameOrUsername = (item as any)?.actor?.username || (item as any)?.actor?.name || (item as any)?.sender?.username || (item as any)?.sender?.full_name || '';
+        const actorKey = (rawActorId && rawActorId !== 'system' && rawActorId !== 'unknown') ? rawActorId : (actorNameOrUsername || 'unknown');
+        
+        const rawType = (item as any)?.type || 'notification';
+        const typeKey = rawType === 'new_follower' ? 'follow' : rawType;
         const entityKey = (item as any)?.postId || (item as any)?.entity_id || (item as any)?.resource_id || (item as any)?.data?.post_id || '';
         
         let dedupeKey = '';
@@ -68,14 +72,17 @@ export default function NotificationList({ compact = false, onClose }: Notificat
         } else if (typeKey === 'comment') {
             const contentSnippet = ((item as any)?.content || '').slice(0, 20);
             dedupeKey = `comment_${actorKey}_${entityKey}_${contentSnippet}`;
-        } else if (item.type === 'system') {
+        } else if (typeKey === 'system') {
             dedupeKey = item.id || `system_${entityKey}_${actorKey}`;
         } else {
             dedupeKey = `${actorKey}_${typeKey}_${entityKey}`;
         }
         
         if (!deduplicatedMap.has(dedupeKey)) {
-            deduplicatedMap.set(dedupeKey, item);
+            deduplicatedMap.set(dedupeKey, {
+                ...item,
+                type: typeKey as any,
+            });
         }
     }
 
@@ -157,7 +164,7 @@ export default function NotificationList({ compact = false, onClose }: Notificat
             const now = Date.now();
             const diffInSeconds = Math.floor((now - time) / 1000);
             
-            if (diffInSeconds <= 0) return 'Justo ahora';
+            if (diffInSeconds < 60) return 'Justo ahora';
             
             const diffInMinutes = Math.floor(diffInSeconds / 60);
             if (diffInMinutes < 60) return `hace ${diffInMinutes} ${diffInMinutes === 1 ? 'minuto' : 'minutos'}`;
@@ -318,7 +325,7 @@ export default function NotificationList({ compact = false, onClose }: Notificat
             if (!dbNotifsError && dbNotifs && dbNotifs.length > 0) {
                 const senderIds = Array.from(new Set(
                     dbNotifs
-                        .map((n: any) => n.sender_id || n.actor_id || n.data?.actor_id || n.data?.sender_id)
+                        .map((n: any) => n.sender_id || n.actor_id || n.data?.actor_id || n.data?.sender_id || n.data?.follower_id || n.entity_id)
                         .filter(Boolean)
                 ));
 
@@ -336,9 +343,10 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                 }
 
                 dbNotifs.forEach((n: any) => {
-                    const sid = n.sender_id || n.actor_id || n.data?.actor_id || n.data?.sender_id;
+                    const sid = n.sender_id || n.actor_id || n.data?.actor_id || n.data?.sender_id || n.data?.follower_id || n.entity_id;
                     const profile = sid ? senderProfileMap[sid] : null;
-                    const notifType = (n.type as any) || 'system';
+                    const rawType = (n.type as any) || 'system';
+                    const notifType = rawType === 'new_follower' ? 'follow' : rawType;
 
                     realNotifications.push({
                         id: n.id,

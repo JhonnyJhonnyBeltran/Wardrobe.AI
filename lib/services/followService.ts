@@ -75,10 +75,16 @@ export async function followUser(
     } catch (e) {}
   }
 
+  const nowIso = new Date().toISOString();
   const { error } = await supabase
     .from(TABLE)
     .upsert(
-      { follower_id: followerId, following_id: followingId, status: targetStatus } as never,
+      {
+        follower_id: followerId,
+        following_id: followingId,
+        status: targetStatus,
+        created_at: nowIso,
+      } as never,
       { onConflict: 'follower_id,following_id' },
     );
 
