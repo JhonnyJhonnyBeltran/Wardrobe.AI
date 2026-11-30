@@ -147,12 +147,6 @@ export default function AddItemModal({
                 }
 
                 useUiStore.getState().clearPendingUploadItem();
-                useUiStore.getState().showModal({
-                    title: '¡Prendas guardadas!',
-                    message: `Se han añadido ${addedCount} ${addedCount === 1 ? 'prenda' : 'prendas'} correctamente a tu armario.`,
-                    type: 'success',
-                    confirmText: 'Genial',
-                });
                 resetForm();
                 onClose();
             } catch (err) {
@@ -228,20 +222,7 @@ export default function AddItemModal({
 
             if (!isEditing) {
                 useUiStore.getState().clearPendingUploadItem();
-                useUiStore.getState().showModal({
-                    title: '¡Prenda guardada!',
-                    message: 'Tu prenda se ha añadido correctamente a tu armario.',
-                    type: 'success',
-                    confirmText: 'Genial',
-                });
                 resetForm();
-            } else {
-                useUiStore.getState().showModal({
-                    title: '¡Prenda actualizada!',
-                    message: 'Los cambios se han guardado correctamente.',
-                    type: 'success',
-                    confirmText: 'Genial',
-                });
             }
 
             onClose();

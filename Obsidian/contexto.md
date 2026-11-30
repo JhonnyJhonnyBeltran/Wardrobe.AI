@@ -4661,6 +4661,11 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - Tras guardar exitosamente el outfit en base de datos, redirige de inmediato a `/closet?tab=outfits`.
 - Si ocurre algún error en el guardado, se lanza el modal de error y el usuario permanece en `/create` para no perder su progreso.
 
+### 5. Supresión de Toasts y Modales de Éxito al Subir Prendas (`AddItemModal`)
+- Se eliminó el toast rosa emergente de optimización de prenda ('Prenda optimizada: Se ha protegido el tejido claro y restaurado la silueta intacta.') en `useAddItemForm.ts`.
+- Se suprimieron los modales emergentes de confirmación ('¡Prenda guardada!', '¡Prendas guardadas!' y '¡Prenda actualizada!') en `AddItemModal/index.tsx`. Al guardar, el modal se cierra limpiamente de forma inmediata sin obligar al usuario a pulsar 'Genial', manteniendo los avisos de error únicamente si se produce algún fallo.
+
+
 
 
 

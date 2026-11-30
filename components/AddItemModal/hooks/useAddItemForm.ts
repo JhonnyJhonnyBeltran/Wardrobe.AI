@@ -682,10 +682,6 @@ export function useAddItemForm({
         if (finalProcessedImage) {
             setProcessedImage(finalProcessedImage);
             setImage(finalProcessedImage);
-
-            if (processResult?.analysis?.status === 'repaired') {
-                toast.success('Prenda optimizada: Se ha protegido el tejido claro y restaurado la silueta intacta.');
-            }
         }
 
         let detectedColor = aiAnalysis?.color;
