@@ -4604,4 +4604,23 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 ### 3. Simplificación de `TabBar` y Eliminación de `layoutId`
 - Se retiró `layoutId="tabBarActiveCapsule"` y el estado `optimisticTab` de `components/TabBar.tsx` para evitar reparenting y colisiones de estado concurrentes con la navegación de Next.js. El active indicator ahora responde mediante transiciones CSS puras gobernadas por la ruta activa.
 
+---
+
+## 116. Sincronización Directa de Look de Hoy a WidgetKit (App Group UserDefaults), Modales Full-Bleed con Controles Flotantes y Supresión de Sección Widgets en Settings (Noviembre 2026)
+
+### 1. Sincronización Nativa Directa del Look al Widget de iOS (`KlozetWidgetBridge` & `syncWidget.ts`)
+- En `ios/App/App/AppDelegate.swift` se añadió el método `updateWidgetSnapshot` a `KlozetWidgetBridge`. Ahora la app web autenticada escribe directamente en `UserDefaults(suiteName: "group.es.klozet.app")` la información del look de hoy (`hasOutfitToday`, `outfitName`, `outfitImageUrl`, `tempC`, `city`, `condition`), descarga la imagen del outfit a `widget_outfit_today.jpg` en el App Group container para renderizado offline instantáneo, y recarga las líneas de tiempo con `WidgetCenter.shared.reloadAllTimelines()`.
+- En `KlozetWidgetModels.swift`, `fetchLiveSnapshot` preserva el snapshot del App Group si el backend responde sin look, blindando el widget frente a pérdidas de estado en segundo plano.
+- En `app/api/widgets/today/route.ts` se implementó soporte para `POST` (almacenamiento en caché en memoria por usuario) y en `GET` se prioriza tanto la caché como la consulta autenticada con sesión de usuario.
+- En `components/RealtimeProvider.tsx` y `components/OutfitCalendar.tsx` se sincroniza automáticamente el look del día hacia el widget nativo al iniciar la app y al consultar o modificar el calendario.
+
+### 2. Modales de Prenda y Look a Ancho Completo (`ProductModal` & `OutfitDetailModal`)
+- `components/ProductModal.tsx`: El contenedor de la prenda ocupa ahora el ancho completo de la cabecera del modal (`w-full aspect-[4/3] sm:aspect-square max-h-[44vh]`), eliminando márgenes externos y bordes enjaulados.
+- `components/OutfitDetailModal.tsx`: El lienzo interactivo del look se expande a ancho completo en móvil (`w-full md:w-[58%] shrink overflow-hidden`) sin márgenes exteriores.
+- En ambos modales, los controles superiores (favorito y cerrar) se transformaron en iconos flotantes transparentes sin pastilla ni fondo circular negro/blanco (`p-2 text-zinc-900 drop-shadow-xs`), según el mockup de diseño.
+
+### 3. Eliminación de Sección de Widgets en Ajustes de Perfil
+- En `app/(app)/profile/settings/page.tsx` se retiró por completo la tarjeta y enlace a "Widgets de iOS".
+
+
 

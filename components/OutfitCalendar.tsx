@@ -151,7 +151,16 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
         });
       });
       setCalendarData(grouped);
-      syncNativeWidget(user.id);
+      const todayStr = formatDateToSQL(new Date());
+      const todayOutfits = grouped[todayStr] || [];
+      const activeLook = todayOutfits[0];
+      syncNativeWidget({
+        userId: user.id,
+        hasOutfit: Boolean(activeLook),
+        outfitName: activeLook?.name || null,
+        outfitImageUrl: activeLook?.image_url || activeLook?.items?.[0]?.image_url || null,
+        date: todayStr,
+      });
     } catch (error) {
       console.error('Error fetching calendar data:', error);
     } finally {

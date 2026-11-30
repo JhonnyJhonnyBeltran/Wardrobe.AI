@@ -19,11 +19,53 @@ const adminClient = createAdminClient(supabaseUrl, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
+// In-memory cache for live widget snapshots pushed from client
+const widgetMemoryCache = new Map<string, {
+  date: string;
+  city: string;
+  temp: number | null;
+  condition: string;
+  hasOutfit: boolean;
+  outfit: {
+    id?: string;
+    name: string;
+    image_url: string | null;
+  } | null;
+  updatedAt: number;
+}>();
+
 function makeAbsoluteUrl(url: string | null): string | null {
   if (!url) return null;
   const trimmed = url.trim();
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
   return `https://klozet.es${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+}
+
+/**
+ * POST endpoint to cache the latest widget snapshot from the authenticated app.
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const userId = body.userId?.trim();
+    if (userId) {
+      widgetMemoryCache.set(userId, {
+        date: body.date || getMadridDayKey(),
+        city: body.city || 'Sevilla',
+        temp: typeof body.tempC === 'number' ? body.tempC : null,
+        condition: body.condition || 'sunny',
+        hasOutfit: Boolean(body.hasOutfit),
+        outfit: body.hasOutfit && (body.outfitName || body.outfitImageUrl) ? {
+          name: body.outfitName || 'Look del día',
+          image_url: makeAbsoluteUrl(body.outfitImageUrl || null),
+        } : null,
+        updatedAt: Date.now(),
+      });
+    }
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err?.message }, { status: 400 });
+  }
 }
 
 /**
@@ -33,12 +75,16 @@ function makeAbsoluteUrl(url: string | null): string | null {
 export async function GET(req: NextRequest) {
   try {
     let authUserId: string | null = null;
+    let authClient: any = null;
     try {
       const supabase = await createClient();
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      authUserId = user?.id || null;
+      if (user) {
+        authUserId = user.id;
+        authClient = supabase;
+      }
     } catch {}
 
     const todayMadrid = getMadridDayKey();
@@ -55,51 +101,21 @@ export async function GET(req: NextRequest) {
     let todayOutfit: any = null;
 
     // Resolve target user: authenticated user cookie, query param userId, or latest active entry
-    let targetUserId = req.nextUrl.searchParams.get('userId')?.trim() || authUserId;
+    const targetUserId = req.nextUrl.searchParams.get('userId')?.trim() || authUserId;
 
-    // Query calendar_outfits with adminClient to bypass RLS
-    let calendarQuery = adminClient
-      .from('calendar_outfits')
-      .select(`
-        id,
-        date,
-        user_id,
-        created_at,
-        outfits (
-          id,
-          name,
-          image_url,
-          outfit_items (
-            position_x,
-            position_y,
-            scale,
-            rotation,
-            layer_order,
-            clothing_item:clothing_items (
-              id,
-              name,
-              category,
-              color,
-              image_url
-            )
-          )
-        )
-      `)
-      .in('date', candidateDates);
-
-    if (targetUserId) {
-      calendarQuery = calendarQuery.eq('user_id', targetUserId);
+    // Check memory cache first
+    if (targetUserId && widgetMemoryCache.has(targetUserId)) {
+      const cached = widgetMemoryCache.get(targetUserId)!;
+      if (cached.hasOutfit && cached.outfit) {
+        todayOutfit = cached.outfit;
+      }
     }
 
-    const { data: rows } = await calendarQuery
-      .order('created_at', { ascending: false })
-      .limit(1);
+    if (!todayOutfit) {
+      // Query calendar_outfits with authClient (if session available) or adminClient
+      const dbClient = (authClient && targetUserId === authUserId) ? authClient : adminClient;
 
-    let chosenRow = rows?.[0];
-
-    // If no outfit found for candidate dates and we don't have a specific user, fallback to the latest scheduled look
-    if (!chosenRow && !targetUserId) {
-      const { data: latestRows } = await adminClient
+      let calendarQuery = dbClient
         .from('calendar_outfits')
         .select(`
           id,
@@ -126,39 +142,80 @@ export async function GET(req: NextRequest) {
             )
           )
         `)
+        .in('date', candidateDates);
+
+      if (targetUserId) {
+        calendarQuery = calendarQuery.eq('user_id', targetUserId);
+      }
+
+      const { data: rows } = await calendarQuery
         .order('created_at', { ascending: false })
         .limit(1);
 
-      if (latestRows && latestRows.length > 0) {
-        chosenRow = latestRows[0];
+      let chosenRow = rows?.[0];
+
+      if (!chosenRow && !targetUserId) {
+        const { data: latestRows } = await adminClient
+          .from('calendar_outfits')
+          .select(`
+            id,
+            date,
+            user_id,
+            created_at,
+            outfits (
+              id,
+              name,
+              image_url,
+              outfit_items (
+                position_x,
+                position_y,
+                scale,
+                rotation,
+                layer_order,
+                clothing_item:clothing_items (
+                  id,
+                  name,
+                  category,
+                  color,
+                  image_url
+                )
+              )
+            )
+          `)
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (latestRows && latestRows.length > 0) {
+          chosenRow = latestRows[0];
+        }
       }
-    }
 
-    const first = chosenRow?.outfits as any;
-    if (first) {
-      const mappedItems = (first.outfit_items || [])
-        .filter((oi: any) => oi.clothing_item)
-        .map((oi: any) => ({
-          ...oi.clothing_item,
-          clothing_item: oi.clothing_item,
-          image_url: makeAbsoluteUrl(resolveImageUrl(oi.clothing_item.image_url)),
-          position_x: oi.position_x,
-          position_y: oi.position_y,
-          scale: oi.scale,
-          rotation: oi.rotation,
-          layer_order: oi.layer_order,
-        }));
+      const first = chosenRow?.outfits as any;
+      if (first) {
+        const mappedItems = (first.outfit_items || [])
+          .filter((oi: any) => oi.clothing_item)
+          .map((oi: any) => ({
+            ...oi.clothing_item,
+            clothing_item: oi.clothing_item,
+            image_url: makeAbsoluteUrl(resolveImageUrl(oi.clothing_item.image_url)),
+            position_x: oi.position_x,
+            position_y: oi.position_y,
+            scale: oi.scale,
+            rotation: oi.rotation,
+            layer_order: oi.layer_order,
+          }));
 
-      const rawImageUrl = first.image_url || mappedItems[0]?.image_url || null;
-      const bestImageUrl = rawImageUrl ? makeAbsoluteUrl(resolveImageUrl(rawImageUrl)) : null;
+        const rawImageUrl = first.image_url || mappedItems[0]?.image_url || null;
+        const bestImageUrl = rawImageUrl ? makeAbsoluteUrl(resolveImageUrl(rawImageUrl)) : null;
 
-      todayOutfit = {
-        id: first.id,
-        name: first.name || 'Look del día',
-        image_url: bestImageUrl,
-        items: mappedItems,
-        outfit_items: mappedItems,
-      };
+        todayOutfit = {
+          id: first.id,
+          name: first.name || 'Look del día',
+          image_url: bestImageUrl,
+          items: mappedItems,
+          outfit_items: mappedItems,
+        };
+      }
     }
 
     const weatherResult = await weatherPromise;

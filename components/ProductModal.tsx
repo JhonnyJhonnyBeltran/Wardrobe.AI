@@ -122,65 +122,63 @@ export default function ProductModal({ item, isOpen, onClose, isFavorite = false
                             onClick={(e) => e.stopPropagation()}
                             className="relative w-full max-w-md max-h-[calc(100dvh-var(--tabbar-height)-16px)] md:max-h-[85vh] bg-[var(--background)] rounded-[32px] md:rounded-[36px] overflow-hidden shadow-2xl flex flex-col border border-[var(--border-color)] pointer-events-auto"
                         >
-                            {/* Top Right Controls (Favorite + Close matching OutfitDetailModal) */}
-                            <div className="absolute top-3 right-3 md:top-4 md:right-4 z-30 flex items-center gap-2">
+                            {/* Top Right Controls (Floating icons without circular background) */}
+                            <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-30 flex items-center gap-1.5">
                                 {onFavoriteToggle && (
                                     <button
                                         type="button"
                                         onClick={() => onFavoriteToggle(displayItem.id)}
                                         aria-label={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
-                                        className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md border border-black/10 dark:border-white/15 flex items-center justify-center text-zinc-700 dark:text-zinc-200 hover:text-[var(--brand-pink,#FF66C4)] transition-all shadow-xs cursor-pointer active:scale-90"
+                                        className="p-2 text-zinc-900 dark:text-zinc-100 hover:text-[var(--brand-pink,#FF66C4)] active:scale-90 transition-transform cursor-pointer drop-shadow-xs"
                                     >
-                                        <Heart className={`w-4 h-4 transition-colors ${isFavorite ? 'fill-[var(--brand-pink,#FF66C4)] text-[var(--brand-pink,#FF66C4)]' : 'fill-none'}`} />
+                                        <Heart className={`w-5 h-5 transition-colors ${isFavorite ? 'fill-[var(--brand-pink,#FF66C4)] text-[var(--brand-pink,#FF66C4)]' : 'fill-none'}`} />
                                     </button>
                                 )}
                                 <button
                                     type="button"
                                     onClick={onClose}
                                     aria-label="Cerrar"
-                                    className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md border border-black/10 dark:border-white/15 flex items-center justify-center text-zinc-700 dark:text-zinc-200 hover:text-black dark:hover:text-white transition-all shadow-xs cursor-pointer active:scale-90"
+                                    className="p-2 text-zinc-900 dark:text-zinc-100 hover:text-black dark:hover:text-white active:scale-90 transition-transform cursor-pointer drop-shadow-xs"
                                 >
-                                    <X className="w-4 h-4" />
+                                    <X className="w-5 h-5" />
                                 </button>
                             </div>
 
-                            {/* Product Image */}
-                            <div className="p-3 pb-0 sm:p-4 sm:pb-0 flex-shrink-0">
-                                <div className="relative aspect-[4/3] sm:aspect-square max-h-[38vh] w-full bg-white rounded-[24px] border border-black/[0.06] shadow-xs overflow-hidden flex items-center justify-center p-6 sm:p-8">
-                                    {displayItem.imageUrl ? (
-                                        <motion.img
-                                            initial={{ scale: 1.1, opacity: 0 }}
-                                            animate={{ scale: 1, opacity: 1 }}
-                                            transition={{ duration: 0.5 }}
-                                            src={displayItem.imageUrl}
-                                            alt={displayItem.name}
-                                            className="w-full h-full object-contain"
-                                            onError={(e) => {
-                                                 const target = e.target as HTMLImageElement;
-                                                 target.style.display = 'none';
-                                            }}
-                                        />
-                                    ) : (
-                                        <div
-                                            className="w-full h-full rounded-[20px] flex items-center justify-center"
-                                            style={{ backgroundColor: displayItem.colorHex || '#f0f0f0' }}
-                                        >
-                                            <ShoppingBag className="w-20 h-20 text-white/50" />
-                                        </div>
-                                    )}
+                            {/* Product Image Stage (Full Width Edge-to-Edge) */}
+                            <div className="relative w-full aspect-[4/3] sm:aspect-square max-h-[44vh] bg-white flex-shrink-0 overflow-hidden flex items-center justify-center p-6 sm:p-8">
+                                {displayItem.imageUrl ? (
+                                    <motion.img
+                                        initial={{ scale: 1.05, opacity: 0 }}
+                                        animate={{ scale: 1, opacity: 1 }}
+                                        transition={{ duration: 0.4 }}
+                                        src={displayItem.imageUrl}
+                                        alt={displayItem.name}
+                                        className="w-full h-full object-contain"
+                                        onError={(e) => {
+                                             const target = e.target as HTMLImageElement;
+                                             target.style.display = 'none';
+                                        }}
+                                    />
+                                ) : (
+                                    <div
+                                        className="w-full h-full flex items-center justify-center"
+                                        style={{ backgroundColor: displayItem.colorHex || '#f0f0f0' }}
+                                    >
+                                        <ShoppingBag className="w-20 h-20 text-white/50" />
+                                    </div>
+                                )}
 
-                                    {/* Price Badge */}
-                                    {displayItem.price && (
-                                        <motion.div
-                                            initial={{ y: 20, opacity: 0 }}
-                                            animate={{ y: 0, opacity: 1 }}
-                                            transition={{ delay: 0.2, type: 'spring' }}
-                                            className="absolute bottom-3.5 right-3.5 px-4 py-1.5 bg-white/95 dark:bg-gray-800/95 backdrop-blur-md rounded-full shadow-[var(--shadow-card)] border border-black/[0.06]"
-                                        >
-                                            <span className="text-base font-bold text-gray-900 dark:text-white">{displayItem.price}</span>
-                                        </motion.div>
-                                    )}
-                                </div>
+                                {/* Price Badge */}
+                                {displayItem.price && (
+                                    <motion.div
+                                        initial={{ y: 20, opacity: 0 }}
+                                        animate={{ y: 0, opacity: 1 }}
+                                        transition={{ delay: 0.2, type: 'spring' }}
+                                        className="absolute bottom-3.5 right-3.5 px-4 py-1.5 bg-white/95 dark:bg-gray-800/95 backdrop-blur-md rounded-full shadow-[var(--shadow-card)] border border-black/[0.06]"
+                                    >
+                                        <span className="text-base font-bold text-gray-900 dark:text-white">{displayItem.price}</span>
+                                    </motion.div>
+                                )}
                             </div>
 
                             {/* Product Info */}

@@ -113,16 +113,22 @@ struct KlozetWidgetSnapshot: Codable {
                 return
             }
 
+            let currentCached = KlozetWidgetSnapshot.loadFromAppGroup()
+            let serverHasOutfit = res.hasOutfit ?? false
+            let effectiveHasOutfit = serverHasOutfit || (currentCached.hasOutfitToday && currentCached.outfitName != nil)
+            let effectiveOutfitName = serverHasOutfit ? res.outfit?.name : (currentCached.outfitName ?? res.outfit?.name)
+            let effectiveOutfitImageUrl = serverHasOutfit ? res.outfit?.image_url : (currentCached.outfitImageUrl ?? res.outfit?.image_url)
+
             let snapshot = KlozetWidgetSnapshot(
                 date: "",
-                city: res.city ?? "Sevilla",
-                tempC: res.temp,
-                hasOutfitToday: res.hasOutfit ?? false,
-                outfitName: res.outfit?.name,
-                outfitImageUrl: res.outfit?.image_url,
+                city: res.city ?? currentCached.city,
+                tempC: res.temp ?? currentCached.tempC,
+                hasOutfitToday: effectiveHasOutfit,
+                outfitName: effectiveOutfitName,
+                outfitImageUrl: effectiveOutfitImageUrl,
                 itemImageUrls: [],
                 updatedAt: Date(),
-                condition: res.condition ?? "sunny"
+                condition: res.condition ?? currentCached.condition ?? "sunny"
             )
 
             // Cache snapshot for instant offline access

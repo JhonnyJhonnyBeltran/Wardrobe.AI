@@ -65,6 +65,53 @@ export function RealtimeProvider({
   // Initialize periodic 3-hour smart reminders
   usePeriodicReminders();
 
+  // Auto-sync widget for today on app launch
+  useEffect(() => {
+    if (!user?.id) return;
+    (async () => {
+      try {
+        const { supabase } = await import('@/lib/supabase/client');
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        const todayStr = `${y}-${m}-${d}`;
+
+        const { data } = await (supabase as any)
+          .from('calendar_outfits')
+          .select(`
+            id,
+            date,
+            outfits (
+              id,
+              name,
+              image_url,
+              outfit_items (
+                clothing_item:clothing_items (image_url)
+              )
+            )
+          `)
+          .eq('user_id', user.id)
+          .eq('date', todayStr)
+          .limit(1)
+          .maybeSingle();
+
+        const activeLook = data?.outfits;
+        const imgUrl = activeLook?.image_url || activeLook?.outfit_items?.[0]?.clothing_item?.image_url || null;
+        const { syncNativeWidget } = await import('@/lib/widgets/syncWidget');
+        syncNativeWidget({
+          userId: user.id,
+          hasOutfit: Boolean(activeLook),
+          outfitName: activeLook?.name || null,
+          outfitImageUrl: imgUrl,
+          date: todayStr,
+        });
+      } catch (err) {
+        console.warn('[RealtimeProvider] Widget boot sync notice:', err);
+      }
+    })();
+  }, [user?.id]);
+
   // Initialize realtime listener with desktop/mobile system notification support
   useRealtime({
     autoConnect: !!user?.id,

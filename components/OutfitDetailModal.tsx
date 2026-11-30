@@ -147,8 +147,8 @@ export function OutfitDetailModal({
                             className="w-full max-w-md md:max-w-[1040px] h-[82vh] max-h-[calc(100dvh-var(--tabbar-height)-16px)] md:h-[84vh] bg-[var(--background)] rounded-[32px] md:rounded-[36px] flex flex-col md:flex-row overflow-hidden shadow-2xl relative border border-[var(--border-color)] pointer-events-auto"
                             onClick={(e) => e.stopPropagation()}
                         >
-                            {/* Top Right Controls (Favorite + Close) */}
-                            <div className="absolute top-3 right-3 md:top-4 md:right-4 z-30 flex items-center gap-2">
+                            {/* Top Right Controls (Floating icons without circular background) */}
+                            <div className="absolute top-3 right-3 md:top-4 md:right-4 z-30 flex items-center gap-1.5">
                                 {onToggleFavorite && (
                                     <button
                                         type="button"
@@ -156,11 +156,11 @@ export function OutfitDetailModal({
                                           triggerHaptic('light');
                                           onToggleFavorite(outfit, outfit.favorite ?? false);
                                         }}
-                                        className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md border border-black/10 dark:border-white/15 flex items-center justify-center text-zinc-700 dark:text-zinc-200 hover:text-[var(--brand-pink,#FF66C4)] transition-all shadow-xs cursor-pointer active:scale-90"
+                                        className="p-2 text-zinc-900 dark:text-zinc-100 hover:text-[var(--brand-pink,#FF66C4)] active:scale-90 transition-transform cursor-pointer drop-shadow-xs"
                                         aria-label="Marcar como favorito"
                                     >
                                         <Heart
-                                            className={`w-4 h-4 transition-colors ${
+                                            className={`w-5 h-5 transition-colors ${
                                                 outfit.favorite ? 'fill-[var(--brand-pink,#FF66C4)] text-[var(--brand-pink,#FF66C4)]' : 'fill-none'
                                             }`}
                                         />
@@ -172,15 +172,15 @@ export function OutfitDetailModal({
                                         triggerHaptic('light');
                                         onClose();
                                     }}
-                                    className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md border border-black/10 dark:border-white/15 flex items-center justify-center text-zinc-700 dark:text-zinc-200 hover:text-black dark:hover:text-white transition-all shadow-xs cursor-pointer active:scale-90"
+                                    className="p-2 text-zinc-900 dark:text-zinc-100 hover:text-black dark:hover:text-white active:scale-90 transition-transform cursor-pointer drop-shadow-xs"
                                     aria-label="Cerrar modal"
                                 >
-                                    <X className="w-4 h-4" />
+                                    <X className="w-5 h-5" />
                                 </button>
                             </div>
 
-                            {/* Maximized Canvas Stage (Left Column in Desktop / Expanded Full-Flex in Mobile) - Always White */}
-                            <div className="relative flex-1 min-h-0 md:h-[calc(100%-2rem)] md:w-[58%] shrink m-3 mb-0 md:m-4 md:mr-0 rounded-[24px] bg-white z-0 flex flex-col items-center justify-center border border-black/[0.06] shadow-xs overflow-hidden">
+                            {/* Maximized Canvas Stage (Edge-to-edge full width on Mobile / Elegant Column on Desktop) - Always White */}
+                            <div className="relative w-full md:w-[58%] flex-1 min-h-0 md:h-[calc(100%-2rem)] shrink md:m-4 md:mr-0 md:rounded-[24px] bg-white z-0 flex flex-col items-center justify-center overflow-hidden">
                                 <div className="absolute inset-0 w-full h-full bg-white">
                                     <InteractiveOutfitViewer
                                         outfit={outfit}

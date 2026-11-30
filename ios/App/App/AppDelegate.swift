@@ -11,7 +11,8 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "KlozetWidgetBridge"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "syncUser", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "reloadWidget", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "reloadWidget", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "updateWidgetSnapshot", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func syncUser(_ call: CAPPluginCall) {
@@ -31,6 +32,76 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         if #available(iOS 14.0, *) {
             WidgetCenter.shared.reloadAllTimelines()
         }
+        call.resolve(["success": true])
+    }
+
+    @objc func updateWidgetSnapshot(_ call: CAPPluginCall) {
+        let city = call.getString("city") ?? "Sevilla"
+        let tempC = call.getInt("tempC")
+        let condition = call.getString("condition") ?? "sunny"
+        let hasOutfit = call.getBool("hasOutfit") ?? false
+        let outfitName = call.getString("outfitName")
+        let outfitImageUrl = call.getString("outfitImageUrl")
+        let date = call.getString("date") ?? ""
+
+        struct BridgeWidgetSnapshot: Codable {
+            let date: String
+            let city: String
+            let tempC: Int?
+            let hasOutfitToday: Bool
+            let outfitName: String?
+            let outfitImageUrl: String?
+            let itemImageUrls: [String]
+            let updatedAt: Date
+            let condition: String?
+        }
+
+        let snap = BridgeWidgetSnapshot(
+            date: date,
+            city: city,
+            tempC: tempC,
+            hasOutfitToday: hasOutfit,
+            outfitName: outfitName,
+            outfitImageUrl: outfitImageUrl,
+            itemImageUrls: [],
+            updatedAt: Date(),
+            condition: condition
+        )
+
+        let appGroupId = "group.es.klozet.app"
+        let snapshotKey = "klozet_today_widget_snapshot_v1"
+
+        if let encoded = try? JSONEncoder().encode(snap) {
+            if let defaults = UserDefaults(suiteName: appGroupId) {
+                defaults.set(encoded, forKey: snapshotKey)
+            }
+            UserDefaults.standard.set(encoded, forKey: snapshotKey)
+        }
+
+        let widgetImageURL: URL? = {
+            if let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupId) {
+                return containerURL.appendingPathComponent("widget_outfit_today.jpg")
+            }
+            return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("widget_outfit_today.jpg")
+        }()
+
+        if hasOutfit, let imgUrlStr = outfitImageUrl, let imgUrl = URL(string: imgUrlStr) {
+            var req = URLRequest(url: imgUrl)
+            req.timeoutInterval = 10
+            URLSession.shared.dataTask(with: req) { data, _, _ in
+                if let data = data, let fileURL = widgetImageURL {
+                    try? data.write(to: fileURL)
+                }
+                if #available(iOS 14.0, *) {
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+            }.resume()
+        } else {
+            if #available(iOS 14.0, *) {
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+        }
+
         call.resolve(["success": true])
     }
 }
