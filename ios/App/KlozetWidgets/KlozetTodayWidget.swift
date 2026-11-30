@@ -97,23 +97,41 @@ struct KlozetTodayWidgetView: View {
 
             // Content Hero
             if snap.hasOutfitToday {
-                outfitPreviewBox
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(alignment: .leading, spacing: 3) {
+                    outfitPreviewBox
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    Text(snap.outfitName ?? "Look de hoy")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                VStack(spacing: 4) {
+                VStack(spacing: 3) {
+                    Spacer(minLength: 0)
+
                     Image("KloeMascotPink")
                         .resizable()
                         .scaledToFit()
-                        .frame(height: 46)
+                        .frame(height: 38)
 
-                    VStack(spacing: 1) {
+                    VStack(spacing: 1.5) {
                         Text("¿Qué te pones hoy?")
-                            .font(.system(size: 10.5, weight: .bold))
+                            .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(.primary)
-                        Text("Kloe te ayuda")
-                            .font(.system(size: 8.5, weight: .medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+
+                        Text("Kloe te ayuda a elegir")
+                            .font(.system(size: 9, weight: .medium))
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
+
+                    Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

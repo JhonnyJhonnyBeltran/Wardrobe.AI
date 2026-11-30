@@ -122,30 +122,30 @@ export default function ProductModal({ item, isOpen, onClose, isFavorite = false
                             onClick={(e) => e.stopPropagation()}
                             className="relative w-full max-w-md max-h-[calc(100dvh-var(--tabbar-height)-16px)] md:max-h-[85vh] bg-[var(--background)] rounded-[32px] md:rounded-[36px] overflow-hidden shadow-2xl flex flex-col border border-[var(--border-color)] pointer-events-auto"
                         >
-                            {/* Top Right Controls (Floating icons without circular background) */}
-                            <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-30 flex items-center gap-1.5">
+                            {/* Top Right Controls (Floating clean icons without circular background) */}
+                            <div className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-30 flex items-center gap-2">
                                 {onFavoriteToggle && (
                                     <button
                                         type="button"
                                         onClick={() => onFavoriteToggle(displayItem.id)}
                                         aria-label={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
-                                        className="p-2 text-zinc-900 dark:text-zinc-100 hover:text-[var(--brand-pink,#FF66C4)] active:scale-90 transition-transform cursor-pointer drop-shadow-xs"
+                                        className="p-2 text-zinc-900 hover:text-[var(--brand-pink,#FF66C4)] active:scale-90 transition-transform cursor-pointer drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]"
                                     >
-                                        <Heart className={`w-5 h-5 transition-colors ${isFavorite ? 'fill-[var(--brand-pink,#FF66C4)] text-[var(--brand-pink,#FF66C4)]' : 'fill-none'}`} />
+                                        <Heart className={`w-6 h-6 transition-colors ${isFavorite ? 'fill-[var(--brand-pink,#FF66C4)] text-[var(--brand-pink,#FF66C4)]' : 'fill-none text-zinc-900 stroke-[2]'}`} />
                                     </button>
                                 )}
                                 <button
                                     type="button"
                                     onClick={onClose}
                                     aria-label="Cerrar"
-                                    className="p-2 text-zinc-900 dark:text-zinc-100 hover:text-black dark:hover:text-white active:scale-90 transition-transform cursor-pointer drop-shadow-xs"
+                                    className="p-2 text-zinc-900 hover:text-black active:scale-90 transition-transform cursor-pointer drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]"
                                 >
-                                    <X className="w-5 h-5" />
+                                    <X className="w-6 h-6 text-zinc-900 stroke-[2.2]" />
                                 </button>
                             </div>
 
                             {/* Product Image Stage (Full Width Edge-to-Edge) */}
-                            <div className="relative w-full aspect-[4/3] sm:aspect-square max-h-[44vh] bg-white flex-shrink-0 overflow-hidden flex items-center justify-center p-6 sm:p-8">
+                            <div className="relative w-full aspect-[4/3] sm:aspect-square max-h-[46vh] bg-white flex-shrink-0 overflow-hidden flex items-center justify-center p-2 sm:p-3">
                                 {displayItem.imageUrl ? (
                                     <motion.img
                                         initial={{ scale: 1.05, opacity: 0 }}
@@ -153,7 +153,7 @@ export default function ProductModal({ item, isOpen, onClose, isFavorite = false
                                         transition={{ duration: 0.4 }}
                                         src={displayItem.imageUrl}
                                         alt={displayItem.name}
-                                        className="w-full h-full object-contain"
+                                        className="w-full h-full object-contain select-none pointer-events-none"
                                         onError={(e) => {
                                              const target = e.target as HTMLImageElement;
                                              target.style.display = 'none';

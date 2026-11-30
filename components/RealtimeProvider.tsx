@@ -92,6 +92,7 @@ export function RealtimeProvider({
           .select(`
             id,
             date,
+            created_at,
             outfits (
               id,
               name,
@@ -103,6 +104,7 @@ export function RealtimeProvider({
           `)
           .eq('user_id', user.id)
           .eq('date', todayStr)
+          .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle();
 

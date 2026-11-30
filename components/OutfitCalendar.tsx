@@ -101,6 +101,7 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
         .select(`
           id,
           date,
+          created_at,
           outfits (
             id,
             name,
@@ -120,11 +121,12 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
         `)
         .eq('user_id', user.id)
         .gte('date', formatDateToSQL(startOfMonth))
-        .lte('date', formatDateToSQL(endOfMonth));
+        .lte('date', formatDateToSQL(endOfMonth))
+        .order('created_at', { ascending: false });
 
       if (error) throw error;
 
-      // Group by date
+      // Group by date - newest calendar assignments first
       const grouped: Record<string, any[]> = {};
       data?.forEach((item: any) => {
         const d = item.date; // YYYY-MM-DD
@@ -154,11 +156,16 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
       const todayStr = formatDateToSQL(new Date());
       const todayOutfits = grouped[todayStr] || [];
       const activeLook = todayOutfits[0];
+      const activeImg =
+        activeLook?.image_url ||
+        activeLook?.items?.find((i: any) => i.image_url)?.image_url ||
+        null;
+
       syncNativeWidget({
         userId: user.id,
         hasOutfit: Boolean(activeLook),
         outfitName: activeLook?.name || null,
-        outfitImageUrl: activeLook?.image_url || activeLook?.items?.[0]?.image_url || null,
+        outfitImageUrl: activeImg,
         date: todayStr,
       });
     } catch (error) {
@@ -553,17 +560,15 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
 
   return (
     <div className="w-full flex flex-col pt-2 pb-12">
-      <div className="px-3 sm:px-4 max-w-7xl mx-auto w-full flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
-        {/* Today's Outfit Highlight */}
-        <AnimatePresence mode="popLayout">
+      <div className="px-3 sm:px-4 max-w-7xl mx-auto w-full">
+        <div className={`w-full ${
+          todayOutfits.length > 0
+            ? 'grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)] gap-6 lg:gap-8 items-start'
+            : 'max-w-4xl mx-auto flex flex-col'
+        }`}>
+          {/* Today's Outfit Highlight */}
           {todayOutfits.length > 0 && (
-            <motion.div 
-              layout
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full lg:w-[320px] xl:w-[360px] lg:shrink-0 mb-6 lg:mb-0"
-            >
+            <div className="w-full flex flex-col mb-6 lg:mb-0">
               {/* Desktop City & Weather Card above Outfit de Hoy (same style as Month header) */}
               <button
                 type="button"
@@ -611,25 +616,24 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
                 {todayOutfits.map((outfit) => renderAssignedOutfitCard(outfit))}
               </div>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
 
-        {/* Calendar Section */}
-        <motion.div layout className="flex-1 min-w-0 w-full flex flex-col">
-          {/* Header */}
-          <div className={`flex items-center justify-between ${todayOutfits.length > 0 ? 'mb-3 lg:mb-6' : 'mb-3'} bg-[var(--card-bg)] p-4 rounded-3xl shadow-sm border border-[var(--border-color)]`}>
-            <button onClick={handlePrevMonth} className="p-2 rounded-full hover:bg-[var(--background-secondary)] text-[var(--foreground)] transition-colors cursor-pointer">
-              <ChevronLeft className="w-6 h-6" />
-            </button>
-            <h2 className="text-xl font-bold text-[var(--foreground)] capitalize flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-[var(--brand-pink)]" />
-              {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
-            </h2>
-            <button onClick={handleNextMonth} className="p-2 rounded-full hover:bg-[var(--background-secondary)] text-[var(--foreground)] transition-colors cursor-pointer">
-              <ChevronRight className="w-6 h-6" />
-            </button>
-          </div>
+          {/* Calendar Section */}
+          <div className="flex-1 min-w-0 w-full flex flex-col">
+            {/* Header */}
+            <div className={`flex items-center justify-between ${todayOutfits.length > 0 ? 'mb-3 lg:mb-6' : 'mb-3'} bg-[var(--card-bg)] p-4 rounded-3xl shadow-sm border border-[var(--border-color)]`}>
+              <button onClick={handlePrevMonth} className="p-2 rounded-full hover:bg-[var(--background-secondary)] text-[var(--foreground)] transition-colors cursor-pointer">
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+              <h2 className="text-xl font-bold text-[var(--foreground)] capitalize flex items-center gap-2">
+                <CalendarDays className="w-5 h-5 text-[var(--brand-pink)]" />
+                {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
+              </h2>
+              <button onClick={handleNextMonth} className="p-2 rounded-full hover:bg-[var(--background-secondary)] text-[var(--foreground)] transition-colors cursor-pointer">
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            </div>
 
           {/* City Weather Trigger below Month (mobile, and desktop when no Today Outfit card) */}
           <div className={`flex items-center justify-center gap-2 mb-4 ${todayOutfits.length > 0 ? 'lg:hidden' : ''}`}>
@@ -760,9 +764,10 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
               )}
             </div>
           )}
+          </div>
         </div>
-        </motion.div>
       </div>
+    </div>
 
 
       {/* Day Details Modal */}

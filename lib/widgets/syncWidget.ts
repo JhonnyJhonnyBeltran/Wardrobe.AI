@@ -11,6 +11,31 @@ export interface WidgetSnapshotSyncOptions {
   date?: string | null;
 }
 
+export function resolveToAbsoluteUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl || typeof rawUrl !== 'string' || rawUrl.trim() === '') return null;
+  const trimmed = rawUrl.trim();
+  if (trimmed === '/placeholder.png' || trimmed === 'placeholder.png') return null;
+
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://zitsnkacbmkeqnkjasbr.supabase.co';
+  const cleanSupabaseUrl = supabaseUrl.replace(/\/+$/, '');
+
+  if (
+    trimmed.startsWith('clothing/') ||
+    trimmed.startsWith('outfits/') ||
+    trimmed.startsWith('posts/') ||
+    trimmed.startsWith('avatars/') ||
+    trimmed.startsWith('user_avatars/')
+  ) {
+    return `${cleanSupabaseUrl}/storage/v1/object/public/${trimmed}`;
+  }
+
+  return `https://klozet.es${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+}
+
 /**
  * Syncs the authenticated user ID and today's outfit snapshot,
  * updating the native iOS WidgetKit App Group (es.klozet.app.KlozetWidgets)
@@ -26,6 +51,7 @@ export async function syncNativeWidget(params?: string | WidgetSnapshotSyncOptio
         : params || {};
 
     const effectiveUserId = opts.userId || (window as any)?.__klozet_user_id;
+    const resolvedImageUrl = resolveToAbsoluteUrl(opts.outfitImageUrl) || '';
 
     if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') {
       const bridge = (window as any).Capacitor?.Plugins?.KlozetWidgetBridge;
@@ -39,7 +65,7 @@ export async function syncNativeWidget(params?: string | WidgetSnapshotSyncOptio
             userId: effectiveUserId || '',
             hasOutfit: opts.hasOutfit ?? false,
             outfitName: opts.outfitName || '',
-            outfitImageUrl: opts.outfitImageUrl || '',
+            outfitImageUrl: resolvedImageUrl,
             city: opts.city || 'Sevilla',
             tempC: typeof opts.tempC === 'number' ? opts.tempC : 20,
             condition: opts.condition || 'sunny',
@@ -55,6 +81,7 @@ export async function syncNativeWidget(params?: string | WidgetSnapshotSyncOptio
     const bodyPayload = {
       userId: effectiveUserId,
       ...opts,
+      outfitImageUrl: resolvedImageUrl,
     };
 
     fetch('/api/widgets/today', {
