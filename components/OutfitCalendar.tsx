@@ -559,10 +559,10 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
           {todayOutfits.length > 0 && (
             <motion.div 
               layout
-              initial={{ opacity: 0, scale: 0.9, width: '100%' }}
-              animate={{ opacity: 1, scale: 1, width: '100%' }}
-              exit={{ opacity: 0, scale: 0.9, width: 0 }}
-              className="lg:w-[310px] xl:w-[340px] shrink-0 w-full mb-6 lg:mb-0"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full lg:w-[320px] xl:w-[360px] lg:shrink-0 mb-6 lg:mb-0"
             >
               {/* Desktop City & Weather Card above Outfit de Hoy (same style as Month header) */}
               <button

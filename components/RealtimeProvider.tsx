@@ -65,6 +65,16 @@ export function RealtimeProvider({
   // Initialize periodic 3-hour smart reminders
   usePeriodicReminders();
 
+  // Initialize native APNs push notifications on iOS
+  useEffect(() => {
+    if (!user?.id) return;
+    import('@/lib/notifications/nativePush')
+      .then(({ setupNativePushNotifications }) => {
+        setupNativePushNotifications();
+      })
+      .catch(() => {});
+  }, [user?.id]);
+
   // Auto-sync widget for today on app launch
   useEffect(() => {
     if (!user?.id) return;

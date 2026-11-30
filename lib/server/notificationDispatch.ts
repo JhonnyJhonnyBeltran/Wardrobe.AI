@@ -280,6 +280,48 @@ export async function dispatchUserNotification({
     };
 
     await broadcastRealtimeNotification(recipientId, realtimePayload);
+
+    // Dispatch remote Apple Push Notification (APNs) so it wakes up closed iPhones
+    try {
+      const { sendApnsNotification } = await import('@/lib/server/apns');
+      const uniqueTokens = new Set<string>();
+
+      const serviceKey =
+        process.env.SUPABASE_SERVICE_ROLE_KEY ||
+        process.env.SUPABASE_SERVICE_KEY ||
+        anonKey;
+      const dbClient = createAdminClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+
+      const { data: tokens } = await dbClient
+        .from('device_tokens')
+        .select('token')
+        .eq('user_id', recipientId);
+      tokens?.forEach((t: any) => { if (t.token) uniqueTokens.add(t.token); });
+
+      const { data: pushSubs } = await dbClient
+        .from('push_subscriptions')
+        .select('endpoint')
+        .eq('user_id', recipientId);
+      pushSubs?.forEach((s: any) => { if (s.endpoint) uniqueTokens.add(s.endpoint); });
+
+      const targetPostId = postId || (type === 'like' || type === 'comment' ? entityId : null);
+      for (const token of uniqueTokens) {
+        sendApnsNotification(token, {
+          title,
+          body: message,
+          url: targetPostId ? `/post/${targetPostId}` : '/notifications',
+          data: {
+            notificationId: deterministicId,
+            type,
+          },
+        }).catch(() => null);
+      }
+    } catch (apnsErr) {
+      console.warn('[notificationDispatch] APNs dispatch notice:', apnsErr);
+    }
+
     return { sent: true, notification: realtimePayload };
   } catch (err) {
     console.warn('[notificationDispatch] Error dispatching notification:', err);

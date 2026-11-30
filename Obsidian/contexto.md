@@ -4626,6 +4626,21 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - Se vinculó formalmente `@capacitor/local-notifications` en `ios/App/CapApp-SPM/Package.swift` mediante `npx cap sync ios`. Anteriormente el plugin de Swift no estaba registrado en el Package Manager de Xcode, por lo que las llamadas a programar notificaciones fallaban en tiempo de ejecución.
 - Ahora `UNUserNotificationCenter` programa y ejecuta a nivel de sistema operativo las alertas recurrentes (8:30 y 14:30 diarias, domingos 20:00) directamente en el centro de notificaciones de iOS incluso con la app completamente cerrada.
 
+---
+
+## 117. Reparación del Calendario en Ordenador e Implementación Completa de APNs Remote Push Notifications (Noviembre 2026)
+
+### 1. Corrección del Calendario en Escritorio / Ordenador (`components/OutfitCalendar.tsx`)
+- **Causa del bug visual:** Framer Motion inyectaba inline `style="width: 100%"` a través de `animate={{ width: '100%' }}` en el contenedor de "Outfit de Hoy". Al ser un contenedor flex horizontal en `lg:`, el bloque del outfit absorbía el 100% del espacio, aplastando los 30 días del calendario contra el lateral derecho como una tira vertical estrecha de 50px.
+- **Solución:** Se retiró la animación forzada de `width` inline en `motion.div`. El bloque de "Outfit de Hoy" respeta ahora su columna fija en escritorio (`lg:w-[320px] xl:w-[360px] lg:shrink-0`), y la cuadrícula mensual del calendario ocupa limpiamente todo el espacio principal (`flex-1 min-w-0 w-full`) con sus 7 columnas perfectamente proporcionadas.
+
+### 2. Soporte Completo de Push Remoto Apple (APNs) con la App Cerrada
+- **Cliente Nativo:** Instalado y sincronizado `@capacitor/push-notifications@8.1.3` en `ios/App/CapApp-SPM/Package.swift`.
+- **Delegado iOS:** En `ios/App/App/AppDelegate.swift` se agregaron los métodos de reenvío de device tokens (`didRegisterForRemoteNotificationsWithDeviceToken` y `didFailToRegisterForRemoteNotificationsWithError`).
+- **Registro de Tokens:** Creados `lib/notifications/nativePush.ts` y el endpoint `/api/notifications/register-device` para almacenar los device tokens de los usuarios en `public.device_tokens` y `public.push_subscriptions`.
+- **Servidor APNs HTTP/2:** Implementado `lib/server/apns.ts` con firma JWT ES256 y conexión HTTP/2 a los servidores de Apple (`api.push.apple.com`), conectado a `lib/server/notificationDispatch.ts` para enviar notificaciones remotas en tiempo real al usuario cuando la app está cerrada.
+
+
 
 
 
