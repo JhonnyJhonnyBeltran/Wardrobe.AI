@@ -4622,5 +4622,10 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 ### 3. Eliminación de Sección de Widgets en Ajustes de Perfil
 - En `app/(app)/profile/settings/page.tsx` se retiró por completo la tarjeta y enlace a "Widgets de iOS".
 
+### 4. Vinculación Nativa de Notificaciones Locales de iOS (`CapApp-SPM` & `UNUserNotificationCenter`)
+- Se vinculó formalmente `@capacitor/local-notifications` en `ios/App/CapApp-SPM/Package.swift` mediante `npx cap sync ios`. Anteriormente el plugin de Swift no estaba registrado en el Package Manager de Xcode, por lo que las llamadas a programar notificaciones fallaban en tiempo de ejecución.
+- Ahora `UNUserNotificationCenter` programa y ejecuta a nivel de sistema operativo las alertas recurrentes (8:30 y 14:30 diarias, domingos 20:00) directamente en el centro de notificaciones de iOS incluso con la app completamente cerrada.
+
+
 
 

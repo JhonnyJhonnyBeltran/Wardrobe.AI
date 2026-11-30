@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 
-const SCHEDULED_FLAG_KEY = 'klozet_native_reminders_scheduled_v2';
+const SCHEDULED_FLAG_KEY = 'klozet_native_reminders_scheduled_v3';
 
 /**
  * Schedules recurring iOS system-level notifications into UNUserNotificationCenter.
