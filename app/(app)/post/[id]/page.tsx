@@ -202,7 +202,7 @@ export default function PostDetailPage() {
         };
     }, [showMobileComments, selectedItem, setTabBarHidden]);
 
-    useBodyScrollLock(!!selectedItem);
+    useBodyScrollLock(!!selectedItem || showMobileComments);
 
     const commentInputRef = useRef<HTMLInputElement>(null);
     const mobileCommentInputRef = useRef<HTMLInputElement>(null);
@@ -1353,110 +1353,145 @@ export default function PostDetailPage() {
             </div> {/* End Right Column */}
             </div> {/* End Main Content Wrapper */}
 
-            {/* Mobile Comments Overlay */}
-            {showMobileComments && (
-                <div className="fixed inset-0 bg-black/50 z-[100] md:hidden flex items-end">
-                    <div className="w-full h-[80vh] bg-white dark:bg-black rounded-t-3xl pt-2 flex flex-col shadow-2xl animate-in slide-in-from-bottom duration-300">
-                        {/* Drag Handle */}
-                        <div className="w-full flex justify-center pb-2 cursor-pointer" onClick={() => setShowMobileComments(false)}>
-                            <div className="w-12 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full" />
-                        </div>
+            {/* Mobile Comments Bottom Sheet */}
+            <AnimatePresence>
+                {showMobileComments && (
+                    <div className="fixed inset-0 z-[100] md:hidden flex items-end">
+                        {/* Backdrop */}
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            onClick={() => setShowMobileComments(false)}
+                            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                        />
 
-                        <div className="flex items-center justify-between px-6 mb-4">
-                            <h2 className="font-bold text-xl text-gray-900 dark:text-white">Comentarios</h2>
-                            <button onClick={() => setShowMobileComments(false)} className="p-2 bg-gray-100 dark:bg-gray-800 rounded-full cursor-pointer">
-                                <X className="w-5 h-5 text-gray-900 dark:text-white" />
-                            </button>
-                        </div>
+                        {/* Sheet */}
+                        <motion.div
+                            initial={{ y: '100%' }}
+                            animate={{ y: 0 }}
+                            exit={{ y: '100%' }}
+                            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                            drag="y"
+                            dragConstraints={{ top: 0, bottom: 0 }}
+                            dragElastic={{ top: 0, bottom: 0.5 }}
+                            onDragEnd={(_, info) => {
+                                if (info.offset.y > 80 || info.velocity.y > 350) {
+                                    setShowMobileComments(false);
+                                }
+                            }}
+                            className="relative w-full max-h-[85dvh] h-[85dvh] bg-white dark:bg-[#121214] rounded-t-[32px] flex flex-col shadow-2xl border-t border-black/5 dark:border-white/10 overflow-hidden overscroll-contain"
+                        >
+                            {/* Drag Handle Bar */}
+                            <div className="w-full flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing touch-none select-none">
+                                <div className="w-12 h-1.5 bg-neutral-300 dark:bg-neutral-700 rounded-full" />
+                            </div>
 
-                        <div className="flex-1 overflow-y-auto space-y-4 px-6 pb-6">
-                            {comments.length === 0 ? (
-                                <div className="text-center py-10 text-gray-400">
-                                    <MessageCircle className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                                    <p>Sé el primero en comentar</p>
+                            {/* Header */}
+                            <div className="flex items-center justify-between px-6 pb-3 border-b border-neutral-100 dark:border-neutral-800">
+                                <div>
+                                    <h2 className="font-bold text-lg text-gray-900 dark:text-white">Comentarios</h2>
+                                    <p className="text-xs text-neutral-400">{comments.length} {comments.length === 1 ? 'comentario' : 'comentarios'}</p>
                                 </div>
-                            ) : (
-                                comments.map((comment) => (
-                                    <div key={comment.id} className="flex gap-3">
-                                        <Link href={`/profile/${comment.user.id}`} className="flex-shrink-0">
-                                            <Avatar src={comment.user.avatar_url || null} alt={comment.user.username} size="md" />
-                                        </Link>
-                                        <div className="flex-1">
-                                            <div className="flex gap-2 items-baseline">
-                                                <Link href={`/profile/${comment.user.id}`} className="font-bold text-[15px] text-gray-900 dark:text-white hover:underline">
-                                                    {comment.user.username}
-                                                </Link>
-                                                <span className="text-[15px] text-gray-900 dark:text-white leading-tight break-words">{comment.content}</span>
-                                            </div>
-                                            <div className="flex gap-4 mt-1 text-xs font-medium text-gray-400 items-center">
-                                                <span>{new Date(comment.created_at).toLocaleDateString()}</span>
-                                                <button 
-                                                    type="button"
-                                                    onClick={() => handleReply(comment)} 
-                                                    className="hover:text-[var(--brand-pink)] transition-colors cursor-pointer"
-                                                >
-                                                    Responder
-                                                </button>
-                                                {(comment.user.id === user?.id || post?.user_id === user?.id) && (
+                                <button 
+                                    onClick={() => setShowMobileComments(false)} 
+                                    className="p-2 bg-neutral-100 dark:bg-neutral-800 rounded-full hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors cursor-pointer"
+                                    aria-label="Cerrar comentarios"
+                                >
+                                    <X className="w-4 h-4 text-gray-900 dark:text-white" />
+                                </button>
+                            </div>
+
+                            {/* Comments List */}
+                            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 overscroll-contain">
+                                {comments.length === 0 ? (
+                                    <div className="text-center py-12 text-neutral-400">
+                                        <MessageCircle className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                                        <p className="text-sm">Sé el primero en comentar</p>
+                                    </div>
+                                ) : (
+                                    comments.map((comment) => (
+                                        <div key={comment.id} className="flex gap-3">
+                                            <Link href={`/profile/${comment.user.id}`} className="flex-shrink-0">
+                                                <Avatar src={comment.user.avatar_url || null} alt={comment.user.username} size="md" />
+                                            </Link>
+                                            <div className="flex-1">
+                                                <div className="flex gap-2 items-baseline">
+                                                    <Link href={`/profile/${comment.user.id}`} className="font-bold text-[15px] text-gray-900 dark:text-white hover:underline">
+                                                        {comment.user.username}
+                                                    </Link>
+                                                    <span className="text-[15px] text-gray-900 dark:text-white leading-tight break-words">{comment.content}</span>
+                                                </div>
+                                                <div className="flex gap-4 mt-1 text-xs font-medium text-neutral-400 items-center">
+                                                    <span>{new Date(comment.created_at).toLocaleDateString()}</span>
                                                     <button 
                                                         type="button"
-                                                        onClick={() => handleDeleteComment(comment.id)} 
-                                                        className="hover:text-red-500 transition-colors cursor-pointer"
-                                                        title="Eliminar comentario"
+                                                        onClick={() => handleReply(comment)} 
+                                                        className="hover:text-[var(--brand-pink)] transition-colors cursor-pointer"
                                                     >
-                                                        Eliminar
+                                                        Responder
                                                     </button>
-                                                )}
+                                                    {(comment.user.id === user?.id || post?.user_id === user?.id) && (
+                                                        <button 
+                                                            type="button"
+                                                            onClick={() => handleDeleteComment(comment.id)} 
+                                                            className="hover:text-red-500 transition-colors cursor-pointer"
+                                                            title="Eliminar comentario"
+                                                        >
+                                                            Eliminar
+                                                        </button>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                ))
-                            )}
-                        </div>
+                                    ))
+                                )}
+                            </div>
 
-                        {/* Comment Input in Overlay - Sticky at bottom */}
-                        <div className="border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-black">
-                            {replyingTo && (
-                                <div className="flex items-center justify-between px-6 py-1.5 bg-gray-50 dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 text-xs text-gray-500 dark:text-gray-400">
-                                    <span>Respondiendo a <strong className="text-[var(--brand-pink)] font-semibold">@{replyingTo.username}</strong></span>
-                                    <button 
-                                        type="button" 
-                                        onClick={handleCancelReply} 
-                                        className="p-1 hover:text-gray-800 dark:hover:text-gray-200 transition-colors cursor-pointer"
-                                        aria-label="Cancelar respuesta"
-                                    >
-                                        <X className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
-                            )}
-                            <form 
-                                onSubmit={handleAddComment} 
-                                className="pb-8 pt-4 flex gap-3 items-center px-6"
-                            >
-                                <Avatar src={user?.avatar || null} alt="Tú" size="md" />
-                                <div className="flex-1">
-                                    <input
-                                        ref={mobileCommentInputRef}
-                                        type="text"
-                                        placeholder={replyingTo ? `Responde a @${replyingTo.username}...` : "Añadir comentario..."}
-                                        className="w-full bg-gray-100 dark:bg-gray-800 rounded-full px-5 py-3.5 text-[15px] text-gray-900 dark:text-white placeholder-gray-400 outline-none"
-                                        value={newComment}
-                                        onChange={(e) => setNewComment(e.target.value)}
-                                        autoFocus
-                                    />
-                                </div>
-                                <button
-                                    type="submit"
-                                    disabled={!newComment.trim() || submittingComment}
-                                    className="p-3.5 bg-[var(--brand-pink)] text-white rounded-full hover:bg-[var(--brand-pink-dark)] disabled:opacity-50 transition-colors shadow-lg shadow-[var(--brand-pink)]/20 cursor-pointer"
+                            {/* Comment Input in Overlay - Sticky at bottom */}
+                            <div className="border-t border-neutral-100 dark:border-neutral-800 bg-white/95 dark:bg-[#121214]/95 backdrop-blur-md">
+                                {replyingTo && (
+                                    <div className="flex items-center justify-between px-6 py-2 bg-neutral-50 dark:bg-neutral-900/60 border-b border-neutral-100 dark:border-neutral-800 text-xs text-neutral-500">
+                                        <span>Respondiendo a <strong className="text-[var(--brand-pink)] font-semibold">@{replyingTo.username}</strong></span>
+                                        <button 
+                                            type="button" 
+                                            onClick={handleCancelReply} 
+                                            className="p-1 hover:text-neutral-800 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                                            aria-label="Cancelar respuesta"
+                                        >
+                                            <X className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                )}
+                                <form 
+                                    onSubmit={handleAddComment} 
+                                    className="px-4 py-3 flex gap-2.5 items-center pb-[max(env(safe-area-inset-bottom),14px)]"
                                 >
-                                    <Send className="w-5 h-5" />
-                                </button>
-                            </form>
-                        </div>
+                                    <Avatar src={user?.avatar || null} alt="Tú" size="sm" />
+                                    <div className="flex-1">
+                                        <input
+                                            ref={mobileCommentInputRef}
+                                            type="text"
+                                            placeholder={replyingTo ? `Responde a @${replyingTo.username}...` : "Añadir comentario..."}
+                                            className="w-full bg-neutral-100 dark:bg-neutral-800/80 rounded-full px-4 py-2.5 text-[15px] text-gray-900 dark:text-white placeholder-neutral-400 outline-none focus:ring-1 focus:ring-[var(--brand-pink)]"
+                                            value={newComment}
+                                            onChange={(e) => setNewComment(e.target.value)}
+                                        />
+                                    </div>
+                                    <button
+                                        type="submit"
+                                        disabled={!newComment.trim() || submittingComment}
+                                        className="w-10 h-10 rounded-full bg-[var(--brand-pink)] text-white flex items-center justify-center hover:opacity-90 disabled:opacity-40 transition-all flex-shrink-0 cursor-pointer shadow-md shadow-[var(--brand-pink)]/20"
+                                    >
+                                        <Send className="w-4 h-4" />
+                                    </button>
+                                </form>
+                            </div>
+                        </motion.div>
                     </div>
-                </div>
-            )}
+                )}
+            </AnimatePresence>
 
             {/* Garment Detail Modal */}
             <ProductModal

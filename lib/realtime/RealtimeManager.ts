@@ -6,6 +6,7 @@
 
 import { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase/client';
+import { sendSystemNotification } from '@/lib/notifications/desktopNotification';
 import { 
   UserPresence, 
   PresenceState, 
@@ -778,6 +779,20 @@ class RealtimeManager {
     this.notificationCallbacks.forEach(cb => cb(notification));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('klozet:new_notification', { detail: notification }));
+
+      // Dispatch native iOS / OS system push notification directly to the device notification tray
+      const targetPostId = (notification.data as any)?.post_id || (notification.type === 'like' || notification.type === 'comment' ? notification.entity_id : null);
+      sendSystemNotification({
+        title: notification.title || 'Klozet',
+        body: notification.message || 'Tienes nueva actividad en Klozet',
+        data: {
+          url: targetPostId ? `/post/${targetPostId}` : '/notifications',
+          notificationId: notification.id,
+          type: notification.type,
+        },
+      }).catch(err => {
+        console.warn('[RealtimeManager] System notification dispatch failed:', err);
+      });
     }
   }
 
