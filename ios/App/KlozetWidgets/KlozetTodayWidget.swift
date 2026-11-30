@@ -85,9 +85,7 @@ struct KlozetTodayWidgetView: View {
             }
         }
         .padding(14)
-        .containerBackground(for: .widget) {
-            Color(.systemBackground)
-        }
+        .widgetBackground(Color(.systemBackground))
     }
 
     // MARK: - Wide / Elongated (4x2 systemMedium)
@@ -162,9 +160,7 @@ struct KlozetTodayWidgetView: View {
             .frame(width: 138)
         }
         .padding(14)
-        .containerBackground(for: .widget) {
-            Color(.systemBackground)
-        }
+        .widgetBackground(Color(.systemBackground))
     }
 
     @ViewBuilder
@@ -220,5 +216,19 @@ struct KlozetTodayWidget: Widget {
 struct KlozetWidgetsBundle: WidgetBundle {
     var body: some Widget {
         KlozetTodayWidget()
+    }
+}
+
+// MARK: - Compatibility Helper for iOS 15 - 18+
+extension View {
+    @ViewBuilder
+    func widgetBackground(_ color: Color = Color(.systemBackground)) -> some View {
+        if #available(iOS 17.0, *) {
+            self.containerBackground(for: .widget) {
+                color
+            }
+        } else {
+            self.background(color)
+        }
     }
 }
