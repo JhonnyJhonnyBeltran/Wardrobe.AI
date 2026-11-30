@@ -10,6 +10,7 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Image from 'next/image';
 import {
     ChevronRight,
     ChevronLeft,
@@ -27,6 +28,7 @@ import {
     SlidersHorizontal,
     ShieldCheck,
     AlertCircle,
+    Bell,
 } from 'lucide-react';
 import { Button, LogoMark } from '@/components';
 import { useUser } from '@/store/userStore';
@@ -34,6 +36,7 @@ import { useTourStore } from '@/store/tourStore';
 import { useSocial } from '@/lib/hooks/useSocial';
 import { supabase } from '@/lib/supabase/client';
 import { showDatabaseError } from '@/lib/errorModal';
+import { requestSystemNotificationPermission } from '@/lib/notifications/desktopNotification';
 import {
     BODY_TYPES_BY_GENDER,
     EYE_COLOR_OPTIONS,
@@ -159,6 +162,34 @@ function getAgeRangeFromAge(age: number): string {
     return '45_plus';
 }
 
+function KloeFloatingMascot({ src, alt }: { src: string; alt: string }) {
+    return (
+        <div className="flex justify-center mb-3 sm:mb-4 select-none pointer-events-none">
+            <motion.div
+                animate={{
+                    y: [0, -8, 0],
+                    rotate: [-1.2, 1.2, -1.2],
+                    scale: [1, 1.025, 1],
+                }}
+                transition={{
+                    duration: 3.2,
+                    repeat: Infinity,
+                    ease: 'easeInOut',
+                }}
+                className="relative w-36 h-36 sm:w-44 sm:h-44 drop-shadow-sm"
+            >
+                <Image
+                    src={src}
+                    alt={alt}
+                    fill
+                    className="object-contain"
+                    priority
+                />
+            </motion.div>
+        </div>
+    );
+}
+
 function PreferencesContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -177,12 +208,15 @@ function PreferencesContent() {
     const [isUsernameAvailable, setIsUsernameAvailable] = useState<boolean | null>(true);
     const [usernameError, setUsernameError] = useState('');
     const [needsIdentityInput, setNeedsIdentityInput] = useState(false);
+    const [enableNotifications, setEnableNotifications] = useState(true);
 
-    // 3 Fast Steps:
-    // Step 0: Identidad (Género + Edad + Altura + Nombre/@usuario solo si falta)
-    // Step 1: Silueta y Proporciones (Tipo de cuerpo + Colorimetría opcional)
-    // Step 2: Estilos Favoritos (Pills agrupadas + Buscador + Accesorios)
-    const [step, setStep] = useState(isStylesOnlyMode ? 2 : 0);
+    // 5 Clean Steps (Cal AI inspired):
+    // Step 0: Enfoque de moda (Chica/Chico/Unisex + Nombre/@usuario si falta)
+    // Step 1: Medidas (Altura y Edad)
+    // Step 2: Silueta (Morfología)
+    // Step 3: Estilos Favoritos y Accesorios
+    // Step 4: Activar Notificaciones (Estilo Cal AI con toggle)
+    const [step, setStep] = useState(isStylesOnlyMode ? 3 : 0);
     const [age, setAge] = useState<number>(24);
     const [gender, setGender] = useState<'woman' | 'man' | 'other' | ''>('woman');
 
@@ -213,8 +247,8 @@ function PreferencesContent() {
     const [isSaving, setIsSaving] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
 
-    const totalSteps = 3;
-    const maxStepIndex = totalSteps - 1;
+    const totalSteps = isStylesOnlyMode ? 1 : isFromSettings ? 4 : 5;
+    const maxStepIndex = isStylesOnlyMode ? 3 : totalSteps - 1;
 
     useEffect(() => {
         if (isLoadingUser) return;
@@ -239,7 +273,7 @@ function PreferencesContent() {
         setNeedsIdentityInput(shouldAskIdentity);
 
         if (isStylesOnlyMode) {
-            setStep(2);
+            setStep(3);
         }
 
         const isUserConfigured = Boolean(user.styleCompleted);
@@ -377,25 +411,53 @@ function PreferencesContent() {
                 if (!fullName.trim() || fullName.trim().length < 2) return;
                 if (username.length < 3 || isUsernameAvailable === false || isCheckingUsername) return;
             }
-            if (!gender || !age || !height) return;
-        }
-        if (step === 1 && (!bodyType || bodyType === '')) {
-            setShowSkipSilhouetteModal(true);
+            if (!gender) return;
+            setStep(1);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
-        if (step === 2 && selectedStyles.length === 0) return;
-
-        if (step < maxStepIndex) {
-            setStep(prev => prev + 1);
+        if (step === 1) {
+            if (!height || !age) return;
+            setStep(2);
             window.scrollTo({ top: 0, behavior: 'smooth' });
-        } else {
+            return;
+        }
+        if (step === 2) {
+            if (!bodyType || bodyType === '') {
+                setShowSkipSilhouetteModal(true);
+                return;
+            }
+            setStep(3);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        if (step === 3) {
+            if (selectedStyles.length === 0) return;
+            if (isFromSettings || isStylesOnlyMode) {
+                handleComplete();
+                return;
+            }
+            setStep(4);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        if (step === 4) {
             handleComplete();
+            return;
         }
     };
 
     const handleComplete = async () => {
         if (!user || isSaving) return;
         setIsSaving(true);
+
+        if (enableNotifications) {
+            try {
+                await requestSystemNotificationPermission();
+            } catch (notifErr) {
+                console.warn('[Onboarding] Notification permission request note:', notifErr);
+            }
+        }
 
         const ageRangeComputed = getAgeRangeFromAge(age);
         const usesAccessoriesVal = selectedAccessory !== 'ninguno';
@@ -556,106 +618,113 @@ function PreferencesContent() {
 
     return (
         <div className="min-h-screen bg-[#FBFBFD] text-zinc-900 pb-28 md:pb-32 overflow-hidden flex flex-col selection:bg-[var(--brand-pink)] selection:text-white">
-            {/* Minimal Header with 3 Step Indicators (hidden in Styles-Only Settings mode) */}
+            {/* Minimal Header (Cal AI Style) */}
             <header className="px-6 py-4 pt-safe flex items-center justify-between sticky top-0 z-50 bg-[#FBFBFD]/90 backdrop-blur-md border-b border-zinc-200/80">
-                {isStylesOnlyMode ? (
-                    <span className="text-sm font-bold text-[var(--foreground)]">Editar estilo</span>
-                ) : (
-                    <div className="flex gap-2 items-center">
-                        {Array.from({ length: totalSteps }).map((_, s) => (
-                            <button
-                                key={s}
-                                type="button"
-                                onClick={() => {
-                                    if (s < step || isEditing) setStep(s);
-                                }}
-                                className={`h-2 rounded-full transition-all duration-300 ${
-                                    step === s
-                                        ? 'w-10 bg-[var(--brand-pink)]'
-                                        : step > s
-                                        ? 'w-6 bg-[var(--brand-pink)]/45 cursor-pointer'
-                                        : 'w-6 bg-[var(--border-color)]'
-                                }`}
-                                aria-label={`Paso ${s + 1}`}
-                            />
-                        ))}
+                <div className="flex items-center gap-3 w-full max-w-xl mx-auto">
+                    {step > 0 && !isStylesOnlyMode ? (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setStep(prev => prev - 1);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="w-9 h-9 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                            aria-label="Atrás"
+                        >
+                            <ChevronLeft className="w-5 h-5" />
+                        </button>
+                    ) : (
+                        <div className="w-9 shrink-0" />
+                    )}
+
+                    {/* Clean progress bar */}
+                    <div className="flex-1 bg-zinc-200 h-1.5 rounded-full overflow-hidden">
+                        <motion.div
+                            className="bg-[var(--brand-pink)] h-full rounded-full"
+                            initial={false}
+                            animate={{ width: `${((step + 1) / totalSteps) * 100}%` }}
+                            transition={{ duration: 0.35, ease: 'easeOut' }}
+                        />
                     </div>
-                )}
-                {isEditing || isStylesOnlyMode ? (
-                    <button
-                        onClick={() => router.push(isFromSettings ? '/profile/settings' : '/closet')}
-                        className="p-2 rounded-full hover:bg-[var(--background-secondary)] text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
-                        aria-label="Cerrar"
-                    >
-                        <X className="w-5 h-5" />
-                    </button>
-                ) : (
-                    <span className="text-xs font-bold text-[var(--foreground-secondary)] px-3 py-1 rounded-full bg-[var(--background-secondary)] border border-[var(--border-color)]">
-                        Paso {step + 1} de {totalSteps}
-                    </span>
-                )}
+
+                    {isEditing || isStylesOnlyMode ? (
+                        <button
+                            onClick={() => router.push(isFromSettings ? '/profile/settings' : '/closet')}
+                            className="w-9 h-9 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-600 hover:text-zinc-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                            aria-label="Cerrar"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    ) : (
+                        <span className="text-xs font-semibold text-zinc-400 tabular-nums w-9 text-right shrink-0">
+                            {step + 1}/{totalSteps}
+                        </span>
+                    )}
+                </div>
             </header>
 
-            <main className="flex-1 px-4 sm:px-6 max-w-2xl mx-auto w-full pt-6 md:pt-8 relative">
+            <main className="flex-1 px-4 sm:px-6 max-w-xl mx-auto w-full pt-4 md:pt-6 pb-6 relative">
                 <AnimatePresence mode="wait">
-                    {/* PASO 1 DE 3: IDENTIDAD, GÉNERO, EDAD Y ALTURA */}
+                    {/* PASO 1 DE 5: ENFOQUE DE MODA */}
                     {step === 0 && (
                         <motion.div
-                            key="step0_identity"
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: -20 }}
+                            key="step0_focus"
+                            initial={{ opacity: 0, y: 15 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -15 }}
                             transition={{ duration: 0.22 }}
                             className="flex flex-col gap-6"
                         >
-                            <div className="space-y-1.5">
-                                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--foreground)]">
-                                    {firstName && !needsIdentityInput ? `¡Hola, ${firstName}! Configura tu base` : 'Tu perfil de estilo en 30 segundos'}
+                            <KloeFloatingMascot src="/kloe-question.png" alt="Kloe Explorando" />
+
+                            <div className="text-center space-y-1.5">
+                                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
+                                    {firstName && !needsIdentityInput ? `¡Hola, ${firstName}! ¿Qué buscas vestir?` : '¿Qué enfoque de moda buscas?'}
                                 </h1>
-                                <p className="text-sm sm:text-base text-[var(--foreground-secondary)]">
-                                    Kloe adaptará recomendaciones, cortes y proporciones a tu medida.
+                                <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
+                                    Kloe adaptará prendas, cortes y siluetas para tu estilo.
                                 </p>
                             </div>
 
                             {/* Only shown if OAuth login without username or editing from Settings */}
                             {needsIdentityInput && (
-                                <div className="bg-[var(--card-bg)] border border-[var(--border-color)] rounded-3xl p-5 sm:p-6 space-y-4 shadow-xs">
+                                <div className="bg-white border border-zinc-200/80 rounded-[28px] p-5 sm:p-6 space-y-4 shadow-xs">
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div className="space-y-1.5">
-                                            <label className="text-xs font-bold uppercase tracking-wider text-[var(--foreground-secondary)] block">
+                                            <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 block">
                                                 Tu nombre
                                             </label>
                                             <div className="relative">
-                                                <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-tertiary)]" />
+                                                <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
                                                 <input
                                                     type="text"
                                                     value={fullName}
                                                     onChange={(e) => setFullName(e.target.value)}
                                                     placeholder="Ej. Alex"
                                                     maxLength={50}
-                                                    className="w-full bg-[var(--background-secondary)] text-[var(--foreground)] pl-11 pr-4 py-3 rounded-full border border-[var(--border-color)] focus:border-[var(--brand-pink)] transition-all outline-none text-sm font-medium"
+                                                    className="w-full bg-zinc-50 text-zinc-900 pl-11 pr-4 py-3 rounded-full border border-zinc-200 focus:border-[var(--brand-pink)] transition-all outline-none text-sm font-medium"
                                                 />
                                             </div>
                                         </div>
 
                                         <div className="space-y-1.5">
-                                            <label className="text-xs font-bold uppercase tracking-wider text-[var(--foreground-secondary)] block">
+                                            <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 block">
                                                 @usuario único
                                             </label>
                                             <div className="relative">
-                                                <AtSign className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-tertiary)]" />
+                                                <AtSign className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
                                                 <input
                                                     type="text"
                                                     value={username}
                                                     onChange={(e) => handleUsernameChange(e.target.value)}
                                                     placeholder="tu_usuario"
                                                     maxLength={30}
-                                                    className={`w-full bg-[var(--background-secondary)] text-[var(--foreground)] pl-11 pr-20 py-3 rounded-full border transition-all outline-none text-sm font-medium ${
+                                                    className={`w-full bg-zinc-50 text-zinc-900 pl-11 pr-20 py-3 rounded-full border transition-all outline-none text-sm font-medium ${
                                                         usernameError
                                                             ? 'border-red-500'
                                                             : isUsernameAvailable === true
                                                             ? 'border-emerald-500/80'
-                                                            : 'border-[var(--border-color)] focus:border-[var(--brand-pink)]'
+                                                            : 'border-zinc-200 focus:border-[var(--brand-pink)]'
                                                     }`}
                                                 />
                                                 <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center">
@@ -678,116 +747,75 @@ function PreferencesContent() {
                                 </div>
                             )}
 
-                            {/* 1. Selección de Enfoque (Pills limpias Apple, sin fotos de stock) */}
-                            <div className="space-y-2.5">
-                                <label className="text-xs font-bold uppercase tracking-wider text-[var(--foreground-secondary)] block">
-                                    1. ¿Qué enfoque de moda buscas?
-                                </label>
-                                <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
-                                    {GENDER_OPTIONS.map((option) => {
-                                        const isSelected = gender === option.value;
-                                        return (
-                                            <button
-                                                key={option.value}
-                                                type="button"
-                                                onClick={() => setGender(option.value as 'woman' | 'man' | 'other')}
-                                                className={`py-4 px-3 sm:px-4 rounded-2xl border text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
-                                                    isSelected
-                                                        ? 'border-[var(--brand-pink)] bg-[var(--brand-pink)]/10 text-[var(--foreground)] shadow-sm ring-1 ring-[var(--brand-pink)]'
-                                                        : 'border-[var(--border-color)] bg-[var(--card-bg)] text-[var(--foreground-secondary)] hover:border-[var(--brand-pink)]/40 hover:text-[var(--foreground)]'
-                                                }`}
-                                            >
-                                                <div className="flex items-center gap-1.5">
-                                                    <span className={`text-sm sm:text-base font-bold ${isSelected ? 'text-[var(--brand-pink)]' : 'text-[var(--foreground)]'}`}>
-                                                        {option.label}
-                                                    </span>
-                                                    {isSelected && <Check className="w-3.5 h-3.5 text-[var(--brand-pink)]" strokeWidth={3} />}
-                                                </div>
-                                                <span className="text-[11px] sm:text-xs text-[var(--foreground-tertiary)] line-clamp-1 leading-tight">
-                                                    {option.sublabel}
+                            {/* Selección de Enfoque */}
+                            <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+                                {GENDER_OPTIONS.map((option) => {
+                                    const isSelected = gender === option.value;
+                                    return (
+                                        <button
+                                            key={option.value}
+                                            type="button"
+                                            onClick={() => setGender(option.value as 'woman' | 'man' | 'other')}
+                                            className={`py-5 px-3 rounded-[24px] border text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-2 ${
+                                                isSelected
+                                                    ? 'border-[var(--brand-pink)] bg-[var(--brand-pink)]/10 text-zinc-900 shadow-sm ring-1 ring-[var(--brand-pink)]'
+                                                    : 'border-zinc-200/80 bg-white text-zinc-600 hover:border-[var(--brand-pink)]/40 hover:text-zinc-900'
+                                            }`}
+                                        >
+                                            <div className="flex items-center gap-1.5">
+                                                <span className={`text-sm sm:text-base font-bold ${isSelected ? 'text-[var(--brand-pink)]' : 'text-zinc-900'}`}>
+                                                    {option.label}
                                                 </span>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
+                                                {isSelected && <Check className="w-3.5 h-3.5 text-[var(--brand-pink)]" strokeWidth={3} />}
+                                            </div>
+                                            <span className="text-[11px] sm:text-xs text-zinc-400 line-clamp-1 leading-tight">
+                                                {option.sublabel}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </motion.div>
+                    )}
+
+                    {/* PASO 2 DE 5: MEDIDAS Y PROPORCIONES */}
+                    {step === 1 && (
+                        <motion.div
+                            key="step1_measures"
+                            initial={{ opacity: 0, y: 15 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -15 }}
+                            transition={{ duration: 0.22 }}
+                            className="flex flex-col gap-6"
+                        >
+                            <KloeFloatingMascot src="/kloe-measuring.png" alt="Kloe Midiendo" />
+
+                            <div className="text-center space-y-1.5">
+                                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
+                                    Tus medidas y proporciones
+                                </h1>
+                                <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
+                                    Kloe calcula la caída y proporciones de tus prendas a tu medida.
+                                </p>
                             </div>
 
-                            {/* 2. Edad y Altura en una sola tarjeta táctil */}
-                            <div className="bg-[var(--card-bg)] border border-[var(--border-color)] rounded-3xl p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-6 shadow-xs">
-                                {/* Edad */}
+                            <div className="bg-white border border-zinc-200/80 rounded-[28px] p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-6 shadow-xs">
+                                {/* Altura */}
                                 <div className="space-y-3">
                                     <div className="flex items-center justify-between">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-[var(--foreground-secondary)]">
-                                            2. Tu edad
-                                        </span>
-                                        <span className="text-2xl font-bold text-[var(--brand-pink)] tabular-nums">
-                                            {age} <span className="text-xs font-medium text-[var(--foreground-secondary)]">años</span>
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-2.5">
-                                        <button
-                                            type="button"
-                                            onClick={() => setAge(prev => Math.max(14, prev - 1))}
-                                            className="w-9 h-9 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] flex items-center justify-center text-[var(--foreground)] shrink-0 cursor-pointer"
-                                            aria-label="Restar edad"
-                                        >
-                                            <Minus className="w-3.5 h-3.5" />
-                                        </button>
-                                        <input
-                                            type="range"
-                                            min={14}
-                                            max={80}
-                                            step={1}
-                                            value={age}
-                                            onChange={(e) => setAge(Number(e.target.value))}
-                                            className="w-full h-2.5 rounded-full appearance-none cursor-pointer accent-[var(--brand-pink)] border border-zinc-300 dark:border-zinc-700 shadow-xs"
-                                            style={{
-                                                background: `linear-gradient(to right, #FF66C4 0%, #FF66C4 ${agePercent}%, #E4E4E7 ${agePercent}%, #E4E4E7 100%)`,
-                                            }}
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => setAge(prev => Math.min(80, prev + 1))}
-                                            className="w-9 h-9 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] flex items-center justify-center text-[var(--foreground)] shrink-0 cursor-pointer"
-                                            aria-label="Sumar edad"
-                                        >
-                                            <Plus className="w-3.5 h-3.5" />
-                                        </button>
-                                    </div>
-                                    <div className="flex flex-wrap gap-1.5 pt-1">
-                                        {[18, 22, 26, 32, 40].map((preset) => (
-                                            <button
-                                                key={preset}
-                                                type="button"
-                                                onClick={() => setAge(preset)}
-                                                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
-                                                    age === preset
-                                                        ? 'bg-[var(--brand-pink)] text-white'
-                                                        : 'bg-[var(--background-secondary)] text-[var(--foreground-secondary)] hover:text-[var(--foreground)]'
-                                                }`}
-                                            >
-                                                {preset}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                {/* Altura */}
-                                <div className="space-y-3 sm:border-l sm:border-[var(--border-color)]/60 sm:pl-6">
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-[var(--foreground-secondary)] flex items-center gap-1">
+                                        <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1">
                                             <Ruler className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                                            3. Tu altura
+                                            Tu altura
                                         </span>
-                                        <span className="text-2xl font-bold text-[var(--foreground)] tabular-nums">
-                                            {height} <span className="text-xs font-medium text-[var(--foreground-secondary)]">cm</span>
+                                        <span className="text-2xl font-bold text-zinc-900 tabular-nums">
+                                            {height} <span className="text-xs font-medium text-zinc-400">cm</span>
                                         </span>
                                     </div>
                                     <div className="flex items-center gap-2.5">
                                         <button
                                             type="button"
                                             onClick={() => setHeight(prev => Math.max(145, prev - 1))}
-                                            className="w-9 h-9 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] flex items-center justify-center text-[var(--foreground)] shrink-0 cursor-pointer"
+                                            className="w-9 h-9 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-800 shrink-0 cursor-pointer"
                                             aria-label="Restar altura"
                                         >
                                             <Minus className="w-3.5 h-3.5" />
@@ -799,7 +827,7 @@ function PreferencesContent() {
                                             step={1}
                                             value={height}
                                             onChange={(e) => setHeight(Number(e.target.value))}
-                                            className="w-full h-2.5 rounded-full appearance-none cursor-pointer accent-[var(--brand-pink)] border border-zinc-300 dark:border-zinc-700 shadow-xs"
+                                            className="w-full h-2.5 rounded-full appearance-none cursor-pointer accent-[var(--brand-pink)] border border-zinc-200 shadow-xs"
                                             style={{
                                                 background: `linear-gradient(to right, #FF66C4 0%, #FF66C4 ${heightPercent}%, #E4E4E7 ${heightPercent}%, #E4E4E7 100%)`,
                                             }}
@@ -807,7 +835,7 @@ function PreferencesContent() {
                                         <button
                                             type="button"
                                             onClick={() => setHeight(prev => Math.min(210, prev + 1))}
-                                            className="w-9 h-9 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] flex items-center justify-center text-[var(--foreground)] shrink-0 cursor-pointer"
+                                            className="w-9 h-9 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-800 shrink-0 cursor-pointer"
                                             aria-label="Sumar altura"
                                         >
                                             <Plus className="w-3.5 h-3.5" />
@@ -819,13 +847,71 @@ function PreferencesContent() {
                                                 key={preset}
                                                 type="button"
                                                 onClick={() => setHeight(preset)}
-                                                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                                                className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                                                     height === preset
-                                                        ? 'bg-[var(--foreground)] text-[var(--background)]'
-                                                        : 'bg-[var(--background-secondary)] text-[var(--foreground-secondary)] hover:text-[var(--foreground)]'
+                                                        ? 'bg-zinc-900 text-white'
+                                                        : 'bg-zinc-100 text-zinc-600 hover:text-zinc-900'
                                                 }`}
                                             >
                                                 {preset} cm
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Edad */}
+                                <div className="space-y-3 sm:border-l sm:border-zinc-200/60 sm:pl-6">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                                            Tu edad
+                                        </span>
+                                        <span className="text-2xl font-bold text-[var(--brand-pink)] tabular-nums">
+                                            {age} <span className="text-xs font-medium text-zinc-400">años</span>
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => setAge(prev => Math.max(14, prev - 1))}
+                                            className="w-9 h-9 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-800 shrink-0 cursor-pointer"
+                                            aria-label="Restar edad"
+                                        >
+                                            <Minus className="w-3.5 h-3.5" />
+                                        </button>
+                                        <input
+                                            type="range"
+                                            min={14}
+                                            max={80}
+                                            step={1}
+                                            value={age}
+                                            onChange={(e) => setAge(Number(e.target.value))}
+                                            className="w-full h-2.5 rounded-full appearance-none cursor-pointer accent-[var(--brand-pink)] border border-zinc-200 shadow-xs"
+                                            style={{
+                                                background: `linear-gradient(to right, #FF66C4 0%, #FF66C4 ${agePercent}%, #E4E4E7 ${agePercent}%, #E4E4E7 100%)`,
+                                            }}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setAge(prev => Math.min(80, prev + 1))}
+                                            className="w-9 h-9 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-800 shrink-0 cursor-pointer"
+                                            aria-label="Sumar edad"
+                                        >
+                                            <Plus className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5 pt-1">
+                                        {[18, 22, 26, 32, 40].map((preset) => (
+                                            <button
+                                                key={preset}
+                                                type="button"
+                                                onClick={() => setAge(preset)}
+                                                className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                                                    age === preset
+                                                        ? 'bg-[var(--brand-pink)] text-white'
+                                                        : 'bg-zinc-100 text-zinc-600 hover:text-zinc-900'
+                                                }`}
+                                            >
+                                                {preset}
                                             </button>
                                         ))}
                                     </div>
@@ -834,31 +920,24 @@ function PreferencesContent() {
                         </motion.div>
                     )}
 
-                    {/* PASO 2 DE 3: SILUETA Y RASGOS OPCIONALES */}
-                    {step === 1 && (
+                    {/* PASO 3 DE 5: SILUETA Y MORFOLOGÍA */}
+                    {step === 2 && (
                         <motion.div
-                            key="step1_silhouette"
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: -20 }}
+                            key="step2_silhouette"
+                            initial={{ opacity: 0, y: 15 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -15 }}
                             transition={{ duration: 0.22 }}
                             className="flex flex-col gap-6 pb-6"
                         >
-                            <div className="space-y-2">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--foreground)]">
-                                        ¿Cuál es tu silueta?
-                                    </h1>
-                                    <span className="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 flex items-center gap-1.5">
-                                        <ShieldCheck className="w-3.5 h-3.5" />
-                                        100% privado
-                                    </span>
-                                </div>
-                                <p className="text-sm sm:text-base text-[var(--foreground-secondary)]">
-                                    Así Kloe equilibra tiros de pantalón, caídas y volúmenes ideales.
-                                </p>
-                                <p className="text-xs text-[var(--foreground-tertiary)] flex items-center gap-1">
-                                    Esta información es confidencial y nunca será visible en tu perfil público.
+                            <KloeFloatingMascot src="/kloe-measuring.png" alt="Kloe Silueta" />
+
+                            <div className="text-center space-y-1.5">
+                                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
+                                    ¿Cuál es tu silueta?
+                                </h1>
+                                <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
+                                    Así Kloe equilibra prendas superiores e inferiores según tu morfología.
                                 </p>
                             </div>
 
@@ -999,32 +1078,24 @@ function PreferencesContent() {
                         </motion.div>
                     )}
 
-                    {/* PASO 3 DE 3: TUS ESTILOS FAVORITOS (PILLS AGRUPADAS + BUSCADOR + ACCESORIOS) */}
-                    {step === 2 && (
+                    {/* PASO 4 DE 5: TUS ESTILOS FAVORITOS */}
+                    {step === 3 && (
                         <motion.div
-                            key="step2_styles"
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: -20 }}
+                            key="step3_styles"
+                            initial={{ opacity: 0, y: 15 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -15 }}
                             transition={{ duration: 0.22 }}
                             className="flex flex-col gap-6 pb-8"
                         >
-                            {/* Header */}
-                            <div className="space-y-1.5">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--foreground)]">
-                                        Tus estilos favoritos
-                                    </h1>
-                                    <span className={`text-xs font-bold px-3 py-1 rounded-full border transition-colors ${
-                                        selectedStyles.length > 0
-                                            ? 'bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] border-[var(--brand-pink)]/30'
-                                            : 'bg-[var(--background-secondary)] text-[var(--foreground-tertiary)] border-[var(--border-color)]'
-                                    }`}>
-                                        {selectedStyles.length > 0 ? `${selectedStyles.length} seleccionados` : 'Elige al menos 1'}
-                                    </span>
-                                </div>
-                                <p className="text-sm sm:text-base text-[var(--foreground-secondary)]">
-                                    Toca los estilos que definen cómo te gusta vestir. Están filtrados según tu enfoque ({gender === 'man' ? 'Chico' : gender === 'woman' ? 'Chica' : 'Unisex'}).
+                            <KloeFloatingMascot src="/kloe-question.png" alt="Kloe Estilos" />
+
+                            <div className="text-center space-y-1.5">
+                                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
+                                    Tus estilos clave
+                                </h1>
+                                <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
+                                    Selecciona al menos 1 estilo para que Kloe afine tus recomendaciones.
                                 </p>
                             </div>
 
@@ -1152,39 +1223,82 @@ function PreferencesContent() {
                             </div>
                         </motion.div>
                     )}
+
+                    {/* PASO 5 DE 5: NOTIFICACIONES (ESTILO CAL AI) */}
+                    {step === 4 && (
+                        <motion.div
+                            key="step4_notifs"
+                            initial={{ opacity: 0, y: 15 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -15 }}
+                            transition={{ duration: 0.22 }}
+                            className="flex flex-col gap-6"
+                        >
+                            <KloeFloatingMascot src="/kloe-blink-open.png" alt="Kloe Notificaciones" />
+
+                            <div className="text-center space-y-1.5">
+                                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
+                                    ¿Activar notificaciones?
+                                </h1>
+                                <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
+                                    Recibe tu outfit recomendado del día según el clima antes de salir de casa.
+                                </p>
+                            </div>
+
+                            {/* Clean Floating Card with Toggle (Like Cal AI) */}
+                            <div className="bg-white rounded-[28px] border border-zinc-200/80 p-5 shadow-xs max-w-md mx-auto w-full">
+                                <div className="flex items-center justify-between gap-4">
+                                    <div className="flex items-center gap-3.5">
+                                        <div className="w-11 h-11 rounded-2xl bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] flex items-center justify-center shrink-0">
+                                            <Bell className="w-5 h-5" />
+                                        </div>
+                                        <div>
+                                            <div className="font-bold text-sm text-zinc-900">
+                                                Activar notificaciones
+                                            </div>
+                                            <div className="text-xs text-zinc-400">
+                                                Outfit de hoy y actividad de tu armario
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Native iOS-style Toggle */}
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={enableNotifications}
+                                        onClick={() => setEnableNotifications(!enableNotifications)}
+                                        className={`w-12 h-7 rounded-full p-0.5 transition-colors duration-200 cursor-pointer shrink-0 ${
+                                            enableNotifications ? 'bg-[var(--brand-pink)]' : 'bg-zinc-300'
+                                        }`}
+                                    >
+                                        <div
+                                            className={`w-6 h-6 rounded-full bg-white shadow-md transform transition-transform duration-200 ${
+                                                enableNotifications ? 'translate-x-5' : 'translate-x-0'
+                                            }`}
+                                        />
+                                    </button>
+                                </div>
+                            </div>
+                        </motion.div>
+                    )}
                 </AnimatePresence>
             </main>
 
-            {/* Bottom Floating Navigation */}
+            {/* Bottom Floating Navigation (Cal AI Style) */}
             <div className="fixed bottom-0 left-0 right-0 p-4 sm:p-6 bg-gradient-to-t from-[#FBFBFD] via-[#FBFBFD]/95 to-transparent z-40 pointer-events-none">
-                <div className={`max-w-xl mx-auto flex items-center gap-3 sm:gap-4 pointer-events-auto ${step === 0 || isStylesOnlyMode ? 'justify-center' : 'justify-between'}`}>
-                    {step > 0 && !isStylesOnlyMode && (
-                        <Button
-                            variant="secondary"
-                            size="lg"
-                            className="w-14 sm:w-auto sm:px-6 h-13 rounded-full flex items-center justify-center gap-2 cursor-pointer shrink-0"
-                            onClick={() => setStep(prev => prev - 1)}
-                            type="button"
-                        >
-                            <ChevronLeft className="w-5 h-5" />
-                            <span className="hidden sm:inline">Atrás</span>
-                        </Button>
-                    )}
-
+                <div className="max-w-md mx-auto w-full pointer-events-auto">
                     <Button
                         size="lg"
-                        className={`h-13 rounded-full text-[15px] font-bold disabled:opacity-40 disabled:cursor-not-allowed shadow-lg cursor-pointer ${
-                            step === 0 || isStylesOnlyMode ? 'w-full max-w-sm mx-auto' : 'flex-1 max-w-sm ml-auto'
-                        }`}
+                        className="w-full h-14 rounded-full text-base font-bold shadow-lg shadow-[var(--brand-pink)]/20 cursor-pointer transition-transform active:scale-[0.98] flex items-center justify-center gap-1.5"
                         onClick={handleNext}
                         disabled={
                             (step === 0 && (
                                 !gender ||
-                                !age ||
-                                !height ||
                                 (needsIdentityInput && (!fullName.trim() || fullName.trim().length < 2 || username.length < 3 || isUsernameAvailable === false || isCheckingUsername))
                             )) ||
-                            (step === 2 && selectedStyles.length === 0) ||
+                            (step === 1 && (!height || !age)) ||
+                            (step === 3 && selectedStyles.length === 0) ||
                             isSaving
                         }
                         type="button"
@@ -1194,7 +1308,7 @@ function PreferencesContent() {
                             : step === maxStepIndex
                             ? (isFromSettings ? 'Guardar cambios' : 'Entrar a mi armario')
                             : 'Continuar'}
-                        {!isSaving && <ChevronRight className="w-4 h-4 ml-1.5" />}
+                        {!isSaving && <ChevronRight className="w-5 h-5 ml-1.5" />}
                     </Button>
                 </div>
             </div>
@@ -1247,7 +1361,7 @@ function PreferencesContent() {
                                     onClick={() => {
                                         setBodyType('no_specified');
                                         setShowSkipSilhouetteModal(false);
-                                        setStep(2);
+                                        setStep(3);
                                         window.scrollTo({ top: 0, behavior: 'smooth' });
                                     }}
                                     className="w-full py-2.5 text-xs sm:text-sm font-semibold text-zinc-500 hover:text-zinc-800 transition-colors cursor-pointer"
