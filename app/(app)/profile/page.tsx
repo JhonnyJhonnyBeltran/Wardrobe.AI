@@ -457,6 +457,9 @@ export default function ProfilePage() {
 
             {/* Smart Taste Discovery Banner */}
             <DiscoveredStyleBanner />
+
+            {/* Wardrobe Progress & Accumulated Value (The Piggy Bank) */}
+            <ProfileProgressBar />
           </div>
         </div>
 

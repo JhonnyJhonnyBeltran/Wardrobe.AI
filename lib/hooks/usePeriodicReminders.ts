@@ -4,10 +4,11 @@ import { useEffect, useRef } from 'react';
 import { useUser } from '@/store/userStore';
 import { useRealtimeStore } from '@/store/realtimeStore';
 import { useNotificationSettingsStore } from '@/store/notificationSettingsStore';
+import { sendSystemNotification } from '@/lib/notifications/desktopNotification';
 
 const DAILY_STORAGE_KEY_PREFIX = 'klozet_daily_scheduled_reminder_';
 const COORDS_CACHE_KEY = 'klozet_weather_coords_cache';
-const TARGET_HOURS = [8, 15, 16]; // 08:00, 15:00, 16:00
+const TARGET_HOURS = [8, 14, 20]; // 08:00 (Mañana), 14:00 (Tarde), 20:00 (Noche/Domingo)
 
 interface WeatherSnapshot {
   temperature: number;
@@ -85,83 +86,53 @@ async function buildContextualDailyReminder(hour: number): Promise<{
   targetUrl: string;
 }> {
   const now = new Date();
-  const dayOfYear = Math.floor(
-    (now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / (1000 * 60 * 60 * 24)
-  );
-  const season = getSeasonByMonth(now.getMonth());
   const weather = await fetchLocalWeatherIfAvailable();
 
-  // Afternoon slot (15:00 or 16:00) or odd days prioritize wardrobe digitization + math pain point
-  const preferUploadPrompt = hour === 15 || hour === 16 ? dayOfYear % 2 === 0 : dayOfYear % 3 === 0;
-
-  if (preferUploadPrompt) {
-    const uploadVariants = [
-      {
-        title: 'Sube una prenda hoy a tu armario',
-        message:
-          'Sube una prenda hoy: estás más cerca de digitalizar tu armario entero. 15 minutos ahora te ahorran 91 horas al año frente al espejo.',
-        targetUrl: '/closet?action=new-item',
-      },
-      {
-        title: 'Tu armario digital crece contigo',
-        message:
-          'Sube una prenda hoy y estarás más cerca de tener todo tu armario en el bolsillo. Digitalizar tu ropa te ahorra casi 4 días completos al año.',
-        targetUrl: '/closet?action=new-item',
-      },
-    ];
-    return uploadVariants[dayOfYear % uploadVariants.length];
+  // 1. Sunday evening weekly planning prompt
+  if (now.getDay() === 0 && hour >= 19) {
+    return {
+      title: 'Semana resuelta: planifica tus looks',
+      message: 'Dedica 2 minutos a tu calendario y sal de casa cada mañana sin dudar frente al espejo.',
+      targetUrl: '/closet?tab=calendar',
+    };
   }
 
-  // Weather & Seasonality aware prompt
+  // 2. Afternoon wardrobe expansion (14:00)
+  if (hour === 14) {
+    return {
+      title: 'Tu armario digital en el bolsillo',
+      message: 'Sube una foto rápida de tu prenda favorita y deja que Kloe descubra nuevas combinaciones.',
+      targetUrl: '/closet?action=new-item',
+    };
+  }
+
+  // 3. Morning weather-aware recommendations (08:00)
   if (weather) {
     if (weather.isSunny && weather.temperature >= 20) {
       return {
-        title: `Hace sol (${Math.round(weather.temperature)}°C) · Saca tus looks a pasear`,
-        message:
-          'Hace sol hoy: saca tus looks de verano y buen tiempo a pasear o pídele a Kloe que te arme el outfit del día.',
-        targetUrl: '/closet',
+        title: `☀️ ${Math.round(weather.temperature)}°C despejado · Tu outfit de hoy`,
+        message: 'Día soleado para sacar tus prendas de buen tiempo. Kloe te ayuda a armar el look del día.',
+        targetUrl: '/closet?tab=calendar',
       };
     }
-    if (weather.temperature < 13) {
+    if (weather.temperature < 14) {
       return {
-        title: `Hoy refresca (${Math.round(weather.temperature)}°C) · Looks de invierno`,
-        message:
-          'Saca tus looks de invierno y abrigos a pasear hoy. Planifícalo gratis en tu calendario o consulta a Kloe.',
-        targetUrl: '/closet',
+        title: `🧥 ${Math.round(weather.temperature)}°C · Tiempo de capas y abrigos`,
+        message: 'Hoy refresca. Elige tu abrigo y prendas clave en el calendario o consulta a Kloe.',
+        targetUrl: '/closet?tab=calendar',
       };
     }
     return {
-      title: `Tiempo suave (${Math.round(weather.temperature)}°C) · Saca tus looks`,
-      message:
-        'Hace buen día para sacar tus looks de entretiempo a pasear. Sube una prenda hoy o combina tu armario en segundos.',
-      targetUrl: '/closet',
-    };
-  }
-
-  // Fallback by current season if location isn't shared
-  if (season === 'summer') {
-    return {
-      title: 'Hace sol · Saca tus looks de verano a pasear',
-      message:
-        'Saca tus looks de verano a pasear hoy y sube una prenda nueva para seguir completando tu armario digital.',
-      targetUrl: '/closet',
-    };
-  }
-
-  if (season === 'winter') {
-    return {
-      title: 'Saca tus looks de invierno a pasear',
-      message:
-        'Prepara tus capas y looks de invierno para hoy. Sube una prenda más: estás más cerca de digitalizar tu armario entero.',
-      targetUrl: '/closet',
+      title: `✨ ${Math.round(weather.temperature)}°C suave · Tu look de hoy`,
+      message: '¿Dudas frente al espejo? Abre Klozet y encuentra el fit clavado en 1 tap.',
+      targetUrl: '/closet?tab=calendar',
     };
   }
 
   return {
-    title: 'Saca tus mejores looks a pasear hoy',
-    message:
-      'Sube una prenda hoy: estás más cerca de digitalizar tu armario entero y ahorrar 91 horas al año eligiendo qué ponerte.',
-    targetUrl: '/closet?action=new-item',
+    title: '¿Qué te pones hoy? Tu outfit resuelto en 1 tap',
+    message: 'Elige tu combinación perfecta en tu armario digital y sal con el fit clavado.',
+    targetUrl: '/closet?tab=calendar',
   };
 }
 
@@ -201,29 +172,16 @@ export function usePeriodicReminders() {
       },
     });
 
-    // 2. Trigger Native Desktop/Mobile Notification if allowed & permission granted
-    if (
-      settings.popupToasts &&
-      typeof window !== 'undefined' &&
-      'Notification' in window &&
-      Notification.permission === 'granted'
-    ) {
-      try {
-        const desktopNotif = new Notification(item.title, {
-          body: item.message,
-          icon: '/klozet-logo-dark.png',
-          badge: '/klozet-logo-dark.png',
-          tag: 'klozet-daily-reminder',
-        });
-
-        desktopNotif.onclick = () => {
-          window.focus();
-          window.location.href = item.targetUrl;
-          desktopNotif.close();
-        };
-      } catch (err) {
-        console.warn('Could not show native notification:', err);
-      }
+    // 2. Trigger Native Desktop/Mobile System Notification via sendSystemNotification
+    if (settings.popupToasts) {
+      sendSystemNotification({
+        title: item.title,
+        body: item.message,
+        icon: '/klozet-logo-dark.png',
+        badge: '/klozet-logo-dark.png',
+        tag: 'klozet-daily-reminder',
+        data: { url: item.targetUrl },
+      });
     }
   };
 

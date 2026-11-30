@@ -1461,31 +1461,57 @@ function CreateOutfitContent() {
                             transition={{ type: 'spring', stiffness: 420, damping: 24 }}
                             className="kz-surface-card p-6 rounded-[20px] w-full max-w-sm flex flex-col items-center text-center relative overflow-hidden"
                          >
-                              <div className="relative w-20 h-20 rounded-[20px] kz-kloe-hero flex items-center justify-center mb-4">
+                              <div className="relative w-20 h-20 rounded-[20px] kz-kloe-hero flex items-center justify-center mb-3">
                                   <KloeMascot mood="excited" size="lg" />
                               </div>
-                              <h3 className="kz-title text-[var(--foreground)] mb-2">
+                              <h3 className="kz-title text-[var(--foreground)] mb-1">
                                   ¡Outfit {successModalConfig.isUpdate ? 'actualizado' : 'creado'}!
                               </h3>
-                              <p className="kz-body text-[var(--foreground-secondary)] mb-6">
-                                  El look &quot;{successModalConfig.outfitName}&quot; ya está en tu armario.
+                              <p className="kz-body text-[var(--foreground-secondary)] text-xs mb-5">
+                                  El look &quot;{successModalConfig.outfitName}&quot; ya está guardado en tu armario.
                               </p>
-                              <Button
-                                  onClick={() => {
-                                      try { haptics.success(); } catch {}
-                                      setSuccessModalConfig({ ...successModalConfig, isOpen: false });
-                                      const rTo = successModalConfig.returnTo;
-                                      if (rTo) {
-                                          const separator = rTo.includes('?') ? '&' : '?';
-                                          router.push(`${rTo}${separator}outfitId=${successModalConfig.savedOutfitId}`);
-                                      } else {
+                              <div className="w-full flex flex-col gap-2.5">
+                                  <Button
+                                      onClick={() => {
+                                          try { haptics.success(); } catch {}
+                                          setSuccessModalConfig({ ...successModalConfig, isOpen: false });
+                                          const rTo = successModalConfig.returnTo;
+                                          if (rTo) {
+                                              const separator = rTo.includes('?') ? '&' : '?';
+                                              router.push(`${rTo}${separator}outfitId=${successModalConfig.savedOutfitId}`);
+                                          } else {
+                                              router.push('/closet?tab=calendar');
+                                          }
+                                      }}
+                                      className="w-full rounded-full py-2.5 text-xs sm:text-sm font-semibold kz-pink-surface border-0 text-white cursor-pointer flex items-center justify-center gap-2 shadow-sm"
+                                  >
+                                      <Calendar className="w-4 h-4" />
+                                      <span>Ver en el calendario</span>
+                                  </Button>
+                                  <button
+                                      type="button"
+                                      onClick={() => {
+                                          try { haptics.tap(); } catch {}
+                                          setSuccessModalConfig({ ...successModalConfig, isOpen: false });
+                                          router.push(`/create-post?outfitId=${successModalConfig.savedOutfitId}`);
+                                      }}
+                                      className="w-full rounded-full py-2.5 text-xs sm:text-sm font-semibold bg-[var(--background-secondary)] text-[var(--foreground)] hover:bg-[var(--border-color)] transition-colors cursor-pointer flex items-center justify-center gap-2 border border-[var(--border-color)]"
+                                  >
+                                      <Share2 className="w-4 h-4 text-[var(--brand-pink)]" />
+                                      <span>Compartir en el feed</span>
+                                  </button>
+                                  <button
+                                      type="button"
+                                      onClick={() => {
+                                          try { haptics.tap(); } catch {}
+                                          setSuccessModalConfig({ ...successModalConfig, isOpen: false });
                                           router.push('/closet?tab=outfits');
-                                      }
-                                  }}
-                                  className="w-full rounded-full py-3 font-semibold kz-pink-surface border-0 text-white cursor-pointer"
-                              >
-                                  Ir al Armario
-                              </Button>
+                                      }}
+                                      className="w-full py-1.5 text-xs text-[var(--foreground-tertiary)] hover:text-[var(--foreground)] transition-colors cursor-pointer text-center"
+                                  >
+                                      Ir al armario de outfits
+                                  </button>
+                              </div>
                          </motion.div>
                     </motion.div>
                 )}

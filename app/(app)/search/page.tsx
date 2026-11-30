@@ -898,14 +898,38 @@ export default function SearchPage() {
           )
         ) : (
           <>
-            {/* NO RESULTS STATE */}
+            {/* NO RESULTS STATE WITH RECOVERY LOOP */}
             {!loading && userResults.length === 0 && results.length === 0 && query && (
-              <EmptyState
-                icon={SearchIcon}
-                title="Sin resultados"
-                description={`No se encontraron resultados para "${query}"`}
-                fullHeight={false}
-              />
+              <div className="py-8 px-4 flex flex-col items-center text-center max-w-md mx-auto">
+                <div className="w-12 h-12 rounded-2xl bg-[var(--background-secondary)] text-[var(--foreground-tertiary)] flex items-center justify-center mb-3">
+                  <SearchIcon className="w-6 h-6" />
+                </div>
+                <h3 className="text-base font-bold text-[var(--foreground)] mb-1">
+                  Sin resultados para &quot;{query}&quot;
+                </h3>
+                <p className="text-xs text-[var(--foreground-secondary)] mb-5">
+                  Prueba con términos más generales o explora estilos y tendencias populares.
+                </p>
+                <div className="flex flex-wrap gap-2 justify-center mb-5">
+                  {['Streetwear', 'Casual', 'Y2K', 'Old Money', 'Minimal', 'Vintage'].map((styleTag) => (
+                    <button
+                      key={styleTag}
+                      type="button"
+                      onClick={() => setQuery(styleTag)}
+                      className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--background-secondary)] hover:bg-[var(--brand-pink)]/15 hover:text-[var(--brand-pink)] text-[var(--foreground)] border border-[var(--border-color)] transition-colors cursor-pointer"
+                    >
+                      {styleTag}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="text-xs font-semibold text-[var(--brand-pink)] hover:underline cursor-pointer"
+                >
+                  Limpiar búsqueda y ver recomendaciones →
+                </button>
+              </div>
             )}
 
             {/* USER RESULTS */}

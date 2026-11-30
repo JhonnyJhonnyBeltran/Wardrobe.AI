@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, Fragment, useRef, useCallback, useMemo } from 'react';
-import { PlusSquare } from 'lucide-react';
+import { PlusSquare, Sparkles, Compass } from 'lucide-react';
 import PostCard from '@/components/Feed/PostCard';
 import PremiumAdCard from '@/components/Feed/PremiumAdCard';
 import SponsoredAdCard from '@/components/Feed/SponsoredAdCard';
@@ -21,6 +21,7 @@ export default function FeedPage() {
   const [loading, setLoading] = useState(posts.length === 0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [isOnlySuggested, setIsOnlySuggested] = useState(false);
   const { user, isPremium } = useUser();
   const router = useRouter();
 
@@ -63,6 +64,7 @@ export default function FeedPage() {
       const following = await getFollowing(user.id);
       const followingIds = following.map(f => f.id);
       const targetIds = [user.id, ...followingIds];
+      setIsOnlySuggested(followingIds.length === 0);
 
       // 2. Fetch friends of friends (users followed by the people the current user follows)
       let fofIds: string[] = [];
@@ -154,8 +156,8 @@ export default function FeedPage() {
         }
       }
 
-      // Fallback: If user has no following/fof or no posts found, fetch general explore posts
-      if (followingPostsData.length === 0 && fofPostsData.length === 0 && suggestedPostsData.length === 0 && currentPage === 0) {
+      // Fallback: If user has no following/fof or no posts found, fetch top explore community posts
+      if (followingPostsData.length === 0 && fofPostsData.length === 0 && (suggestedPostsData.length === 0 || currentPage === 0)) {
         const { data: explorePosts } = await supabase
           .from('posts')
           .select(`
@@ -163,11 +165,12 @@ export default function FeedPage() {
             outfits ( name, outfit_items ( clothing_items ( image_url ) ) ),
             likes_count, comments_count, style_ids
           `)
-          .order('created_at', { ascending: false })
+          .order('likes_count', { ascending: false })
           .limit(POSTS_PER_PAGE);
 
         if (explorePosts && explorePosts.length > 0) {
-          suggestedPostsData = explorePosts.map((p: any) => ({ ...p, isSuggested: true }));
+          const exploreMapped = explorePosts.map((p: any) => ({ ...p, isSuggested: true }));
+          suggestedPostsData = [...suggestedPostsData, ...exploreMapped];
         }
       }
 
@@ -382,6 +385,27 @@ export default function FeedPage() {
             />
           ) : (
             <>
+              {/* Encouragement banner when user does not follow accounts yet */}
+              {isOnlySuggested && posts.length > 0 && (
+                <div className="mb-3.5 p-3.5 rounded-2xl bg-[var(--card-bg)] border border-[var(--border-color)] flex items-center justify-between gap-3 shadow-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] flex items-center justify-center shrink-0">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <p className="text-xs text-[var(--foreground-secondary)] line-clamp-2">
+                      Inspiración de la comunidad mientras comienzas a seguir a tus primeros creadores.
+                    </p>
+                  </div>
+                  <Link
+                    href="/search"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-pink)] hover:underline shrink-0"
+                  >
+                    <span>Descubrir</span>
+                    <Compass className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              )}
+
               {/* Mobile 2-Column Parallel Layout: Guarantees column 1 & column 2 start at the exact same top height */}
               <div className="grid grid-cols-2 gap-2.5 md:hidden items-start">
                 <div className="flex flex-col gap-2.5">
