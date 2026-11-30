@@ -6,9 +6,10 @@
  * to an existing upload (single or batch).
  */
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import CameraModal from '@/components/CameraModal';
 
 interface AddMoreModalProps {
     isOpen: boolean;
@@ -24,17 +25,21 @@ export function AddMoreModal({
     maxAllowed = 20,
 }: AddMoreModalProps) {
     const galleryInputRef = useRef<HTMLInputElement>(null);
-    const cameraInputRef = useRef<HTMLInputElement>(null);
+    const [showCamera, setShowCamera] = useState(false);
 
     const handleOptionSelect = (type: 'camera' | 'gallery') => {
         onClose();
         setTimeout(() => {
-            if (type === 'camera' && cameraInputRef.current) {
-                cameraInputRef.current.click();
+            if (type === 'camera') {
+                setShowCamera(true);
             } else if (type === 'gallery' && galleryInputRef.current) {
                 galleryInputRef.current.click();
             }
         }, 150);
+    };
+
+    const handleCameraCapture = (file: File) => {
+        onFilesSelected([file]);
     };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -46,7 +51,7 @@ export function AddMoreModal({
 
     return (
         <>
-            {/* Hidden Inputs */}
+            {/* Hidden Input for Gallery */}
             <input
                 type="file"
                 accept="image/*"
@@ -56,14 +61,12 @@ export function AddMoreModal({
                 className="hidden"
                 aria-label="Subir desde galería"
             />
-            <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleFileChange}
-                ref={cameraInputRef}
-                className="hidden"
-                aria-label="Tomar foto"
+
+            {/* Smooth Floating Live Camera */}
+            <CameraModal
+                isOpen={showCamera}
+                onClose={() => setShowCamera(false)}
+                onCapture={handleCameraCapture}
             />
 
             <AnimatePresence>

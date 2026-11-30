@@ -19,8 +19,8 @@ struct KlozetWidgetSnapshot: Codable {
 
     static let emptyFallback = KlozetWidgetSnapshot(
         date: "",
-        city: "Madrid",
-        tempC: 21,
+        city: "Sevilla",
+        tempC: nil,
         hasOutfitToday: false,
         outfitName: nil,
         outfitImageUrl: nil,
@@ -40,23 +40,80 @@ struct KlozetWidgetSnapshot: Codable {
     )
 
     static func loadFromAppGroup() -> KlozetWidgetSnapshot {
-        guard
-            let defaults = UserDefaults(suiteName: KlozetWidgetShared.appGroupId),
-            let data = defaults.data(forKey: KlozetWidgetShared.snapshotKey),
-            let decoded = try? JSONDecoder().decode(KlozetWidgetSnapshot.self, from: data)
-        else {
-            return .emptyFallback
+        if let defaults = UserDefaults(suiteName: KlozetWidgetShared.appGroupId),
+           let data = defaults.data(forKey: KlozetWidgetShared.snapshotKey),
+           let decoded = try? JSONDecoder().decode(KlozetWidgetSnapshot.self, from: data) {
+            return decoded
         }
-        return decoded
+        if let data = UserDefaults.standard.data(forKey: KlozetWidgetShared.snapshotKey),
+           let decoded = try? JSONDecoder().decode(KlozetWidgetSnapshot.self, from: data) {
+            return decoded
+        }
+        return .emptyFallback
     }
 
     static func saveToAppGroup(_ snapshot: KlozetWidgetSnapshot) {
-        guard
-            let defaults = UserDefaults(suiteName: KlozetWidgetShared.appGroupId),
-            let encoded = try? JSONEncoder().encode(snapshot)
-        else { return }
-        defaults.set(encoded, forKey: KlozetWidgetShared.snapshotKey)
+        if let defaults = UserDefaults(suiteName: KlozetWidgetShared.appGroupId),
+           let encoded = try? JSONEncoder().encode(snapshot) {
+            defaults.set(encoded, forKey: KlozetWidgetShared.snapshotKey)
+        }
+        if let encoded = try? JSONEncoder().encode(snapshot) {
+            UserDefaults.standard.set(encoded, forKey: KlozetWidgetShared.snapshotKey)
+        }
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    static func fetchLiveSnapshot(completion: @escaping (KlozetWidgetSnapshot?) -> Void) {
+        guard let url = URL(string: "https://klozet.es/api/widgets/today") else {
+            completion(nil)
+            return
+        }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+
+        URLSession.shared.dataTask(with: request) { data, _, error in
+            guard let data = data, error == nil else {
+                completion(nil)
+                return
+            }
+
+            struct ApiResponse: Decodable {
+                let city: String?
+                let temp: Int?
+                let hasOutfit: Bool?
+                let outfit: OutfitData?
+
+                struct OutfitData: Decodable {
+                    let name: String?
+                    let image_url: String?
+                }
+            }
+
+            guard let res = try? JSONDecoder().decode(ApiResponse.self, from: data) else {
+                completion(nil)
+                return
+            }
+
+            let snapshot = KlozetWidgetSnapshot(
+                date: "",
+                city: res.city ?? "Sevilla",
+                tempC: res.temp,
+                hasOutfitToday: res.hasOutfit ?? false,
+                outfitName: res.outfit?.name,
+                outfitImageUrl: res.outfit?.image_url,
+                itemImageUrls: [],
+                updatedAt: Date()
+            )
+
+            // Cache for instant offline access
+            if let encoded = try? JSONEncoder().encode(snapshot) {
+                UserDefaults.standard.set(encoded, forKey: KlozetWidgetShared.snapshotKey)
+            }
+
+            completion(snapshot)
+        }.resume()
     }
 }
 
@@ -76,12 +133,14 @@ struct KlozetTodayProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<KlozetTodayEntry>) -> Void) {
-        let snapshot = KlozetWidgetSnapshot.loadFromAppGroup()
-        let now = Date()
-        let entry = KlozetTodayEntry(date: now, snapshot: snapshot)
+        KlozetWidgetSnapshot.fetchLiveSnapshot { liveSnapshot in
+            let snapshot = liveSnapshot ?? KlozetWidgetSnapshot.loadFromAppGroup()
+            let now = Date()
+            let entry = KlozetTodayEntry(date: now, snapshot: snapshot)
 
-        // Refresh every hour and at midnight for calendar rollout
-        let nextRefresh = Calendar.current.date(byAdding: .hour, value: 1, to: now) ?? now.addingTimeInterval(3600)
-        completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+            // Refresh every 30 minutes
+            let nextRefresh = Calendar.current.date(byAdding: .minute, value: 30, to: now) ?? now.addingTimeInterval(1800)
+            completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+        }
     }
 }

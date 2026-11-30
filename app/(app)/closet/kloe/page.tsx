@@ -139,18 +139,20 @@ function GarmentThumbnail({
   return (
     <div
       onClick={onClick}
-      className={`relative flex items-center justify-center overflow-hidden ${className}`}
+      className={`relative flex flex-col items-center justify-center overflow-hidden w-full ${className}`}
     >
-      <img
-        src={imgSrc}
-        alt={name}
-        className={imgClassName || 'w-full h-full object-contain p-1.5 group-hover:scale-105 transition-transform'}
-        loading="lazy"
-        onError={() => setImageError(true)}
-      />
+      <div className="relative w-full aspect-square flex items-center justify-center">
+        <img
+          src={imgSrc}
+          alt={name}
+          className={imgClassName || 'w-full h-full object-contain p-1.5 group-hover:scale-105 transition-transform'}
+          loading="lazy"
+          onError={() => setImageError(true)}
+        />
+      </div>
       {showLabel && (
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-1">
-          <p className="text-[9px] font-medium text-white truncate text-center">
+        <div className="w-full px-1 pb-1 pt-0.5 text-center">
+          <p className="text-[10px] font-bold text-[var(--foreground)] truncate" title={name}>
             {name}
           </p>
         </div>
@@ -1425,53 +1427,35 @@ export default function KloePage() {
                   </div>
 
                   {/* Garments Preview Grid */}
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
                     {msg.recommended_outfit.items.map((item: any) => (
                       <div
                         key={item.id}
                         onClick={() => setSelectedProduct(item)}
-                        className="group relative aspect-square bg-[var(--background-secondary)] rounded-xl overflow-hidden border border-[var(--border-color)] hover:border-[var(--brand-pink)] cursor-pointer transition-all flex items-center justify-center"
+                        className="group relative bg-[var(--background-secondary)] rounded-2xl overflow-hidden border border-[var(--border-color)] hover:border-[var(--brand-pink)] cursor-pointer transition-all flex flex-col items-center justify-center p-1 shadow-xs"
                       >
                         <GarmentThumbnail
                           item={item}
                           showLabel={true}
-                          className="w-full h-full rounded-xl"
-                          imgClassName="w-full h-full object-contain p-1.5 group-hover:scale-105 transition-transform"
+                          className="w-full rounded-xl"
+                          imgClassName="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform"
                         />
                       </div>
                     ))}
                   </div>
 
-                  {/* Direct Action Buttons: Save, Schedule, Canvas, Post, Export */}
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    {/* 1. Guardar en Armario */}
-                    <button
-                      onClick={() => handleSaveOutfitToCloset(msg.recommended_outfit)}
-                      disabled={
-                        savedOutfitKeys.has(getOutfitSignature(msg.recommended_outfit)) ||
-                        savingOutfitKey === getOutfitSignature(msg.recommended_outfit)
-                      }
-                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--foreground)] hover:text-[var(--background)] text-[var(--foreground)] text-xs font-bold border border-[var(--border-color)] transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  {/* Direct Action Buttons (2x2 balanced grid: Lienzo, Asignar, Publicar +, Sticker) */}
+                  <div className="grid grid-cols-2 gap-2.5 pt-1.5">
+                    {/* 1. Editar en el Lienzo (Negro / Blanco) */}
+                    <Link
+                      href={`/create?itemIds=${(msg.recommended_outfit.items || []).map((i: any) => i.id).join(',')}&name=${encodeURIComponent(msg.recommended_outfit.name || 'Look Kloe')}&occasion=${encodeURIComponent(msg.recommended_outfit.occasion || '')}&fromKloe=true`}
+                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-black text-white dark:bg-white dark:text-black text-xs font-bold transition-all hover:opacity-90 active:scale-[0.97] cursor-pointer shadow-sm"
                     >
-                      {savedOutfitKeys.has(getOutfitSignature(msg.recommended_outfit)) ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-500" />
-                          <span className="truncate text-emerald-600 dark:text-emerald-400 font-bold">En Armario</span>
-                        </>
-                      ) : savingOutfitKey === getOutfitSignature(msg.recommended_outfit) ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span className="truncate">Guardando...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Bookmark className="w-3.5 h-3.5" />
-                          <span className="truncate">Guardar look</span>
-                        </>
-                      )}
-                    </button>
+                      <Layers className="w-3.5 h-3.5" />
+                      <span className="truncate">Lienzo</span>
+                    </Link>
 
-                    {/* 2. Asignar a hoy (Calendario) - Pro exclusive */}
+                    {/* 2. Asignar a hoy (Rosa corporativo) */}
                     {isPremium() ? (
                       <button
                         type="button"
@@ -1480,12 +1464,12 @@ export default function KloePage() {
                           scheduledTodayKeys.has(getOutfitSignature(msg.recommended_outfit)) ||
                           schedulingOutfitKey === getOutfitSignature(msg.recommended_outfit)
                         }
-                        className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--foreground)] hover:text-[var(--background)] text-[var(--foreground)] text-xs font-bold border border-[var(--border-color)] transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--brand-pink)] hover:opacity-90 text-white text-xs font-bold transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
                       >
                         {scheduledTodayKeys.has(getOutfitSignature(msg.recommended_outfit)) ? (
                           <>
-                            <Check className="w-3.5 h-3.5 text-emerald-500" />
-                            <span className="truncate text-emerald-600 dark:text-emerald-400 font-bold">Asignado hoy</span>
+                            <Check className="w-3.5 h-3.5 text-white" />
+                            <span className="truncate font-bold">Asignado hoy</span>
                           </>
                         ) : schedulingOutfitKey === getOutfitSignature(msg.recommended_outfit) ? (
                           <>
@@ -1494,7 +1478,7 @@ export default function KloePage() {
                           </>
                         ) : (
                           <>
-                            <Calendar className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
+                            <Calendar className="w-3.5 h-3.5" />
                             <span className="truncate">Asignar a hoy</span>
                           </>
                         )}
@@ -1506,28 +1490,18 @@ export default function KloePage() {
                           setShowProModal(true);
                           toast.info('Programar outfits en el calendario es exclusivo de Klozet Pro');
                         }}
-                        className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-zinc-100 dark:bg-zinc-800/60 text-zinc-400 dark:text-zinc-500 text-xs font-bold border border-zinc-200 dark:border-zinc-700/60 transition-all hover:border-[var(--brand-pink)]/40 hover:text-zinc-600 dark:hover:text-zinc-300 cursor-pointer group"
+                        className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--brand-pink)] hover:opacity-90 text-white text-xs font-bold transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer shadow-sm"
                       >
-                        <Lock className="w-3.5 h-3.5 text-zinc-400 group-hover:text-[var(--brand-pink)] transition-colors" />
-                        <span className="truncate">Asignar hoy</span>
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[var(--brand-pink)] text-white">Pro</span>
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span className="truncate">Asignar a hoy</span>
                       </button>
                     )}
 
-                    {/* 3. Editar en el Lienzo */}
-                    <Link
-                      href={`/create?itemIds=${(msg.recommended_outfit.items || []).map((i: any) => i.id).join(',')}&name=${encodeURIComponent(msg.recommended_outfit.name || 'Look Kloe')}&occasion=${encodeURIComponent(msg.recommended_outfit.occasion || '')}&fromKloe=true`}
-                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full kz-pink-surface border border-white/25 text-white text-xs font-bold transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer"
-                    >
-                      <Layers className="w-3.5 h-3.5" />
-                      <span className="truncate">Lienzo</span>
-                    </Link>
-
-                    {/* 4. Publicar en el Feed */}
+                    {/* 3. Publicar en el Feed (Blanco / Secondary con icono +) */}
                     <button
                       onClick={() => handlePublishOutfit(msg.recommended_outfit)}
                       disabled={publishingOutfitKey === getOutfitSignature(msg.recommended_outfit)}
-                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--foreground)] hover:text-[var(--background)] text-[var(--foreground)] text-xs font-bold border border-[var(--border-color)] transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer disabled:opacity-50"
+                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--card-bg)] hover:bg-[var(--background-secondary)] text-[var(--foreground)] text-xs font-bold border border-[var(--border-color)] transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer disabled:opacity-50 shadow-xs"
                     >
                       {publishingOutfitKey === getOutfitSignature(msg.recommended_outfit) ? (
                         <>
@@ -1536,16 +1510,16 @@ export default function KloePage() {
                         </>
                       ) : (
                         <>
-                          <Share2 className="w-3.5 h-3.5" />
+                          <Plus className="w-3.5 h-3.5 text-[var(--foreground)]" />
                           <span className="truncate">Publicar look</span>
                         </>
                       )}
                     </button>
 
-                    {/* 5. Exportar a Instagram Story (Generar sticker) */}
+                    {/* 4. Exportar a Instagram Story (Generar sticker - Rosa suave) */}
                     <button
                       onClick={() => setExportModalOutfit(msg.recommended_outfit)}
-                      className="col-span-2 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--brand-pink)]/10 hover:bg-[var(--brand-pink)]/20 text-[var(--brand-pink)] text-xs font-bold border border-[var(--brand-pink)]/30 transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--brand-pink)]/10 hover:bg-[var(--brand-pink)]/20 text-[var(--brand-pink)] text-xs font-bold border border-[var(--brand-pink)]/30 transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer"
                     >
                       <Share2 className="w-3.5 h-3.5" />
                       <span className="truncate">Generar sticker</span>

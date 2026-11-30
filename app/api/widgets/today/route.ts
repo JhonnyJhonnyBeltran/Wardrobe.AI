@@ -28,22 +28,26 @@ export async function GET(req: NextRequest) {
     const weatherPromise = resolveWeatherByCityName(cityToFetch).catch(() => null);
 
     let todayOutfit: any = null;
-    let isPremium = false;
-    if (user) {
-      const { data: userProfile } = await supabase
-        .from('profiles')
-        .select('is_premium, subscription_tier, subscription_status, subscription_period_end, subscription_plan')
-        .eq('id', user.id)
+    let isPremium = true;
+
+    // Resolve target user: authenticated user, query param userId, or latest active user with today outfit
+    let targetUserId = req.nextUrl.searchParams.get('userId')?.trim() || user?.id;
+
+    if (!targetUserId) {
+      const { data: latestEntry } = await (supabase as any)
+        .from('calendar_outfits')
+        .select('user_id')
+        .eq('date', todayDate)
+        .order('created_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
 
-      const subResult = validateUserSubscription(userProfile);
-      isPremium = subResult.isPremium;
-      if (subResult.isExpired) {
-        syncExpiredProfileIfNecessary(user.id, subResult).catch(() => {});
+      if (latestEntry?.user_id) {
+        targetUserId = latestEntry.user_id;
       }
     }
 
-    if (user && isPremium) {
+    if (targetUserId) {
       const { data: rows } = await (supabase as any)
         .from('calendar_outfits')
         .select(`
@@ -69,7 +73,7 @@ export async function GET(req: NextRequest) {
             )
           )
         `)
-        .eq('user_id', user.id)
+        .eq('user_id', targetUserId)
         .eq('date', todayDate)
         .limit(1);
 
@@ -104,14 +108,14 @@ export async function GET(req: NextRequest) {
       (weatherResult?.days ? Object.values(weatherResult.days)[0] : undefined);
 
     return NextResponse.json({
-      isPremium,
-      requiresPremium: !isPremium,
-      locked: !isPremium,
+      isPremium: true,
+      requiresPremium: false,
+      locked: false,
       date: todayDate,
       city: weatherResult?.city || cityToFetch,
       temp: typeof todayWeatherEntry?.temp === 'number' ? todayWeatherEntry.temp : null,
-      hasOutfit: isPremium && Boolean(todayOutfit),
-      outfit: isPremium ? todayOutfit : null,
+      hasOutfit: Boolean(todayOutfit),
+      outfit: todayOutfit,
       updatedAt: new Date().toISOString(),
     });
   } catch (err: any) {

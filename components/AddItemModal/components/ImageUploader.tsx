@@ -12,7 +12,8 @@
 
 import React, { memo, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Upload, Trash2, Camera, Image as ImageIcon } from 'lucide-react';
+import { Upload, Trash2, Camera, Image as ImageIcon, X } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import CameraModal from '@/components/CameraModal';
 import type { ImageUploaderProps } from '../types';
 
@@ -86,6 +87,7 @@ export const ImageUploader = memo(function ImageUploader({
 
     const galleryInputRef = useRef<HTMLInputElement>(null);
     const [showCamera, setShowCamera] = useState(false);
+    const [showActionSheet, setShowActionSheet] = useState(false);
 
     const handleCameraCapture = (file: File) => {
         if (onCameraCapture) {
@@ -121,7 +123,7 @@ export const ImageUploader = memo(function ImageUploader({
             {/* Image Upload Area */}
             <div 
                 className="w-full max-w-[240px] mx-auto aspect-square rounded-3xl overflow-hidden bg-[var(--card-bg)] border border-[var(--border-color)] hover:border-[var(--brand-pink)]/50 hover:bg-[var(--background-secondary)]/60 relative flex items-center justify-center transition-all duration-300 shadow-sm hover:shadow-lg active:scale-[0.98] cursor-pointer group"
-                onClick={() => galleryInputRef.current?.click()}
+                onClick={() => setShowActionSheet(true)}
             >
                 {image ? (
                     <>
@@ -171,31 +173,81 @@ export const ImageUploader = memo(function ImageUploader({
                 )}
             </div>
 
-            {/* Quick Action Pill Controls: Hacer Foto (Live floating camera) & Galería */}
-            <div className="flex items-center justify-center gap-2 mt-3">
-                <button
-                    type="button"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        setShowCamera(true);
-                    }}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--brand-pink)] hover:text-white text-[var(--foreground)] text-xs font-semibold border border-[var(--border-color)] transition-all active:scale-95 cursor-pointer shadow-xs"
-                >
-                    <Camera className="w-3.5 h-3.5 text-[var(--brand-pink)] group-hover:text-white" />
-                    <span>Hacer foto</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        galleryInputRef.current?.click();
-                    }}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] text-[var(--foreground)] text-xs font-semibold border border-[var(--border-color)] transition-all active:scale-95 cursor-pointer shadow-xs"
-                >
-                    <ImageIcon className="w-3.5 h-3.5 text-[var(--foreground-secondary)]" />
-                    <span>Galería</span>
-                </button>
-            </div>
+            {/* Apple-Style Photo Source Action Sheet */}
+            <AnimatePresence>
+                {showActionSheet && (
+                    <div className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center p-3 sm:p-4">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                            onClick={() => setShowActionSheet(false)}
+                        />
+                        <motion.div
+                            initial={{ y: '100%', opacity: 0.5 }}
+                            animate={{ y: 0, opacity: 1 }}
+                            exit={{ y: '100%', opacity: 0 }}
+                            transition={{ type: 'spring', damping: 28, stiffness: 350 }}
+                            className="relative w-full max-w-sm bg-[var(--card-bg)] rounded-[28px] p-4 shadow-2xl border border-[var(--border-color)] space-y-2 z-10"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="flex items-center justify-between pb-2 px-1 border-b border-[var(--border-color)]/50">
+                                <span className="text-sm font-bold text-[var(--foreground)]">Añadir foto</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowActionSheet(false)}
+                                    className="w-7 h-7 rounded-full bg-[var(--background-secondary)] flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowActionSheet(false);
+                                    setTimeout(() => setShowCamera(true), 120);
+                                }}
+                                className="w-full flex items-center gap-3.5 p-3.5 rounded-2xl bg-[var(--background-secondary)] hover:bg-[var(--brand-pink)] hover:text-white transition-all text-left font-semibold text-sm group cursor-pointer border border-[var(--border-color)]/60"
+                            >
+                                <div className="w-10 h-10 rounded-full bg-[var(--background)] flex items-center justify-center text-[var(--brand-pink)] group-hover:bg-white/20 group-hover:text-white transition-colors">
+                                    <Camera className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <span className="block text-[var(--foreground)] group-hover:text-white font-bold">Hacer foto</span>
+                                    <span className="text-xs text-[var(--foreground-secondary)] group-hover:text-white/80">Abrir cámara flotante</span>
+                                </div>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowActionSheet(false);
+                                    galleryInputRef.current?.click();
+                                }}
+                                className="w-full flex items-center gap-3.5 p-3.5 rounded-2xl bg-[var(--background-secondary)] hover:bg-[var(--background-tertiary)] transition-all text-left font-semibold text-sm cursor-pointer border border-[var(--border-color)]/60"
+                            >
+                                <div className="w-10 h-10 rounded-full bg-[var(--background)] flex items-center justify-center text-[var(--foreground)]">
+                                    <ImageIcon className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <span className="block text-[var(--foreground)] font-bold">Fototeca / Galería</span>
+                                    <span className="text-xs text-[var(--foreground-secondary)]">Elegir de tus fotos guardadas</span>
+                                </div>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setShowActionSheet(false)}
+                                className="w-full py-2.5 rounded-2xl text-xs font-bold text-[var(--foreground-secondary)] hover:bg-[var(--background-secondary)] transition-colors text-center cursor-pointer mt-1"
+                            >
+                                Cancelar
+                            </button>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
 
             {/* Smooth Floating Live Camera Modal */}
             <CameraModal

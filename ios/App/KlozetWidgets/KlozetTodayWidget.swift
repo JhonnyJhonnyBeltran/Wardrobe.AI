@@ -68,17 +68,17 @@ struct KlozetTodayWidgetView: View {
                 outfitPreviewBox
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                VStack(spacing: 6) {
+                VStack(spacing: 5) {
                     Image("KloeMascotPink")
                         .resizable()
                         .scaledToFit()
-                        .frame(height: 44)
+                        .frame(height: 40)
 
-                    Text("+ Crea un outfit hoy")
-                        .font(.system(size: 10, weight: .bold))
+                    Text("+ Planifica tu look")
+                        .font(.system(size: 9.5, weight: .bold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4.5)
                         .background(klozetPink, in: Capsule())
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -129,7 +129,17 @@ struct KlozetTodayWidgetView: View {
                             in: Capsule()
                         )
                 } else {
-                    Text("+ Crea un outfit hoy")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("¿Qué te pones hoy?")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.primary)
+                        Text("Kloe te ayuda a elegir")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.bottom, 6)
+
+                    Text("+ Planifica tu look")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
