@@ -21,7 +21,6 @@ import {
   Camera,
   Share2,
   Lock,
-  Calendar,
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -41,7 +40,6 @@ import CameraModal from '@/components/CameraModal';
 import KloeMascot from '@/components/KloeMascot';
 import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 import { resolveImageUrl } from '@/lib/imageUtils';
-import { syncNativeWidget } from '@/lib/widgets/syncWidget';
 import { MAX_PER_DAY_FREE } from '@/lib/closy/rateLimiter';
 
 interface ChatMessage {
@@ -277,6 +275,13 @@ function KloeAnimatedLogo() {
 export default function KloePage() {
   const router = useRouter();
   const { user, isPremium, refreshProfile } = useUser();
+  const { setTabBarHidden } = useUiStore();
+
+  useEffect(() => {
+    setTabBarHidden(true);
+    return () => setTabBarHidden(false);
+  }, [setTabBarHidden]);
+
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -297,9 +302,7 @@ export default function KloePage() {
   const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
   const [savingOutfitKey, setSavingOutfitKey] = useState<string | null>(null);
   const [publishingOutfitKey, setPublishingOutfitKey] = useState<string | null>(null);
-  const [schedulingOutfitKey, setSchedulingOutfitKey] = useState<string | null>(null);
   const [savedOutfitKeys, setSavedOutfitKeys] = useState<Set<string>>(new Set());
-  const [scheduledTodayKeys, setScheduledTodayKeys] = useState<Set<string>>(new Set());
   const [savedOutfitIdMap, setSavedOutfitIdMap] = useState<Map<string, string>>(new Map());
   const [exportModalOutfit, setExportModalOutfit] = useState<any | null>(null);
 
@@ -332,7 +335,6 @@ export default function KloePage() {
         if (createdId) {
           setSavedOutfitIdMap(prev => new Map(prev).set(outfitKey, createdId));
         }
-        toast.success('¡Outfit guardado en tu armario!');
         return createdId || null;
       } else {
         toast.error('No se pudo guardar el outfit');
@@ -357,55 +359,16 @@ export default function KloePage() {
         outfitId = (await handleSaveOutfitToCloset(outfit)) || undefined;
       }
       if (outfitId) {
-        router.push(`/create-post?outfitId=${outfitId}`);
+        router.push(`/create-post?outfitId=${outfitId}&fromKloe=true`);
       } else {
         const itemIds = (outfit.items || []).map((i: any) => i.id).join(',');
-        router.push(`/create-post?itemIds=${itemIds}&title=${encodeURIComponent(outfit.name || 'Look Kloe')}`);
+        router.push(`/create-post?itemIds=${itemIds}&title=${encodeURIComponent(outfit.name || 'Look Kloe')}&fromKloe=true`);
       }
     } catch (err) {
       console.error('[KloeChat] Error publishing outfit:', err);
       toast.error('Error al preparar el look para publicar');
     } finally {
       setPublishingOutfitKey(null);
-    }
-  };
-
-
-  const handleScheduleOutfitToday = async (outfit: any) => {
-    if (!outfit || !outfit.items || outfit.items.length === 0) return;
-    if (!isPremium()) {
-      setShowProModal(true);
-      toast.info('Programar outfits en el calendario es exclusivo de Klozet Pro');
-      return;
-    }
-    const outfitKey = getOutfitSignature(outfit);
-    setSchedulingOutfitKey(outfitKey);
-    try {
-      let outfitId = savedOutfitIdMap.get(outfitKey);
-      if (!outfitId) {
-        outfitId = (await handleSaveOutfitToCloset(outfit)) || undefined;
-      }
-      if (!outfitId) {
-        toast.error('No se pudo guardar el outfit para programarlo');
-        return;
-      }
-      const todayStr = new Date().toISOString().split('T')[0];
-      const { error } = await (supabase.from('calendar_outfits') as any).upsert({
-        user_id: user?.id,
-        outfit_id: outfitId,
-        date: todayStr
-      }, { onConflict: 'user_id,date,outfit_id' });
-
-      if (error) throw error;
-
-      setScheduledTodayKeys(prev => new Set(prev).add(outfitKey));
-      syncNativeWidget(user?.id);
-      toast.success('¡Outfit programado para hoy en tu calendario!');
-    } catch (err: any) {
-      console.error('[KloeChat] Error scheduling outfit to today:', err);
-      toast.error('No se pudo programar en el calendario');
-    } finally {
-      setSchedulingOutfitKey(null);
     }
   };
 
@@ -581,7 +544,6 @@ export default function KloePage() {
       if (typeof reader.result === 'string') {
         setAttachedImage(reader.result);
         haptics.selection();
-        toast.success('Foto adjuntada para análisis de estilo');
       }
     };
     reader.readAsDataURL(file);
@@ -598,7 +560,6 @@ export default function KloePage() {
       if (typeof reader.result === 'string') {
         setAttachedImage(reader.result);
         haptics.selection();
-        toast.success('Foto adjuntada para análisis de estilo');
       }
     };
     reader.readAsDataURL(file);
@@ -893,7 +854,6 @@ export default function KloePage() {
     setActiveConversationId(newId);
     setMessages([INITIAL_MESSAGE]);
     setShowHistoryDrawer(false);
-    toast.success('Nueva conversación iniciada');
   };
 
   // Switch active conversation
@@ -1153,7 +1113,7 @@ export default function KloePage() {
   });
 
   return (
-    <div className="min-h-screen bg-[var(--background)] flex flex-col justify-between max-w-5xl mx-auto">
+    <div className="h-[100dvh] overflow-hidden bg-[var(--background)] flex flex-col max-w-5xl mx-auto">
       
       {/* DESKTOP HEADER */}
       <header className="hidden md:flex fixed top-0 md:left-[72px] left-0 right-0 z-30 h-16 bg-[var(--background)]/85 backdrop-blur-xl border-b border-[var(--border-color)]/50 px-8 items-center justify-between">
@@ -1254,7 +1214,7 @@ export default function KloePage() {
       {/* Messages Container */}
       <div 
         onScroll={handleMessagesScroll}
-        className="flex-1 overflow-y-auto px-4 md:px-6 pt-[calc(4.5rem+env(safe-area-inset-top,0px))] md:pt-20 pb-36 md:pb-28 space-y-6 no-scrollbar"
+        className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 pt-[calc(4.5rem+env(safe-area-inset-top,0px))] md:pt-20 pb-6 space-y-6 no-scrollbar"
       >
         {/* Free Tier Upgrade Banner - Only shown when limit has been reached */}
         {!isPremium() && remainingToday <= 0 && (
@@ -1446,7 +1406,7 @@ export default function KloePage() {
                     ))}
                   </div>
 
-                  {/* Direct Action Buttons (2x2 balanced grid: Lienzo, Asignar, Publicar +, Sticker) */}
+                  {/* Direct Action Buttons (Lienzo, Publicar look, Generar sticker) */}
                   <div className="grid grid-cols-2 gap-2.5 pt-1.5">
                     {/* 1. Editar en el Lienzo (Negro / Blanco) */}
                     <Link
@@ -1457,49 +1417,7 @@ export default function KloePage() {
                       <span className="truncate">Lienzo</span>
                     </Link>
 
-                    {/* 2. Asignar a hoy (Rosa corporativo) */}
-                    {isPremium() ? (
-                      <button
-                        type="button"
-                        onClick={() => handleScheduleOutfitToday(msg.recommended_outfit)}
-                        disabled={
-                          scheduledTodayKeys.has(getOutfitSignature(msg.recommended_outfit)) ||
-                          schedulingOutfitKey === getOutfitSignature(msg.recommended_outfit)
-                        }
-                        className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--brand-pink)] hover:opacity-90 text-white text-xs font-bold transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-                      >
-                        {scheduledTodayKeys.has(getOutfitSignature(msg.recommended_outfit)) ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-white" />
-                            <span className="truncate font-bold">Asignado hoy</span>
-                          </>
-                        ) : schedulingOutfitKey === getOutfitSignature(msg.recommended_outfit) ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span className="truncate">Asignando...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Calendar className="w-3.5 h-3.5" />
-                            <span className="truncate">Asignar a hoy</span>
-                          </>
-                        )}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowProModal(true);
-                          toast.info('Programar outfits en el calendario es exclusivo de Klozet Pro');
-                        }}
-                        className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--brand-pink)] hover:opacity-90 text-white text-xs font-bold transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer shadow-sm"
-                      >
-                        <Calendar className="w-3.5 h-3.5" />
-                        <span className="truncate">Asignar a hoy</span>
-                      </button>
-                    )}
-
-                    {/* 3. Publicar en el Feed (Blanco / Secondary con icono +) */}
+                    {/* 2. Publicar en el Feed */}
                     <button
                       onClick={() => handlePublishOutfit(msg.recommended_outfit)}
                       disabled={publishingOutfitKey === getOutfitSignature(msg.recommended_outfit)}
@@ -1518,10 +1436,10 @@ export default function KloePage() {
                       )}
                     </button>
 
-                    {/* 4. Exportar a Instagram Story (Generar sticker - Rosa suave) */}
+                    {/* 3. Exportar a Instagram Story (Generar sticker) */}
                     <button
                       onClick={() => setExportModalOutfit(msg.recommended_outfit)}
-                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--brand-pink)]/10 hover:bg-[var(--brand-pink)]/20 text-[var(--brand-pink)] text-xs font-bold border border-[var(--brand-pink)]/30 transition-all hover:scale-[1.02] active:scale-[0.97] cursor-pointer"
+                      className="col-span-2 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[var(--brand-pink)]/10 hover:bg-[var(--brand-pink)]/20 text-[var(--brand-pink)] text-xs font-bold border border-[var(--brand-pink)]/30 transition-all hover:scale-[1.01] active:scale-[0.98] cursor-pointer"
                     >
                       <Share2 className="w-3.5 h-3.5" />
                       <span className="truncate">Generar sticker</span>
@@ -1613,8 +1531,8 @@ export default function KloePage() {
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Floating Bottom Input Bar */}
-      <div className="fixed bottom-[calc(82px+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(88px+env(safe-area-inset-bottom,0px))] md:bottom-0 left-0 md:left-[72px] right-0 pointer-events-none px-4 md:px-6 pb-2 md:pb-6 pt-2 z-30 flex flex-col items-center">
+      {/* Bottom Input Bar - Flush to bottom (TabBar hidden on Kloe) */}
+      <div className="shrink-0 w-full px-3 sm:px-4 md:px-6 pt-2 pb-[max(env(safe-area-inset-bottom,0px),10px)] md:pb-5 z-30 flex flex-col items-center bg-[var(--background)]/95 backdrop-blur-xl border-t border-[var(--border-color)]/30">
         
         {/* Floating Attachment Cards Strip */}
         <AnimatePresence>
@@ -1829,6 +1747,8 @@ export default function KloePage() {
             <input
               ref={inputRef}
               type="text"
+              enterKeyHint="send"
+              autoComplete="off"
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               placeholder={
@@ -2189,13 +2109,12 @@ export default function KloePage() {
         redirectBackToCloset={false}
       />
 
-      {/* Physical Profile Modal ("Dinos cómo eres") */}
+      {/* Physical Profile Modal ("Tu perfil físico") */}
       <AvatarCalibrationModal
         isOpen={showCalibrationModal}
         onClose={() => setShowCalibrationModal(false)}
         onCalibrationComplete={() => {
           setShowCalibrationModal(false);
-          toast.success('¡Tu perfil físico se ha guardado! Kloe adaptará cortes, tiros y colores a ti.');
         }}
       />
 

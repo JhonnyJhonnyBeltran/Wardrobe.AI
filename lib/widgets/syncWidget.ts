@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 export interface WidgetSnapshotSyncOptions {
   userId?: string | null;
   hasOutfit?: boolean;
+  outfitId?: string | null;
   outfitName?: string | null;
   outfitImageUrl?: string | null;
   city?: string | null;
@@ -87,6 +88,7 @@ export async function syncNativeWidget(params?: string | WidgetSnapshotSyncOptio
     fetch('/api/widgets/today', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify(bodyPayload),
       cache: 'no-store',
     }).catch(() => null);

@@ -130,21 +130,21 @@ export function OutfitDetailModal({
                         className="fixed inset-0 bg-black/60 backdrop-blur-md z-[6015]"
                     />
 
-                    {/* Modal Content Wrapper */}
+                    {/* Modal Content Wrapper - Centered & elevated cleanly */}
                     <motion.div
                         key="outfit-wrapper"
-                        initial={{ opacity: 0, y: 30 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 30 }}
+                        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.96, y: 12 }}
                         transition={{ 
                             type: 'spring',
                             damping: 28,
                             stiffness: 340,
                         }}
-                        className="fixed inset-0 z-[6020] flex items-end md:items-center justify-center px-3 sm:px-6 pb-[calc(var(--tabbar-height)+8px)] md:pb-0 pointer-events-none"
+                        className="fixed inset-0 z-[6020] flex items-center justify-center px-3 sm:px-6 pt-[max(calc(env(safe-area-inset-top,0px)+12px),16px)] pb-[calc(var(--tabbar-height)+24px)] md:py-6 pointer-events-none"
                     >
                         <motion.div
-                            className="w-full max-w-md md:max-w-[1040px] h-[82vh] max-h-[calc(100dvh-var(--tabbar-height)-16px)] md:h-[84vh] bg-[var(--background)] rounded-[32px] md:rounded-[36px] flex flex-col md:flex-row overflow-hidden shadow-2xl relative border border-[var(--border-color)] pointer-events-auto"
+                            className="w-full max-w-md md:max-w-[1040px] h-[78dvh] max-h-[calc(100dvh-var(--tabbar-height)-56px)] md:h-[84vh] bg-[var(--background)] rounded-[32px] md:rounded-[36px] flex flex-col md:flex-row overflow-hidden shadow-2xl relative border border-[var(--border-color)] pointer-events-auto"
                             onClick={(e) => e.stopPropagation()}
                         >
                             {/* Top Right Controls (Floating clean icons without circular background) */}

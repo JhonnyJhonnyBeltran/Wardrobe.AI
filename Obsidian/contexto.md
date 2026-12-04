@@ -4665,6 +4665,36 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - Se eliminó el toast rosa emergente de optimización de prenda ('Prenda optimizada: Se ha protegido el tejido claro y restaurado la silueta intacta.') en `useAddItemForm.ts`.
 - Se suprimieron los modales emergentes de confirmación ('¡Prenda guardada!', '¡Prendas guardadas!' y '¡Prenda actualizada!') en `AddItemModal/index.tsx`. Al guardar, el modal se cierra limpiamente de forma inmediata sin obligar al usuario a pulsar 'Genial', manteniendo los avisos de error únicamente si se produce algún fallo.
 
+---
+
+## 119. Pulido Integral de Kloe, Cámara Flotante, Modales, Widget iOS y Notificaciones (Diciembre 2026)
+
+### 1. Modal de Perfil Físico (`components/AvatarCalibrationModal.tsx`)
+- Renderizado en portal (`document.body`, `z-[99999]`) con `max-h` adaptativo y header/footer fijos para evitar cortes con el navbar o la barra de entrada.
+- Eliminada la pill decorativa "Perfil Físico para Kloe".
+- Modo dual: abre primero con un **resumen visual de atributos** (perfil, altura, tipo de cuerpo, color de ojos y color de pelo) y botón **Editar** para pasar al formulario de edición.
+
+### 2. Kloe sin Navbar, Input Ceñido al Bottom y Acciones Limpias (`app/(app)/closet/kloe/page.tsx`, `TabBar.tsx`, `AppLayout.tsx`, `RootLayoutClient.tsx`)
+- Ocultada la barra de navegación inferior (`TabBar`) en `/closet/kloe` y reestructurada la pantalla con `h-[100dvh]` flex para mantener el input bar ceñido al fondo con respuesta fiable al teclado.
+- Eliminado el botón **"Asignar a hoy"** de las recomendaciones de Kloe y suprimidos los toasts rosas de éxito (`ThemedToaster` pasado a superficie neutra Apple).
+- **"Publicar look"** redirige a `/create-post?outfitId=...&fromKloe=true`, vinculando el outfit elegido sin rellenar la foto principal para que el usuario añada su propia imagen.
+
+### 3. Cámara Flotante Unificada y Sin Bug de Escalado (`components/CameraModal.tsx`, `app/(app)/create-post/page.tsx`)
+- Integrado `<CameraModal />` en `/create-post` junto a Galería.
+- Elevada la posición vertical del modal en móvil y renderizado por portal (`document.body`).
+- Eliminado el `scale` animado sobre el contenedor del `<video>` y añadido telón negro suave (`~650ms` tras `loadedmetadata`/`play`) para evitar el salto visual de tamaño pequeño a completo en iOS WKWebView.
+
+### 4. Widget iOS: Un Solo Logo K, Grados en 1 Línea y Sincronización Real del Outfit de Hoy (`KlozetTodayWidget.swift`, `KlozetWidgetModels.swift`, `SceneDelegate.swift`, `app/api/widgets/today/route.ts`)
+- Eliminado el doble logo (`KloeLogo`); se mantiene únicamente la **K** rosa de Kloe (`KloeMascotPink`).
+- Temperatura fijada en 1 línea (`.lineLimit(1).fixedSize(horizontal: true, vertical: false)`) para evitar el salto del símbolo `°`.
+- Registrado `KlozetWidgetBridge` en `KlozetBridgeViewController` (`SceneDelegate.swift`) y persistido `widget_today` en `profiles.notification_preferences` desde `POST /api/widgets/today` para que el widget muestre el outfit real de hoy incluso sin `SUPABASE_SERVICE_ROLE_KEY` o App Group.
+
+### 5. Modales de Detalle Centrados, Sticker en Móvil y Notificaciones sin Swipe
+- `ProductModal.tsx` y `OutfitDetailModal.tsx` centrados verticalmente y elevados (`items-center` en lugar de `items-end`).
+- `ExportStoryModal.tsx`: en móvil se oculta el botón de **Descargar**, dejando únicamente **Más opciones para compartir**.
+- `app/(app)/notifications/page.tsx`: eliminado `useSwipe` para desactivar el gesto de deslizar entre pantallas.
+
+
 
 
 

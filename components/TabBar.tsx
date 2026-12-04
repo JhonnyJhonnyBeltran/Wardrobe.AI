@@ -50,11 +50,14 @@ export default function TabBar() {
     { href: '/profile', labelKey: 'profile', icon: <UserRound /> },
   ];
 
-  // Hide TabBar on deep flows: Outfit Canvas, Profile Settings, Full-Screen Paywall
+  // Hide TabBar on deep flows: Outfit Canvas, Kloe Chat, Profile Settings, Full-Screen Paywall
   const hideTabBar =
     storeTabBarHidden ||
     pathname === '/create' ||
     pathname === '/premium' ||
+    pathname.startsWith('/closet/kloe') ||
+    pathname.startsWith('/closet/klosy') ||
+    pathname === '/closy' ||
     pathname.startsWith('/profile/settings');
 
   if (hideTabBar) return null;

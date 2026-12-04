@@ -64,9 +64,9 @@ function ThemedToaster() {
       expand={false} 
       toastOptions={{
         style: {
-          background: 'var(--brand-pink, #FF66C4)',
-          color: 'white',
-          border: 'none',
+          background: isDark ? '#18181c' : '#ffffff',
+          color: isDark ? '#ffffff' : '#09090b',
+          border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(0,0,0,0.08)',
           marginBottom: 'max(1rem, env(safe-area-inset-bottom, 12px))',
         },
         className: 'font-sans font-medium shadow-xl rounded-full text-xs py-2.5 px-4',

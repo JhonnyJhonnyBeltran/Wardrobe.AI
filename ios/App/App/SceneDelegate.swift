@@ -1,6 +1,14 @@
 import UIKit
 import Capacitor
 
+/// Custom Bridge ViewController that registers Klozet's local native plugins
+/// so window.Capacitor.Plugins.KlozetWidgetBridge is available in JS at runtime.
+class KlozetBridgeViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(KlozetWidgetBridge())
+    }
+}
+
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
@@ -9,7 +17,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         let window = UIWindow(windowScene: windowScene)
         window.backgroundColor = .systemBackground
-        let bridgeVC = CAPBridgeViewController()
+        let bridgeVC = KlozetBridgeViewController()
         bridgeVC.view.backgroundColor = .systemBackground
         window.rootViewController = bridgeVC
         window.makeKeyAndVisible()

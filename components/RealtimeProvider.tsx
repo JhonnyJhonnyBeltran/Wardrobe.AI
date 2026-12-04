@@ -114,6 +114,7 @@ export function RealtimeProvider({
         syncNativeWidget({
           userId: user.id,
           hasOutfit: Boolean(activeLook),
+          outfitId: activeLook?.id || null,
           outfitName: activeLook?.name || null,
           outfitImageUrl: imgUrl,
           date: todayStr,

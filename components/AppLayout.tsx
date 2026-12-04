@@ -45,8 +45,11 @@ export default function AppLayout({ children }: AppLayoutProps) {
   
   const hideTabBar =
     storeTabBarHidden ||
-
     pathname === '/create' ||
+    pathname === '/premium' ||
+    pathname.startsWith('/closet/kloe') ||
+    pathname.startsWith('/closet/klosy') ||
+    pathname === '/closy' ||
     pathname.startsWith('/profile/settings');
 
   return (

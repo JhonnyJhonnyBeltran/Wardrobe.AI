@@ -11,6 +11,7 @@ import { useUser } from '@/store/userStore';
 import { useTourStore } from '@/store/tourStore';
 import { Button } from '@/components';
 import OutfitCard from '@/components/OutfitCard';
+import CameraModal from '@/components/CameraModal';
 import { haptics } from '@/lib/haptic';
 import { showDatabaseError } from '@/lib/errorModal';
 
@@ -190,15 +191,21 @@ export default function CreatePostPage() {
     // Image & Carousel State
     const [realImage, setRealImage] = useState<string | null>(null);
     const [imageFile, setImageFile] = useState<File | Blob | null>(null);
+    const [showCamera, setShowCamera] = useState(false);
+    const galleryInputRef = useRef<HTMLInputElement>(null);
     const carouselScrollRef = useRef<HTMLDivElement>(null);
     const [activeSlide, setActiveSlide] = useState(0);
+    const isFromKloe = searchParams.get('fromKloe') === 'true';
 
     const slides = useMemo(() => {
         const list: Array<{ type: 'photo'; url: string } | { type: 'outfit'; outfit: any }> = [];
         if (realImage) list.push({ type: 'photo', url: realImage });
-        if (selectedOutfit) list.push({ type: 'outfit', outfit: selectedOutfit });
+        // When publishing a look from Kloe, keep the photo frame empty until the user adds their own photo
+        if (selectedOutfit && (!isFromKloe || realImage)) {
+            list.push({ type: 'outfit', outfit: selectedOutfit });
+        }
         return list;
-    }, [realImage, selectedOutfit]);
+    }, [realImage, selectedOutfit, isFromKloe]);
 
     const goToSlide = (index: number) => {
         setActiveSlide(index);
@@ -373,24 +380,33 @@ export default function CreatePostPage() {
         setMode('compose');
     };
 
+    const applySelectedImageFile = (file: File) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setRealImage(reader.result as string);
+            setImageFile(file);
+            setActiveSlide(0);
+            requestAnimationFrame(() => {
+                carouselScrollRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
+            });
+        };
+        reader.readAsDataURL(file);
+    };
+
     const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setRealImage(reader.result as string);
-                setImageFile(file);
-                setActiveSlide(0);
-                requestAnimationFrame(() => {
-                    carouselScrollRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
-                });
-            };
-            reader.readAsDataURL(file);
+            applySelectedImageFile(file);
         }
         e.target.value = '';
     };
 
+    const handleCameraCapture = (file: File) => {
+        applySelectedImageFile(file);
+    };
+
     const validatePost = () => {
+        if (isFromKloe) return Boolean(realImage);
         if (!selectedOutfit && !realImage) return false;
         return true;
     };
@@ -704,26 +720,79 @@ export default function CreatePostPage() {
                                         )}
                                     </>
                                 ) : (
-                                    <label className="w-full h-full flex flex-col items-center justify-center cursor-pointer hover:bg-[var(--background-secondary)] transition-colors gap-3">
+                                    <div className="w-full h-full flex flex-col items-center justify-center p-6 gap-5">
                                         <div className="w-16 h-16 rounded-full bg-[var(--background-secondary)] flex items-center justify-center">
                                             <Camera className="w-8 h-8 text-[var(--foreground-secondary)]" />
                                         </div>
                                         <div className="text-center">
                                             <p className="font-bold text-[var(--foreground)]">Añadir imagen</p>
-                                            <p className="text-sm text-[var(--foreground-tertiary)]">Opcional si usas Outfit</p>
+                                            <p className="text-xs text-[var(--foreground-tertiary)] mt-0.5">
+                                                {isFromKloe ? 'Añade una foto para publicar tu look' : 'Opcional si usas Outfit'}
+                                            </p>
                                         </div>
-                                        <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
-                                    </label>
+                                        <div className="flex items-center gap-2.5 w-full max-w-[260px]">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    haptics.tap();
+                                                    setShowCamera(true);
+                                                }}
+                                                className="flex-1 py-2.5 px-4 rounded-full bg-[var(--brand-pink)] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-transform cursor-pointer"
+                                            >
+                                                <Camera className="w-4 h-4" />
+                                                <span>Cámara</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    haptics.tap();
+                                                    galleryInputRef.current?.click();
+                                                }}
+                                                className="flex-1 py-2.5 px-4 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--background-tertiary)] text-[var(--foreground)] text-xs font-bold border border-[var(--border-color)] flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                                            >
+                                                <ImageIcon className="w-4 h-4" />
+                                                <span>Galería</span>
+                                            </button>
+                                        </div>
+                                    </div>
                                 )}
                             </div>
 
-                            {/* Clean Add Image action below frame when outfit is selected without image */}
-                            {selectedOutfit && !realImage && (
-                                <label className="w-full py-3 px-4 rounded-2xl bg-[var(--card-bg)] border border-[var(--border-color)] hover:bg-[var(--background-secondary)] transition-colors flex items-center justify-center gap-2 text-sm font-semibold text-[var(--foreground)] cursor-pointer shadow-sm">
-                                    <Camera className="w-4 h-4 text-[var(--brand-pink)]" />
-                                    <span>Añadir imagen</span>
-                                    <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
-                                </label>
+                            {/* Hidden gallery file input */}
+                            <input
+                                ref={galleryInputRef}
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={handleImageUpload}
+                            />
+
+                            {/* Clean Add Image actions below frame when outfit is selected without image */}
+                            {selectedOutfit && !realImage && !isFromKloe && (
+                                <div className="flex items-center gap-2.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            haptics.tap();
+                                            setShowCamera(true);
+                                        }}
+                                        className="flex-1 py-3 px-4 rounded-full bg-[var(--card-bg)] border border-[var(--border-color)] hover:bg-[var(--background-secondary)] transition-colors flex items-center justify-center gap-2 text-sm font-semibold text-[var(--foreground)] cursor-pointer shadow-sm active:scale-98"
+                                    >
+                                        <Camera className="w-4 h-4 text-[var(--brand-pink)]" />
+                                        <span>Cámara</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            haptics.tap();
+                                            galleryInputRef.current?.click();
+                                        }}
+                                        className="flex-1 py-3 px-4 rounded-full bg-[var(--card-bg)] border border-[var(--border-color)] hover:bg-[var(--background-secondary)] transition-colors flex items-center justify-center gap-2 text-sm font-semibold text-[var(--foreground)] cursor-pointer shadow-sm active:scale-98"
+                                    >
+                                        <ImageIcon className="w-4 h-4 text-[var(--foreground-secondary)]" />
+                                        <span>Galería</span>
+                                    </button>
+                                </div>
                             )}
                         </div>
 
@@ -983,6 +1052,13 @@ export default function CreatePostPage() {
                 )}
 
             </main>
+
+            {/* Floating Live Camera Modal */}
+            <CameraModal
+                isOpen={showCamera}
+                onClose={() => setShowCamera(false)}
+                onCapture={handleCameraCapture}
+            />
         </div>
     );
 }

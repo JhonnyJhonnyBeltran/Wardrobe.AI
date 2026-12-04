@@ -104,23 +104,23 @@ export default function ProductModal({ item, isOpen, onClose, isFavorite = false
                         className="fixed inset-0 bg-black/60 shadow-2xl backdrop-blur-sm z-[6030]"
                     />
 
-                    {/* Modal Content Wrapper - Standardized Bottom Offset matching OutfitDetailModal */}
+                    {/* Modal Content Wrapper - Centered & elevated cleanly */}
                     <motion.div
                         key="product-wrapper"
-                        initial={{ opacity: 0, y: 30 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 30 }}
+                        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.96, y: 12 }}
                         transition={{ 
                             type: 'spring',
                             damping: 28,
                             stiffness: 340,
                         }}
-                        className="fixed inset-0 z-[6040] flex items-end md:items-center justify-center px-3 sm:px-6 pb-[calc(var(--tabbar-height)+8px)] md:pb-0 pointer-events-none"
+                        className="fixed inset-0 z-[6040] flex items-center justify-center px-3 sm:px-6 pt-[max(calc(env(safe-area-inset-top,0px)+12px),16px)] pb-[calc(var(--tabbar-height)+24px)] md:py-6 pointer-events-none"
                     >
                         {/* Modal Content */}
                         <motion.div
                             onClick={(e) => e.stopPropagation()}
-                            className="relative w-full max-w-md max-h-[calc(100dvh-var(--tabbar-height)-16px)] md:max-h-[85vh] bg-[var(--background)] rounded-[32px] md:rounded-[36px] overflow-hidden shadow-2xl flex flex-col border border-[var(--border-color)] pointer-events-auto"
+                            className="relative w-full max-w-md max-h-[calc(100dvh-var(--tabbar-height)-56px)] md:max-h-[85vh] bg-[var(--background)] rounded-[32px] md:rounded-[36px] overflow-hidden shadow-2xl flex flex-col border border-[var(--border-color)] pointer-events-auto"
                         >
                             {/* Top Right Controls (Floating clean icons without circular background) */}
                             <div className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-30 flex items-center gap-2">

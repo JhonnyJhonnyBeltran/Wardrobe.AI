@@ -11,66 +11,157 @@ import { resolveImageUrl } from '@/lib/imageUtils';
 export const dynamic = 'force-dynamic';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://zitsnkacbmkeqnkjasbr.supabase.co';
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || 
-                   process.env.SUPABASE_SERVICE_KEY || 
-                   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_VRuWVE-qd-9QdweTy8GxXA_0rRGx72L';
+const serviceKey =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_SERVICE_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  'sb_publishable_VRuWVE-qd-9QdweTy8GxXA_0rRGx72L';
 
 const adminClient = createAdminClient(supabaseUrl, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-// In-memory cache for live widget snapshots pushed from client
-const widgetMemoryCache = new Map<string, {
+interface WidgetTodayRecord {
   date: string;
-  city: string;
-  temp: number | null;
-  condition: string;
   hasOutfit: boolean;
-  outfit: {
-    id?: string;
-    name: string;
-    image_url: string | null;
-  } | null;
-  updatedAt: number;
-}>();
+  outfitId?: string | null;
+  outfitName?: string | null;
+  outfitImageUrl?: string | null;
+  city?: string | null;
+  tempC?: number | null;
+  condition?: string | null;
+  updatedAt: string;
+}
 
-function makeAbsoluteUrl(url: string | null): string | null {
-  if (!url) return null;
+// Fast in-memory cache backed by persistent Supabase profiles.notification_preferences.widget_today
+const widgetMemoryCache = new Map<string, WidgetTodayRecord>();
+
+function makeAbsoluteUrl(url: string | null | undefined): string | null {
+  if (!url || typeof url !== 'string' || url.trim() === '') return null;
   const trimmed = url.trim();
+  if (trimmed === '/placeholder.png' || trimmed === 'placeholder.png') return null;
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
+
+  const cleanSupabaseUrl = supabaseUrl.replace(/\/+$/, '');
+  if (
+    trimmed.startsWith('clothing/') ||
+    trimmed.startsWith('outfits/') ||
+    trimmed.startsWith('posts/') ||
+    trimmed.startsWith('avatars/') ||
+    trimmed.startsWith('user_avatars/')
+  ) {
+    return `${cleanSupabaseUrl}/storage/v1/object/public/${trimmed}`;
+  }
   return `https://klozet.es${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
 }
 
 /**
- * POST endpoint to cache the latest widget snapshot from the authenticated app.
+ * POST endpoint to persist the latest today's widget snapshot from the authenticated app.
+ * Saves to both in-memory cache AND profiles.notification_preferences.widget_today
+ * so the iOS WidgetKit extension always reads the exact newest outfit for today even across serverless cold starts.
  */
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const userId = body.userId?.trim();
-    if (userId) {
-      widgetMemoryCache.set(userId, {
-        date: body.date || getMadridDayKey(),
-        city: body.city || 'Sevilla',
-        temp: typeof body.tempC === 'number' ? body.tempC : null,
-        condition: body.condition || 'sunny',
-        hasOutfit: Boolean(body.hasOutfit),
-        outfit: body.hasOutfit && (body.outfitName || body.outfitImageUrl) ? {
-          name: body.outfitName || 'Look del día',
-          image_url: makeAbsoluteUrl(body.outfitImageUrl || null),
-        } : null,
-        updatedAt: Date.now(),
-      });
+
+    let authClient: any = null;
+    let authUserId: string | null = null;
+    try {
+      const supabase = await createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        authClient = supabase;
+        authUserId = user.id;
+      }
+    } catch {}
+
+    const targetUserId = authUserId || body.userId?.trim() || null;
+    if (!targetUserId) {
+      return NextResponse.json({ success: false, error: 'Missing userId' }, { status: 400 });
     }
-    return NextResponse.json({ success: true });
+
+    const record: WidgetTodayRecord = {
+      date: body.date || getMadridDayKey(),
+      hasOutfit: Boolean(body.hasOutfit),
+      outfitId: body.hasOutfit ? body.outfitId || null : null,
+      outfitName: body.hasOutfit ? body.outfitName || 'Look de hoy' : null,
+      outfitImageUrl: body.hasOutfit ? makeAbsoluteUrl(body.outfitImageUrl) : null,
+      city: body.city || null,
+      tempC: typeof body.tempC === 'number' ? body.tempC : null,
+      condition: body.condition || null,
+      updatedAt: new Date().toISOString(),
+    };
+
+    widgetMemoryCache.set(targetUserId, record);
+
+    // Persist in profiles.notification_preferences.widget_today using authenticated client (or admin client)
+    const dbClient = authClient && authUserId === targetUserId ? authClient : adminClient;
+    try {
+      const { data: currentProfile } = await dbClient
+        .from('profiles')
+        .select('notification_preferences')
+        .eq('id', targetUserId)
+        .maybeSingle();
+
+      const existingPrefs =
+        currentProfile?.notification_preferences && typeof currentProfile.notification_preferences === 'object'
+          ? currentProfile.notification_preferences
+          : {};
+
+      await dbClient
+        .from('profiles')
+        .update({
+          notification_preferences: {
+            ...existingPrefs,
+            widget_today: record,
+          },
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', targetUserId);
+    } catch (persistErr) {
+      console.warn('[WidgetTodayAPI] Could not persist widget_today in profile:', persistErr);
+    }
+
+    return NextResponse.json({ success: true, record });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err?.message }, { status: 400 });
   }
 }
 
+async function resolveOutfitImageById(outfitId: string): Promise<{ name: string; image_url: string | null } | null> {
+  try {
+    const { data: outfit } = await adminClient
+      .from('outfits')
+      .select(`
+        id,
+        name,
+        image_url,
+        outfit_items (
+          clothing_item:clothing_items (image_url)
+        )
+      `)
+      .eq('id', outfitId)
+      .maybeSingle();
+
+    if (!outfit) return null;
+    const rawImg =
+      (outfit as any).image_url ||
+      ((outfit as any).outfit_items || []).find((oi: any) => oi?.clothing_item?.image_url)?.clothing_item?.image_url ||
+      null;
+    return {
+      name: (outfit as any).name || 'Look de hoy',
+      image_url: makeAbsoluteUrl(resolveImageUrl(rawImg)),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Widget Feed Endpoint for Apple WidgetKit Extension (Square & Medium) and Web Preview.
- * Returns today's temperature, weather condition, location, and today's planned outfit.
+ * Returns today's temperature, weather condition, location, and today's newest planned outfit.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -98,23 +189,19 @@ export async function GET(req: NextRequest) {
 
     const weatherPromise = resolveWeatherByCityName(cityToFetch).catch(() => null);
 
-    let todayOutfit: any = null;
+    let todayOutfit: {
+      id?: string;
+      name: string;
+      image_url: string | null;
+      items?: any[];
+      outfit_items?: any[];
+    } | null = null;
 
-    // Resolve target user: authenticated user cookie, query param userId, or latest active entry
     const targetUserId = req.nextUrl.searchParams.get('userId')?.trim() || authUserId;
 
-    // Check memory cache first
-    if (targetUserId && widgetMemoryCache.has(targetUserId)) {
-      const cached = widgetMemoryCache.get(targetUserId)!;
-      if (cached.hasOutfit && cached.outfit) {
-        todayOutfit = cached.outfit;
-      }
-    }
-
-    if (!todayOutfit) {
-      // Query calendar_outfits with authClient (if session available) or adminClient
-      const dbClient = (authClient && targetUserId === authUserId) ? authClient : adminClient;
-
+    // 1. Query calendar_outfits directly (newest assignment first)
+    const dbClient = authClient && targetUserId === authUserId ? authClient : adminClient;
+    try {
       let calendarQuery = dbClient
         .from('calendar_outfits')
         .select(`
@@ -152,45 +239,7 @@ export async function GET(req: NextRequest) {
         .order('created_at', { ascending: false })
         .limit(1);
 
-      let chosenRow = rows?.[0];
-
-      if (!chosenRow && !targetUserId) {
-        const { data: latestRows } = await adminClient
-          .from('calendar_outfits')
-          .select(`
-            id,
-            date,
-            user_id,
-            created_at,
-            outfits (
-              id,
-              name,
-              image_url,
-              outfit_items (
-                position_x,
-                position_y,
-                scale,
-                rotation,
-                layer_order,
-                clothing_item:clothing_items (
-                  id,
-                  name,
-                  category,
-                  color,
-                  image_url
-                )
-              )
-            )
-          `)
-          .order('created_at', { ascending: false })
-          .limit(1);
-
-        if (latestRows && latestRows.length > 0) {
-          chosenRow = latestRows[0];
-        }
-      }
-
-      const first = chosenRow?.outfits as any;
+      const first = rows?.[0]?.outfits as any;
       if (first) {
         const mappedItems = (first.outfit_items || [])
           .filter((oi: any) => oi.clothing_item)
@@ -205,15 +254,79 @@ export async function GET(req: NextRequest) {
             layer_order: oi.layer_order,
           }));
 
-        const rawImageUrl = first.image_url || mappedItems[0]?.image_url || null;
-        const bestImageUrl = rawImageUrl ? makeAbsoluteUrl(resolveImageUrl(rawImageUrl)) : null;
+        const rawImageUrl =
+          first.image_url || mappedItems.find((m: any) => m.image_url)?.image_url || null;
 
         todayOutfit = {
           id: first.id,
-          name: first.name || 'Look del día',
-          image_url: bestImageUrl,
+          name: first.name || 'Look de hoy',
+          image_url: makeAbsoluteUrl(resolveImageUrl(rawImageUrl)),
           items: mappedItems,
           outfit_items: mappedItems,
+        };
+      }
+    } catch (calErr) {
+      console.warn('[WidgetTodayAPI] calendar_outfits query notice:', calErr);
+    }
+
+    // 2. Persistent profile snapshot fallback (works even without SUPABASE_SERVICE_ROLE_KEY or App Group)
+    if (!todayOutfit) {
+      let matchedRecord: WidgetTodayRecord | null = null;
+
+      if (targetUserId) {
+        const mem = widgetMemoryCache.get(targetUserId);
+        if (mem && candidateDates.includes(mem.date)) {
+          matchedRecord = mem;
+        }
+        if (!matchedRecord) {
+          const { data: prof } = await adminClient
+            .from('profiles')
+            .select('notification_preferences')
+            .eq('id', targetUserId)
+            .maybeSingle();
+
+          const wt = (prof as any)?.notification_preferences?.widget_today as WidgetTodayRecord | undefined;
+          if (wt && candidateDates.includes(wt.date)) {
+            matchedRecord = wt;
+          }
+        }
+      } else {
+        // iOS Widget extension without App Group userId: pick latest synced profile for today
+        const { data: recentProfiles } = await adminClient
+          .from('profiles')
+          .select('id, notification_preferences, updated_at')
+          .not('notification_preferences->widget_today', 'is', null)
+          .order('updated_at', { ascending: false })
+          .limit(10);
+
+        if (Array.isArray(recentProfiles)) {
+          const todayRecords = recentProfiles
+            .map((p: any) => p?.notification_preferences?.widget_today as WidgetTodayRecord | undefined)
+            .filter((wt): wt is WidgetTodayRecord => Boolean(wt && candidateDates.includes(wt.date)))
+            .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+
+          if (todayRecords.length > 0) {
+            matchedRecord = todayRecords[0];
+          }
+        }
+      }
+
+      if (matchedRecord && matchedRecord.hasOutfit) {
+        let imgUrl = makeAbsoluteUrl(matchedRecord.outfitImageUrl);
+        let name = matchedRecord.outfitName || 'Look de hoy';
+
+        if (!imgUrl && matchedRecord.outfitId) {
+          const enriched = await resolveOutfitImageById(matchedRecord.outfitId);
+          if (enriched) {
+            name = enriched.name || name;
+            imgUrl = enriched.image_url;
+          }
+        }
+
+        todayOutfit = {
+          id: matchedRecord.outfitId || undefined,
+          name,
+          image_url: imgUrl,
         };
       }
     }

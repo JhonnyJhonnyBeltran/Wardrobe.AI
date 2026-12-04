@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, User, Check, AlertCircle, Loader2, Ruler, Eye, Palette } from 'lucide-react';
+import { X, Check, AlertCircle, Loader2, Ruler, Eye, Palette, Edit2, ArrowLeft, User } from 'lucide-react';
 import { useUser } from '@/store/userStore';
+import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 
 interface AvatarCalibrationModalProps {
   isOpen: boolean;
@@ -54,12 +56,20 @@ export const HAIR_COLOR_OPTIONS = [
   { id: 'otro', label: 'Otro / Fantasía', swatch: '#FF66C4' },
 ];
 
+const GENDER_LABELS: Record<'woman' | 'man' | 'other', string> = {
+  woman: 'Chica',
+  man: 'Chico',
+  other: 'Unisex',
+};
+
 export default function AvatarCalibrationModal({
   isOpen,
   onClose,
   onCalibrationComplete,
 }: AvatarCalibrationModalProps) {
   const { user, setUser, refreshProfile } = useUser();
+  const [mounted, setMounted] = useState(false);
+  const [viewMode, setViewMode] = useState<'summary' | 'edit'>('summary');
 
   const [gender, setGender] = useState<'woman' | 'man' | 'other'>('woman');
   const [height, setHeight] = useState<number>(170);
@@ -69,14 +79,21 @@ export default function AvatarCalibrationModal({
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useBodyScrollLock(isOpen);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const cacheKey = user?.id ? `wardrobe_physical_profile_${user.id}` : null;
 
   useEffect(() => {
     if (!isOpen) return;
 
-    // 1. Hydrate from userStore first
+    setViewMode('summary');
+    setErrorMsg(null);
+
     const initialGender =
       user?.gender === 'man' || (user?.gender as any) === 'men'
         ? 'man'
@@ -90,7 +107,6 @@ export default function AvatarCalibrationModal({
     if (user?.eyeColor) setEyeColor(user.eyeColor);
     if (user?.hairColor) setHairColor(user.hairColor);
 
-    // 2. Hydrate from localStorage cache if available
     if (cacheKey) {
       try {
         const cached = localStorage.getItem(cacheKey);
@@ -105,7 +121,6 @@ export default function AvatarCalibrationModal({
       } catch {}
     }
 
-    // 3. Fetch latest from API
     const fetchProfile = async () => {
       try {
         const res = await fetch('/api/user/avatar-calibration');
@@ -128,7 +143,6 @@ export default function AvatarCalibrationModal({
 
   const currentBodyOptions = BODY_TYPES_BY_GENDER[gender] || BODY_TYPES_BY_GENDER.woman;
 
-  // Ensure valid bodyType when switching gender
   useEffect(() => {
     const validIds = currentBodyOptions.map((o) => o.id);
     if (!validIds.includes(bodyType)) {
@@ -136,10 +150,13 @@ export default function AvatarCalibrationModal({
     }
   }, [gender]);
 
+  const selectedBodyOption = currentBodyOptions.find((o) => o.id === bodyType) || currentBodyOptions[0];
+  const selectedEyeOption = EYE_COLOR_OPTIONS.find((e) => e.id === eyeColor) || EYE_COLOR_OPTIONS[0];
+  const selectedHairOption = HAIR_COLOR_OPTIONS.find((h) => h.id === hairColor) || HAIR_COLOR_OPTIONS[0];
+
   const handleSave = async () => {
     setSaving(true);
     setErrorMsg(null);
-    setSuccessMsg(null);
 
     try {
       const payload = {
@@ -181,14 +198,11 @@ export default function AvatarCalibrationModal({
 
       await refreshProfile();
 
-      setSuccessMsg('Perfil físico actualizado');
       if (onCalibrationComplete) {
         onCalibrationComplete();
+      } else {
+        setViewMode('summary');
       }
-      setTimeout(() => {
-        setSuccessMsg(null);
-        onClose();
-      }, 600);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error al guardar tu perfil');
     } finally {
@@ -196,245 +210,345 @@ export default function AvatarCalibrationModal({
     }
   };
 
-  if (!isOpen) return null;
+  if (!mounted || !isOpen) return null;
 
-  return (
+  return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 pt-[max(env(safe-area-inset-top,0px),1rem)] pb-[max(env(safe-area-inset-bottom,0px),1rem)]">
+      <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 pt-[max(calc(env(safe-area-inset-top,0px)+16px),20px)] pb-[max(calc(env(safe-area-inset-bottom,0px)+16px),20px)]">
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="absolute inset-0 bg-black/70 backdrop-blur-md"
+          transition={{ duration: 0.18 }}
+          className="absolute inset-0 bg-black/65 backdrop-blur-md"
           onClick={onClose}
         />
 
         {/* Modal Window */}
         <motion.div
-          initial={{ scale: 0.94, opacity: 0, y: 16 }}
+          initial={{ scale: 0.94, opacity: 0, y: 12 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
-          exit={{ scale: 0.94, opacity: 0, y: 16 }}
-          transition={{ type: 'spring', damping: 26, stiffness: 320 }}
-          className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[var(--background)] rounded-[2rem] shadow-2xl border border-[var(--border-color)] p-6 z-10 no-scrollbar"
+          exit={{ scale: 0.94, opacity: 0, y: 12 }}
+          transition={{ type: 'spring', damping: 28, stiffness: 360 }}
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-lg max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-40px)] bg-[var(--background)] rounded-[32px] shadow-2xl border border-[var(--border-color)] z-10 flex flex-col overflow-hidden"
         >
-          {/* Close Button */}
-          <button
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="absolute top-5 right-5 w-9 h-9 rounded-full flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--background-secondary)] transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-
-          {/* Header */}
-          <div className="mb-6 pr-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] text-xs font-semibold mb-2.5">
-              <User className="w-3.5 h-3.5" />
-              <span>Perfil Físico para Kloe</span>
-            </div>
-            <h2 className="text-2xl font-bold text-[var(--foreground)] tracking-tight">
-              Dinos cómo eres
-            </h2>
-            <p className="text-xs text-[var(--foreground-secondary)] mt-1 leading-relaxed">
-              Sin fotos faciales ni biometría. Kloe usa estos datos para acertar con los cortes, tiros, proporciones y colores que mejor te sientan.
-            </p>
-          </div>
-
-          {errorMsg && (
-            <div className="mb-4 p-3 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {successMsg && (
-            <div className="mb-4 p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-xs flex items-center gap-2">
-              <Check className="w-4 h-4 shrink-0" />
-              <span>{successMsg}</span>
-            </div>
-          )}
-
-          <div className="space-y-6">
-            {/* 1. Chica / Chico / Unisex */}
-            <div>
-              <label className="block text-xs font-semibold text-[var(--foreground-secondary)] mb-2">
-                1. ¿Cómo te defines?
-              </label>
-              <div className="grid grid-cols-3 gap-2.5">
-                {[
-                  { id: 'woman', label: 'Chica' },
-                  { id: 'man', label: 'Chico' },
-                  { id: 'other', label: 'Unisex' },
-                ].map((g) => {
-                  const active = gender === g.id;
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => setGender(g.id as 'woman' | 'man' | 'other')}
-                      className={`py-3 px-4 rounded-2xl text-sm font-semibold transition-all cursor-pointer border ${
-                        active
-                          ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)] shadow-sm'
-                          : 'bg-[var(--background-secondary)] text-[var(--foreground)] border-[var(--border-color)] hover:border-[var(--foreground-tertiary)]'
-                      }`}
-                    >
-                      {g.label}
-                    </button>
-                  );
-                })}
-              </div>
+          {/* Sticky Header (No decorative pill) */}
+          <div className="shrink-0 flex items-center justify-between px-6 pt-5 pb-4 border-b border-[var(--border-color)]/70">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {viewMode === 'edit' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setViewMode('summary');
+                  }}
+                  aria-label="Volver al resumen"
+                  className="w-9 h-9 -ml-2 rounded-full flex items-center justify-center text-[var(--foreground)] hover:bg-[var(--background-secondary)] active:scale-90 transition-all cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+              )}
+              <h2 className="text-xl font-bold text-[var(--foreground)] tracking-tight truncate">
+                {viewMode === 'summary' ? 'Tu perfil físico' : 'Editar perfil físico'}
+              </h2>
             </div>
 
-            {/* 2. Altura (cm) */}
-            <div className="p-4 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)]">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-[var(--foreground-secondary)] flex items-center gap-1.5">
-                  <Ruler className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                  2. Tu altura
-                </span>
-                <span className="text-xl font-bold text-[var(--foreground)] font-display">
-                  {height} <span className="text-xs font-normal text-[var(--foreground-secondary)]">cm</span>
-                </span>
-              </div>
-              <input
-                type="range"
-                min={145}
-                max={210}
-                step={1}
-                value={height}
-                onChange={(e) => setHeight(Number(e.target.value))}
-                className="w-full accent-[var(--brand-pink)] cursor-pointer h-2 rounded-lg"
-              />
-              <div className="flex justify-between text-[11px] text-[var(--foreground-tertiary)] mt-1">
-                <span>145 cm</span>
-                <span>175 cm</span>
-                <span>210 cm</span>
-              </div>
-            </div>
-
-            {/* 3. Tipo de cuerpo */}
-            <div>
-              <label className="block text-xs font-semibold text-[var(--foreground-secondary)] mb-2">
-                3. Tipo de cuerpo y proporciones
-              </label>
-              <div className="space-y-2">
-                {currentBodyOptions.map((opt) => {
-                  const active = bodyType === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setBodyType(opt.id)}
-                      className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
-                        active
-                          ? 'bg-[var(--brand-pink)]/10 border-[var(--brand-pink)] text-[var(--foreground)]'
-                          : 'bg-[var(--background-secondary)] border-[var(--border-color)] text-[var(--foreground)] hover:border-[var(--foreground-tertiary)]'
-                      }`}
-                    >
-                      <div>
-                        <div className="text-sm font-semibold">{opt.label}</div>
-                        <div className="text-xs text-[var(--foreground-secondary)] mt-0.5">{opt.desc}</div>
-                      </div>
-                      <div
-                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
-                          active
-                            ? 'bg-[var(--brand-pink)] border-[var(--brand-pink)] text-white'
-                            : 'border-[var(--border-color)]'
-                        }`}
-                      >
-                        {active && <Check className="w-3 h-3 stroke-[3]" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 4. Color de ojos */}
-            <div>
-              <label className="block text-xs font-semibold text-[var(--foreground-secondary)] mb-2 flex items-center gap-1.5">
-                <Eye className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                4. Color de ojos
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {EYE_COLOR_OPTIONS.map((eye) => {
-                  const active = eyeColor === eye.id;
-                  return (
-                    <button
-                      key={eye.id}
-                      type="button"
-                      onClick={() => setEyeColor(eye.id)}
-                      className={`px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-2 border transition-all cursor-pointer ${
-                        active
-                          ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)] shadow-sm'
-                          : 'bg-[var(--background-secondary)] text-[var(--foreground)] border-[var(--border-color)] hover:border-[var(--foreground-tertiary)]'
-                      }`}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full border border-black/20 shrink-0"
-                        style={{ backgroundColor: eye.swatch }}
-                      />
-                      <span>{eye.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 5. Color de pelo */}
-            <div>
-              <label className="block text-xs font-semibold text-[var(--foreground-secondary)] mb-2 flex items-center gap-1.5">
-                <Palette className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                5. Color de pelo
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {HAIR_COLOR_OPTIONS.map((hair) => {
-                  const active = hairColor === hair.id;
-                  return (
-                    <button
-                      key={hair.id}
-                      type="button"
-                      onClick={() => setHairColor(hair.id)}
-                      className={`px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-2 border transition-all cursor-pointer ${
-                        active
-                          ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)] shadow-sm'
-                          : 'bg-[var(--background-secondary)] text-[var(--foreground)] border-[var(--border-color)] hover:border-[var(--foreground-tertiary)]'
-                      }`}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full border border-black/20 shrink-0"
-                        style={{ backgroundColor: hair.swatch }}
-                      />
-                      <span>{hair.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Footer Action Buttons */}
-          <div className="flex gap-3 mt-7">
             <button
               type="button"
               onClick={onClose}
-              className="py-3.5 px-5 rounded-full bg-[var(--background-secondary)] text-[var(--foreground-secondary)] hover:text-[var(--foreground)] text-xs font-semibold transition-colors cursor-pointer"
+              aria-label="Cerrar"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--background-secondary)] active:scale-90 transition-all cursor-pointer shrink-0"
             >
-              Cancelar
+              <X className="w-5 h-5" />
             </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSave}
-              className="flex-1 py-3.5 rounded-full bg-[var(--brand-pink)] text-white font-bold text-sm hover:opacity-95 transition-all shadow-md active:scale-98 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-              <span>Guardar cómo soy</span>
-            </button>
+          </div>
+
+          {/* Scrollable Content */}
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 no-scrollbar">
+            {errorMsg && (
+              <div className="mb-4 p-3 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {viewMode === 'summary' ? (
+              <div className="space-y-3">
+                {/* 2-col Grid: Género + Altura */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)]/70">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--foreground-tertiary)] mb-1">
+                      <User className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
+                      <span>Perfil</span>
+                    </div>
+                    <p className="text-sm font-bold text-[var(--foreground)]">
+                      {GENDER_LABELS[gender]}
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)]/70">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--foreground-tertiary)] mb-1">
+                      <Ruler className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
+                      <span>Altura</span>
+                    </div>
+                    <p className="text-sm font-bold text-[var(--foreground)] tabular-nums">
+                      {height} cm
+                    </p>
+                  </div>
+                </div>
+
+                {/* Tipo de cuerpo */}
+                <div className="p-4 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)]/70">
+                  <p className="text-[11px] font-medium text-[var(--foreground-tertiary)] mb-1">
+                    Tipo de cuerpo y proporciones
+                  </p>
+                  <p className="text-sm font-bold text-[var(--foreground)]">
+                    {selectedBodyOption?.label}
+                  </p>
+                  {selectedBodyOption?.desc && (
+                    <p className="text-xs text-[var(--foreground-secondary)] mt-0.5 leading-relaxed">
+                      {selectedBodyOption.desc}
+                    </p>
+                  )}
+                </div>
+
+                {/* 2-col Grid: Ojos + Pelo */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)]/70">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--foreground-tertiary)] mb-1.5">
+                      <Eye className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
+                      <span>Ojos</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                        style={{ backgroundColor: selectedEyeOption?.swatch }}
+                      />
+                      <span className="text-sm font-bold text-[var(--foreground)] truncate">
+                        {selectedEyeOption?.label}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)]/70">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--foreground-tertiary)] mb-1.5">
+                      <Palette className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
+                      <span>Pelo</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                        style={{ backgroundColor: selectedHairOption?.swatch }}
+                      />
+                      <span className="text-sm font-bold text-[var(--foreground)] truncate">
+                        {selectedHairOption?.label}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {/* 1. Chica / Chico / Unisex */}
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--foreground-secondary)] mb-2">
+                    1. ¿Cómo te defines?
+                  </label>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {[
+                      { id: 'woman', label: 'Chica' },
+                      { id: 'man', label: 'Chico' },
+                      { id: 'other', label: 'Unisex' },
+                    ].map((g) => {
+                      const active = gender === g.id;
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => setGender(g.id as 'woman' | 'man' | 'other')}
+                          className={`py-3 px-4 rounded-2xl text-sm font-semibold transition-all cursor-pointer border ${
+                            active
+                              ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)] shadow-sm'
+                              : 'bg-[var(--background-secondary)] text-[var(--foreground)] border-[var(--border-color)] hover:border-[var(--foreground-tertiary)]'
+                          }`}
+                        >
+                          {g.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 2. Altura (cm) */}
+                <div className="p-4 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)]">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-semibold text-[var(--foreground-secondary)] flex items-center gap-1.5">
+                      <Ruler className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
+                      2. Tu altura
+                    </span>
+                    <span className="text-xl font-bold text-[var(--foreground)] font-display tabular-nums">
+                      {height} <span className="text-xs font-normal text-[var(--foreground-secondary)]">cm</span>
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={145}
+                    max={210}
+                    step={1}
+                    value={height}
+                    onChange={(e) => setHeight(Number(e.target.value))}
+                    className="w-full accent-[var(--brand-pink)] cursor-pointer h-2 rounded-lg"
+                  />
+                  <div className="flex justify-between text-[11px] text-[var(--foreground-tertiary)] mt-1">
+                    <span>145 cm</span>
+                    <span>175 cm</span>
+                    <span>210 cm</span>
+                  </div>
+                </div>
+
+                {/* 3. Tipo de cuerpo */}
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--foreground-secondary)] mb-2">
+                    3. Tipo de cuerpo y proporciones
+                  </label>
+                  <div className="space-y-2">
+                    {currentBodyOptions.map((opt) => {
+                      const active = bodyType === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setBodyType(opt.id)}
+                          className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                            active
+                              ? 'bg-[var(--brand-pink)]/10 border-[var(--brand-pink)] text-[var(--foreground)]'
+                              : 'bg-[var(--background-secondary)] border-[var(--border-color)] text-[var(--foreground)] hover:border-[var(--foreground-tertiary)]'
+                          }`}
+                        >
+                          <div>
+                            <div className="text-sm font-semibold">{opt.label}</div>
+                            <div className="text-xs text-[var(--foreground-secondary)] mt-0.5">{opt.desc}</div>
+                          </div>
+                          <div
+                            className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
+                              active
+                                ? 'bg-[var(--brand-pink)] border-[var(--brand-pink)] text-white'
+                                : 'border-[var(--border-color)]'
+                            }`}
+                          >
+                            {active && <Check className="w-3 h-3 stroke-[3]" />}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 4. Color de ojos */}
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--foreground-secondary)] mb-2 flex items-center gap-1.5">
+                    <Eye className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
+                    4. Color de ojos
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {EYE_COLOR_OPTIONS.map((eye) => {
+                      const active = eyeColor === eye.id;
+                      return (
+                        <button
+                          key={eye.id}
+                          type="button"
+                          onClick={() => setEyeColor(eye.id)}
+                          className={`px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-2 border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)] shadow-sm'
+                              : 'bg-[var(--background-secondary)] text-[var(--foreground)] border-[var(--border-color)] hover:border-[var(--foreground-tertiary)]'
+                          }`}
+                        >
+                          <span
+                            className="w-3 h-3 rounded-full border border-black/20 shrink-0"
+                            style={{ backgroundColor: eye.swatch }}
+                          />
+                          <span>{eye.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 5. Color de pelo */}
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--foreground-secondary)] mb-2 flex items-center gap-1.5">
+                    <Palette className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
+                    5. Color de pelo
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {HAIR_COLOR_OPTIONS.map((hair) => {
+                      const active = hairColor === hair.id;
+                      return (
+                        <button
+                          key={hair.id}
+                          type="button"
+                          onClick={() => setHairColor(hair.id)}
+                          className={`px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-2 border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)] shadow-sm'
+                              : 'bg-[var(--background-secondary)] text-[var(--foreground)] border-[var(--border-color)] hover:border-[var(--foreground-tertiary)]'
+                          }`}
+                        >
+                          <span
+                            className="w-3 h-3 rounded-full border border-black/20 shrink-0"
+                            style={{ backgroundColor: hair.swatch }}
+                          />
+                          <span>{hair.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Sticky Footer */}
+          <div className="shrink-0 px-6 py-4 border-t border-[var(--border-color)]/70 bg-[var(--background)] flex gap-3">
+            {viewMode === 'summary' ? (
+              <button
+                type="button"
+                onClick={() => setViewMode('edit')}
+                className="w-full py-3.5 rounded-full bg-[var(--foreground)] text-[var(--background)] font-bold text-sm hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Edit2 className="w-4 h-4" />
+                <span>Editar</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setViewMode('summary');
+                  }}
+                  className="py-3.5 px-5 rounded-full bg-[var(--background-secondary)] text-[var(--foreground-secondary)] hover:text-[var(--foreground)] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSave}
+                  className="flex-1 py-3.5 rounded-full bg-[var(--brand-pink)] text-white font-bold text-sm hover:opacity-95 transition-all shadow-md active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  <span>Guardar cambios</span>
+                </button>
+              </>
+            )}
           </div>
         </motion.div>
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

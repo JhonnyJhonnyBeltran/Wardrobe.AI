@@ -809,10 +809,11 @@ export default function ExportStoryModal({
             </div>
           </div>
 
-          {/* Action Bar: Descargar HD + Copiar Sticker (Strava style for pasting into Instagram Stories) */}
+          {/* Action Bar: Desktop (Descargar + Copiar + Compartir) / Mobile (Solo Más opciones para compartir) */}
           <div className="p-4 sm:p-5 border-t border-[var(--border-color)]/60 bg-[var(--card-bg)] flex flex-col gap-2.5 flex-shrink-0">
-            <div className="flex items-center gap-2.5">
-              {/* 1. Descargar HD Button */}
+            {/* Desktop Action Row */}
+            <div className="hidden md:flex items-center gap-2.5">
+              {/* 1. Descargar HD Button (Desktop only) */}
               <button
                 type="button"
                 onClick={handleDownload}
@@ -834,7 +835,7 @@ export default function ExportStoryModal({
                 )}
               </button>
 
-              {/* 2. Copiar Sticker HD Button (Strava-style clipboard image copy for Instagram) */}
+              {/* 2. Copiar Sticker HD Button (Desktop) */}
               <button
                 type="button"
                 onClick={handleCopySticker}
@@ -862,15 +863,17 @@ export default function ExportStoryModal({
               </button>
             </div>
 
-            {/* Native Share fallback row */}
+            {/* Native Share button: Primary pink on mobile (no download button on mobile), subtle secondary on desktop */}
             <button
               type="button"
               onClick={handleNativeShare}
               disabled={activeAction !== null}
-              className="w-full py-2.5 px-4 rounded-full text-xs font-semibold bg-[var(--background-secondary)]/60 hover:bg-[var(--background-secondary)] text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 disabled:opacity-50"
+              className="w-full py-3 md:py-2.5 px-4 rounded-full text-sm md:text-xs font-bold md:font-semibold bg-[var(--brand-pink)] md:bg-[var(--background-secondary)]/60 md:hover:bg-[var(--background-secondary)] text-white md:text-[var(--foreground-secondary)] md:hover:text-[var(--foreground)] shadow-md shadow-[var(--brand-pink)]/25 md:shadow-none transition-all flex items-center justify-center gap-2 md:gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
             >
-              <Share className="w-3.5 h-3.5" strokeWidth={2.2} />
-              <span>Más opciones para compartir</span>
+              <Share className="w-4 h-4 md:w-3.5 md:h-3.5" strokeWidth={2.2} />
+              <span>
+                {activeAction === 'share' ? 'Generando...' : 'Más opciones para compartir'}
+              </span>
             </button>
           </div>
         </motion.div>

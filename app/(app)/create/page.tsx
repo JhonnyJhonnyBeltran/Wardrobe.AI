@@ -613,6 +613,21 @@ function CreateOutfitContent() {
                             date: scheduledDate
                         }, { onConflict: 'user_id,date,outfit_id' });
 
+                        const now = new Date();
+                        const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                        if (scheduledDate === todayLocal) {
+                            const { syncNativeWidget } = await import('@/lib/widgets/syncWidget');
+                            const firstItemImg = flatItems.find((it) => it.imageUrl || (it as any).image_url);
+                            syncNativeWidget({
+                                userId: user.id,
+                                hasOutfit: true,
+                                outfitId: savedOutfitId,
+                                outfitName,
+                                outfitImageUrl: publicImageUrl || firstItemImg?.imageUrl || (firstItemImg as any)?.image_url || null,
+                                date: todayLocal,
+                            });
+                        }
+
                         useTourStore.getState().markStepComplete('schedule_outfit', '¡Has planificado tu outfit en el calendario!', true);
                     } catch (calErr) {
                         console.warn('Could not sync calendar_outfits:', calErr);
@@ -628,7 +643,6 @@ function CreateOutfitContent() {
             }
 
             try { haptics.success(); } catch {}
-            toast.success(outfitId ? 'Outfit actualizado' : 'Outfit guardado en tu armario');
 
             // Redirigir directamente al armario en la sección de outfits
             const rTo = searchParams.get('returnTo');

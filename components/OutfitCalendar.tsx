@@ -164,6 +164,7 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
       syncNativeWidget({
         userId: user.id,
         hasOutfit: Boolean(activeLook),
+        outfitId: activeLook?.id || null,
         outfitName: activeLook?.name || null,
         outfitImageUrl: activeImg,
         date: todayStr,

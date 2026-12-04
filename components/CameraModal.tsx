@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, RefreshCw, AlertCircle } from 'lucide-react';
 import { triggerHaptic } from '@/lib/haptic';
+import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 
 interface CameraModalProps {
   isOpen: boolean;
@@ -14,13 +16,30 @@ interface CameraModalProps {
 export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const readyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [mounted, setMounted] = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const [isVideoReady, setIsVideoReady] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isFlashing, setIsFlashing] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
 
+  useBodyScrollLock(isOpen);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const clearReadyTimer = useCallback(() => {
+    if (readyTimerRef.current) {
+      clearTimeout(readyTimerRef.current);
+      readyTimerRef.current = null;
+    }
+  }, []);
+
   const stopStream = useCallback(() => {
+    clearReadyTimer();
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -28,64 +47,96 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-  }, []);
+    setIsVideoReady(false);
+  }, [clearReadyTimer]);
 
-  const startCamera = useCallback(async (mode: 'environment' | 'user') => {
-    stopStream();
-    setErrorMessage(null);
+  const scheduleReveal = useCallback(() => {
+    clearReadyTimer();
+    // Hold black curtain briefly (~650ms) after playback starts so iOS WKWebView
+    // finishes expanding the native video layer to 100% full modal size before revealing.
+    readyTimerRef.current = setTimeout(() => {
+      setIsVideoReady(true);
+    }, 650);
+  }, [clearReadyTimer]);
 
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setHasPermission(false);
-      setErrorMessage('La cámara no está disponible en este dispositivo o navegador.');
-      return;
-    }
-
-    try {
-      const constraints: MediaStreamConstraints = {
-        audio: false,
-        video: {
-          facingMode: { ideal: mode },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-        },
-      };
-
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+  const attachStreamToVideo = useCallback(
+    async (stream: MediaStream) => {
       streamRef.current = stream;
+      const video = videoRef.current;
+      if (!video) return;
 
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-      setHasPermission(true);
-    } catch (err: any) {
-      console.warn('[CameraModal] Error starting camera:', err);
-      // Fallback try without exact dimensions
-      try {
-        const fallbackStream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: mode },
-        });
-        streamRef.current = fallbackStream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = fallbackStream;
-          await videoRef.current.play();
+      video.srcObject = stream;
+      await new Promise<void>((resolve) => {
+        if (video.readyState >= 1 && video.videoWidth > 0) {
+          resolve();
+          return;
         }
-        setHasPermission(true);
-      } catch (fallbackErr: any) {
-        setHasPermission(false);
-        setErrorMessage(
-          fallbackErr.name === 'NotAllowedError' || fallbackErr.name === 'PermissionDeniedError'
-            ? 'Permiso de cámara denegado. Permite el acceso a la cámara en los ajustes de tu dispositivo.'
-            : 'No se pudo iniciar la cámara.'
-        );
-      }
-    }
-  }, [stopStream]);
+        const onMeta = () => {
+          video.removeEventListener('loadedmetadata', onMeta);
+          resolve();
+        };
+        video.addEventListener('loadedmetadata', onMeta, { once: true });
+        setTimeout(resolve, 900);
+      });
 
-  // Handle open/close lifecycle
+      try {
+        await video.play();
+      } catch {}
+
+      setHasPermission(true);
+      scheduleReveal();
+    },
+    [scheduleReveal]
+  );
+
+  const startCamera = useCallback(
+    async (mode: 'environment' | 'user') => {
+      stopStream();
+      setErrorMessage(null);
+      setHasPermission(null);
+      setIsVideoReady(false);
+
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        setHasPermission(false);
+        setErrorMessage('La cámara no está disponible en este dispositivo o navegador.');
+        return;
+      }
+
+      try {
+        const constraints: MediaStreamConstraints = {
+          audio: false,
+          video: {
+            facingMode: { ideal: mode },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
+        };
+
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        await attachStreamToVideo(stream);
+      } catch (err: any) {
+        console.warn('[CameraModal] Error starting camera:', err);
+        try {
+          const fallbackStream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: { facingMode: mode },
+          });
+          await attachStreamToVideo(fallbackStream);
+        } catch (fallbackErr: any) {
+          setHasPermission(false);
+          setErrorMessage(
+            fallbackErr.name === 'NotAllowedError' || fallbackErr.name === 'PermissionDeniedError'
+              ? 'Permiso de cámara denegado. Permite el acceso a la cámara en los ajustes de tu dispositivo.'
+              : 'No se pudo iniciar la cámara.'
+          );
+        }
+      }
+    },
+    [stopStream, attachStreamToVideo]
+  );
+
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && mounted) {
       startCamera(facingMode);
     } else {
       stopStream();
@@ -93,9 +144,8 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
     return () => {
       stopStream();
     };
-  }, [isOpen, facingMode, startCamera, stopStream]);
+  }, [isOpen, mounted, facingMode, startCamera, stopStream]);
 
-  // Flip camera
   const handleFlip = (e: React.MouseEvent) => {
     e.stopPropagation();
     try {
@@ -104,10 +154,9 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
     setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'));
   };
 
-  // Capture photo
   const handleCapture = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isCapturing || !videoRef.current || !streamRef.current) return;
+    if (isCapturing || !isVideoReady || !videoRef.current || !streamRef.current) return;
 
     try {
       setIsCapturing(true);
@@ -129,7 +178,6 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
 
       if (!ctx) throw new Error('Could not create canvas context');
 
-      // If user camera, mirror horizontally for natural feel
       if (facingMode === 'user') {
         ctx.translate(width, 0);
         ctx.scale(-1, 1);
@@ -140,7 +188,7 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
       canvas.toBlob(
         (blob) => {
           if (blob) {
-            const fileName = `prenda_${Date.now()}.jpg`;
+            const fileName = `foto_${Date.now()}.jpg`;
             const file = new File([blob], fileName, { type: 'image/jpeg' });
             stopStream();
             onCapture(file);
@@ -157,27 +205,29 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
     }
   };
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[100000] flex items-center justify-center p-4 select-none touch-none">
+        <div className="fixed inset-0 z-[100000] flex items-start sm:items-center justify-center px-4 pt-[max(calc(env(safe-area-inset-top,0px)+28px),44px)] pb-14 sm:pt-6 sm:pb-14 select-none touch-none">
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.18 }}
             className="absolute inset-0 bg-black/75 backdrop-blur-md"
             onClick={onClose}
           />
 
-          {/* Floating Camera Viewfinder Card */}
+          {/* Floating Camera Viewfinder Card - Fixed full dimensions (no scale transform so WebKit video layer never glitches) */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.92, y: 24 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: 24 }}
-            transition={{ type: 'spring', damping: 26, stiffness: 320 }}
-            className="relative w-full max-w-sm h-[75vh] max-h-[680px] rounded-[36px] overflow-hidden bg-black shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] border border-white/15 z-10 flex flex-col justify-between"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className="relative w-full max-w-sm h-[70dvh] max-h-[640px] rounded-[36px] overflow-hidden bg-black shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] border border-white/15 z-10 flex flex-col justify-between"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Live Camera Video */}
@@ -188,6 +238,13 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
               muted
               className={`absolute inset-0 w-full h-full object-cover ${
                 facingMode === 'user' ? 'scale-x-[-1]' : ''
+              }`}
+            />
+
+            {/* Pure Black Curtain while camera stream stabilizes at full modal dimensions */}
+            <div
+              className={`absolute inset-0 bg-black z-10 pointer-events-none transition-opacity duration-300 ease-out ${
+                isVideoReady ? 'opacity-0' : 'opacity-100'
               }`}
             />
 
@@ -204,7 +261,7 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
                 </div>
                 <h3 className="text-white text-base font-bold">Cámara no disponible</h3>
                 <p className="text-zinc-400 text-xs leading-relaxed max-w-xs">
-                  {errorMessage || 'Permite el acceso a la cámara para fotografiar tus prendas.'}
+                  {errorMessage || 'Permite el acceso a la cámara para tomar una foto.'}
                 </p>
                 <button
                   type="button"
@@ -217,7 +274,7 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
             )}
 
             {/* Top Subtle Vignette */}
-            <div className="relative z-10 w-full p-4 flex justify-end bg-gradient-to-b from-black/40 to-transparent">
+            <div className="relative z-20 w-full p-4 flex justify-end bg-gradient-to-b from-black/40 to-transparent">
               <button
                 type="button"
                 onClick={onClose}
@@ -228,8 +285,8 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
               </button>
             </div>
 
-            {/* Bottom Controls Bar (Exactly as reference image) */}
-            <div className="relative z-10 w-full bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-12 pb-8 px-6 flex items-center justify-around">
+            {/* Bottom Controls Bar */}
+            <div className="relative z-20 w-full bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-12 pb-7 px-6 flex items-center justify-around">
               {/* Close Button (Left) */}
               <button
                 type="button"
@@ -244,7 +301,7 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
               <button
                 type="button"
                 onClick={handleCapture}
-                disabled={isCapturing || hasPermission === false}
+                disabled={isCapturing || !isVideoReady || hasPermission === false}
                 className="w-20 h-20 rounded-full p-1 border-4 border-white/50 hover:border-white transition-all active:scale-90 flex items-center justify-center cursor-pointer shadow-xl disabled:opacity-50"
                 aria-label="Tomar foto"
               >
@@ -265,6 +322,7 @@ export default function CameraModal({ isOpen, onClose, onCapture }: CameraModalP
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
