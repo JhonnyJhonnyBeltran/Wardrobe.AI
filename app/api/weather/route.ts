@@ -36,9 +36,34 @@ export async function GET(req: NextRequest) {
         if (rev.ok) {
           const revJson = await rev.json();
           const addr = revJson?.address;
-          resolvedCity = addr?.city || addr?.town || addr?.village || addr?.municipality || resolvedCity;
+          resolvedCity =
+            addr?.city ||
+            addr?.town ||
+            addr?.village ||
+            addr?.municipality ||
+            addr?.county ||
+            addr?.state ||
+            resolvedCity;
         }
       } catch {}
+
+      // Fallback reverse geocode if Nominatim rate-limits or returns generic label
+      if (resolvedCity === 'Tu ubicación') {
+        try {
+          const bdc = await fetch(
+            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=es`,
+            { next: { revalidate: 86400 } }
+          );
+          if (bdc.ok) {
+            const bdcJson = await bdc.json();
+            resolvedCity =
+              bdcJson?.city ||
+              bdcJson?.locality ||
+              bdcJson?.principalSubdivision ||
+              resolvedCity;
+          }
+        } catch {}
+      }
 
       return NextResponse.json({ city: resolvedCity, country: '', days });
     }

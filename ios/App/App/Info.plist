@@ -66,10 +66,16 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Klozet necesita acceso a tu cámara para fotografiar tus prendas y digitalizar tu armario.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Klozet utiliza tu ubicación para mostrarte el clima exacto de tu ciudad en el calendario y recomendarte el outfit ideal.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Klozet necesita acceso a tu galería para subir fotos de tus prendas y outfits.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Klozet necesita permiso para guardar imágenes de tus outfits y stickers en tu galería.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CFBundleURLTypes</key>

@@ -82,22 +82,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Missing userId' }, { status: 400 });
     }
 
-    const record: WidgetTodayRecord = {
-      date: body.date || getMadridDayKey(),
-      hasOutfit: Boolean(body.hasOutfit),
-      outfitId: body.hasOutfit ? body.outfitId || null : null,
-      outfitName: body.hasOutfit ? body.outfitName || 'Look de hoy' : null,
-      outfitImageUrl: body.hasOutfit ? makeAbsoluteUrl(body.outfitImageUrl) : null,
-      city: body.city || null,
-      tempC: typeof body.tempC === 'number' ? body.tempC : null,
-      condition: body.condition || null,
-      updatedAt: new Date().toISOString(),
-    };
-
-    widgetMemoryCache.set(targetUserId, record);
+    const nowIso = new Date().toISOString();
+    const incomingDate = body.date || getMadridDayKey();
+    const hasOutfitProvided = typeof body.hasOutfit === 'boolean';
 
     // Persist in profiles.notification_preferences.widget_today using authenticated client (or admin client)
     const dbClient = authClient && authUserId === targetUserId ? authClient : adminClient;
+    let existingPrefs: Record<string, any> = {};
+    let existingWidget: Partial<WidgetTodayRecord> = widgetMemoryCache.get(targetUserId) || {};
+
     try {
       const { data: currentProfile } = await dbClient
         .from('profiles')
@@ -105,11 +98,54 @@ export async function POST(req: NextRequest) {
         .eq('id', targetUserId)
         .maybeSingle();
 
-      const existingPrefs =
-        currentProfile?.notification_preferences && typeof currentProfile.notification_preferences === 'object'
-          ? currentProfile.notification_preferences
-          : {};
+      if (
+        currentProfile?.notification_preferences &&
+        typeof currentProfile.notification_preferences === 'object'
+      ) {
+        existingPrefs = currentProfile.notification_preferences;
+        if (existingPrefs.widget_today && typeof existingPrefs.widget_today === 'object') {
+          existingWidget = existingPrefs.widget_today;
+        }
+      }
+    } catch {}
 
+    const sameDayExisting = existingWidget.date === incomingDate ? existingWidget : {};
+    const effectiveHasOutfit = hasOutfitProvided
+      ? Boolean(body.hasOutfit)
+      : Boolean(sameDayExisting.hasOutfit);
+
+    const record: WidgetTodayRecord = {
+      date: incomingDate,
+      hasOutfit: effectiveHasOutfit,
+      outfitId: hasOutfitProvided
+        ? body.hasOutfit
+          ? body.outfitId || null
+          : null
+        : sameDayExisting.outfitId || null,
+      outfitName: hasOutfitProvided
+        ? body.hasOutfit
+          ? body.outfitName || 'Look de hoy'
+          : null
+        : sameDayExisting.outfitName || null,
+      outfitImageUrl: hasOutfitProvided
+        ? body.hasOutfit
+          ? makeAbsoluteUrl(body.outfitImageUrl)
+          : null
+        : sameDayExisting.outfitImageUrl || null,
+      city: body.city || sameDayExisting.city || existingWidget.city || null,
+      tempC:
+        typeof body.tempC === 'number'
+          ? body.tempC
+          : typeof sameDayExisting.tempC === 'number'
+            ? sameDayExisting.tempC
+            : null,
+      condition: body.condition || sameDayExisting.condition || null,
+      updatedAt: nowIso,
+    };
+
+    widgetMemoryCache.set(targetUserId, record);
+
+    try {
       await dbClient
         .from('profiles')
         .update({
@@ -117,7 +153,7 @@ export async function POST(req: NextRequest) {
             ...existingPrefs,
             widget_today: record,
           },
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
         })
         .eq('id', targetUserId);
     } catch (persistErr) {

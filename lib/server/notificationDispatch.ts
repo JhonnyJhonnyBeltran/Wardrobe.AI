@@ -282,6 +282,7 @@ export async function dispatchUserNotification({
     await broadcastRealtimeNotification(recipientId, realtimePayload);
 
     // Dispatch remote Apple Push Notification (APNs) so it wakes up closed iPhones
+    // IMPORTANT: Await all APNs HTTP/2 sends before returning so Vercel Serverless doesn't freeze early!
     try {
       const { sendApnsNotification } = await import('@/lib/server/apns');
       const uniqueTokens = new Set<string>();
@@ -294,29 +295,63 @@ export async function dispatchUserNotification({
         auth: { persistSession: false, autoRefreshToken: false },
       });
 
-      const { data: tokens } = await dbClient
-        .from('device_tokens')
-        .select('token')
-        .eq('user_id', recipientId);
-      tokens?.forEach((t: any) => { if (t.token) uniqueTokens.add(t.token); });
+      // 1. Primary token store: profiles.notification_preferences.apns_tokens (always readable via public SELECT)
+      try {
+        const { data: recipientProfile } = await dbClient
+          .from('profiles')
+          .select('notification_preferences')
+          .eq('id', recipientId)
+          .maybeSingle();
 
-      const { data: pushSubs } = await dbClient
-        .from('push_subscriptions')
-        .select('endpoint')
-        .eq('user_id', recipientId);
-      pushSubs?.forEach((s: any) => { if (s.endpoint) uniqueTokens.add(s.endpoint); });
+        const prefs = (recipientProfile as any)?.notification_preferences;
+        if (Array.isArray(prefs?.apns_tokens)) {
+          prefs.apns_tokens.forEach((entry: any) => {
+            const tok = typeof entry === 'string' ? entry : entry?.token;
+            if (tok && typeof tok === 'string') uniqueTokens.add(tok.trim());
+          });
+        }
+      } catch {}
+
+      // 2. Dedicated device_tokens table (if present)
+      try {
+        const { data: tokens } = await dbClient
+          .from('device_tokens')
+          .select('token')
+          .eq('user_id', recipientId);
+        tokens?.forEach((t: any) => { if (t.token) uniqueTokens.add(String(t.token).trim()); });
+      } catch {}
+
+      // 3. Fallback push_subscriptions table (if present)
+      try {
+        const { data: pushSubs } = await dbClient
+          .from('push_subscriptions')
+          .select('endpoint')
+          .eq('user_id', recipientId);
+        pushSubs?.forEach((s: any) => { if (s.endpoint) uniqueTokens.add(String(s.endpoint).trim()); });
+      } catch {}
 
       const targetPostId = postId || (type === 'like' || type === 'comment' ? entityId : null);
-      for (const token of uniqueTokens) {
+      const targetUrl =
+        targetPostId
+          ? `/post/${targetPostId}`
+          : type.startsWith('follow') && senderUsername
+            ? `/profile/${senderUsername}`
+            : '/notifications';
+
+      const pushPromises = Array.from(uniqueTokens).map((token) =>
         sendApnsNotification(token, {
           title,
           body: message,
-          url: targetPostId ? `/post/${targetPostId}` : '/notifications',
+          url: targetUrl,
           data: {
             notificationId: deterministicId,
             type,
           },
-        }).catch(() => null);
+        }).catch(() => false)
+      );
+
+      if (pushPromises.length > 0) {
+        await Promise.allSettled(pushPromises);
       }
     } catch (apnsErr) {
       console.warn('[notificationDispatch] APNs dispatch notice:', apnsErr);

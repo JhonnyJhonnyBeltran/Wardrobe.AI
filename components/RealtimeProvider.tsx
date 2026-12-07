@@ -70,7 +70,7 @@ export function RealtimeProvider({
     if (!user?.id) return;
     import('@/lib/notifications/nativePush')
       .then(({ setupNativePushNotifications }) => {
-        setupNativePushNotifications();
+        setupNativePushNotifications(user.id);
       })
       .catch(() => {});
   }, [user?.id]);

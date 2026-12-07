@@ -288,65 +288,118 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
     }
   };
 
-  const fetchWeatherUrl = useCallback(async (url: string, fallbackLabel?: string) => {
-    setWeatherLoading(true);
-    setWeatherError(null);
-    try {
-      const res = await fetch(url);
-      const data = await res.json();
-      if (!res.ok || !data?.days || Object.keys(data.days).length === 0) {
+  const fetchWeatherUrl = useCallback(
+    async (
+      url: string,
+      fallbackLabel?: string,
+      mode: 'auto' | 'manual' = 'auto',
+      coords?: { lat: number; lon: number }
+    ) => {
+      setWeatherLoading(true);
+      setWeatherError(null);
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok || !data?.days || Object.keys(data.days).length === 0) {
+          if (fallbackLabel !== undefined) {
+            setWeatherError(data?.error || 'No encontramos esa ciudad.');
+          }
+          return false;
+        }
+        const resolvedCity = data.city || fallbackLabel || 'Madrid';
+        const resolvedDays = data.days || {};
+        setWeatherCity(resolvedCity);
+        setWeatherDays(resolvedDays);
+        try {
+          localStorage.setItem(
+            WEATHER_CACHE_KEY,
+            JSON.stringify({
+              city: resolvedCity,
+              days: resolvedDays,
+              mode,
+              updatedAt: Date.now(),
+            })
+          );
+          if (coords) {
+            localStorage.setItem('klozet_weather_coords_cache', JSON.stringify(coords));
+          }
+        } catch {}
+
+        // Also sync resolved live city & temperature to native iOS widget
+        const todayKey = formatDateToSQL(new Date());
+        const todayEntry = resolvedDays[todayKey];
+        if (user?.id && todayEntry) {
+          syncNativeWidget({
+            userId: user.id,
+            city: resolvedCity,
+            tempC: typeof todayEntry.temp === 'number' ? Math.round(todayEntry.temp) : undefined,
+            condition: todayEntry.condition || 'sunny',
+            date: todayKey,
+          });
+        }
+
+        return true;
+      } catch {
         if (fallbackLabel !== undefined) {
-          setWeatherError(data?.error || 'No encontramos esa ciudad.');
+          setWeatherError('Error de conexión al consultar el tiempo.');
         }
         return false;
+      } finally {
+        setWeatherLoading(false);
       }
-      const resolvedCity = data.city || fallbackLabel || 'Madrid';
-      const resolvedDays = data.days || {};
-      setWeatherCity(resolvedCity);
-      setWeatherDays(resolvedDays);
-      try {
-        localStorage.setItem(
-          WEATHER_CACHE_KEY,
-          JSON.stringify({ city: resolvedCity, days: resolvedDays, updatedAt: Date.now() })
-        );
-      } catch {}
-      return true;
-    } catch {
-      if (fallbackLabel !== undefined) {
-        setWeatherError('Error de conexión al consultar el tiempo.');
-      }
-      return false;
-    } finally {
-      setWeatherLoading(false);
-    }
-  }, []);
+    },
+    [user?.id]
+  );
 
-  const fetchWeather = useCallback(async (cityName: string) => {
+  const fetchWeather = useCallback(async (cityName: string, mode: 'auto' | 'manual' = 'manual') => {
     const clean = cityName.trim();
     if (!clean) return false;
-    return fetchWeatherUrl(`/api/weather?city=${encodeURIComponent(clean)}`, clean);
+    return fetchWeatherUrl(`/api/weather?city=${encodeURIComponent(clean)}`, clean, mode);
   }, [fetchWeatherUrl]);
 
+  const requestDeviceLocationWeather = useCallback(
+    (interactive = false) => {
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        if (interactive) {
+          setWeatherError('Tu dispositivo no permite detectar la ubicación.');
+        } else {
+          fetchWeatherUrl('/api/weather?auto=1', undefined, 'auto');
+        }
+        return;
+      }
+      if (interactive) {
+        setWeatherLoading(true);
+        setWeatherError(null);
+      }
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const { latitude, longitude } = pos.coords;
+          const ok = await fetchWeatherUrl(
+            `/api/weather?lat=${latitude}&lon=${longitude}`,
+            interactive ? 'Tu ubicación' : undefined,
+            'auto',
+            { lat: latitude, lon: longitude }
+          );
+          if (ok && interactive) setShowCityModal(false);
+        },
+        () => {
+          if (interactive) {
+            setWeatherLoading(false);
+            setWeatherError('Permiso de ubicación denegado. Escribe tu ciudad manualmente.');
+          } else {
+            // Silent fallback to server IP city when GPS permission is denied or unavailable
+            fetchWeatherUrl('/api/weather?auto=1', undefined, 'auto');
+          }
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60 * 1000 }
+      );
+    },
+    [fetchWeatherUrl]
+  );
+
   const fetchWeatherByLocation = useCallback(() => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setWeatherError('Tu navegador no permite detectar la ubicación.');
-      return;
-    }
-    setWeatherLoading(true);
-    setWeatherError(null);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        const ok = await fetchWeatherUrl(`/api/weather?lat=${latitude}&lon=${longitude}`, 'Tu ubicación');
-        if (ok) setShowCityModal(false);
-      },
-      () => {
-        setWeatherLoading(false);
-        setWeatherError('Permiso de ubicación denegado. Escribe tu ciudad manualmente.');
-      },
-      { timeout: 8000 }
-    );
-  }, [fetchWeatherUrl]);
+    requestDeviceLocationWeather(true);
+  }, [requestDeviceLocationWeather]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -362,16 +415,26 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
           }
           const age = Date.now() - (parsed.updatedAt || 0);
           const hasToday = Boolean(parsed.days && parsed.days[todayKey]);
-          if (!hasToday || age > 30 * 60 * 1000) {
-            fetchWeather(parsed.city);
+
+          // If user explicitly chose a manual city, respect it and refresh when stale
+          if (parsed.mode === 'manual') {
+            if (!hasToday || age > 30 * 60 * 1000) {
+              fetchWeather(parsed.city, 'manual');
+            }
+            return;
+          }
+
+          // Auto mode: refresh from device GPS when stale or missing today's forecast
+          if (!hasToday || age > 15 * 60 * 1000) {
+            requestDeviceLocationWeather(false);
           }
           return;
         }
       }
     } catch {}
-    // First visit with no saved city: auto-load city forecast (Vercel IP city or Madrid fallback)
-    fetchWeatherUrl('/api/weather?auto=1');
-  }, [fetchWeather, fetchWeatherUrl]);
+    // Default: detect exact device GPS location automatically (with IP fallback)
+    requestDeviceLocationWeather(false);
+  }, [fetchWeather, requestDeviceLocationWeather]);
 
   useEffect(() => {
     if (window.innerWidth < 768) {

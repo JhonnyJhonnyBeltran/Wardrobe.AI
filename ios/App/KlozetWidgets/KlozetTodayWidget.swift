@@ -6,26 +6,42 @@ private let klozetPink = Color(red: 1.0, green: 102.0 / 255.0, blue: 196.0 / 255
 
 /// Apple WidgetKit Widget styled per Apple HIG & Klozet Brand Kit:
 /// - Supports .systemSmall (Cuadrado) and .systemMedium (Alargado)
-/// - Single Kloe "K" logo (KloeMascotPink) — never double logos
-/// - Crisp single-line weather icon + temperature degrees (no wrapping)
-/// - Displays Today's Outfit image or clean empty state
+/// - Single prominent Kloe "K" logo (KloeMascotPink)
+/// - Large non-breaking temperature with properly aligned superscript °
+/// - Displays Today's Outfit image or punchy Duolingo-style short prompt (no subtext)
 struct KlozetTodayWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var colorScheme
     let entry: KlozetTodayEntry
 
     private var snap: KlozetWidgetSnapshot { entry.snapshot }
-    private var tempText: String {
+
+    private var tempNumberText: String {
         if let t = snap.tempC {
-            return "\(t)°"
+            return "\(t)"
         }
-        return "--°"
+        return "--"
+    }
+
+    /// Duolingo-style short punchy prompt rotating gently through the day (zero subtext)
+    private var duolingoPrompt: String {
+        let prompts = [
+            "👀 ¡Regresa pronto!",
+            "👀 ¡Añade prendas ya!",
+            "👀 ¡Tu armario te espera!",
+            "👀 ¡Añade tu outfit hoy!",
+            "👀 ¡No pierdas tu racha!"
+        ]
+        let hour = Calendar.current.component(.hour, from: entry.date)
+        let day = Calendar.current.component(.day, from: entry.date)
+        let idx = abs((day * 3 + hour / 4)) % prompts.count
+        return prompts[idx]
     }
 
     var body: some View {
         let deepLink = snap.hasOutfitToday
             ? URL(string: "klozet://closet?tab=calendar")!
-            : URL(string: "klozet://create")!
+            : URL(string: "klozet://closet")!
 
         Group {
             switch family {
@@ -63,37 +79,52 @@ struct KlozetTodayWidgetView: View {
             .fixedSize()
     }
 
+    /// Bulletproof horizontal temperature display: number + superscript ° side-by-side.
+    /// Physically impossible for ° to wrap below the digits on any iPhone screen width.
+    @ViewBuilder
+    private func temperatureView(numberSize: CGFloat, degreeSize: CGFloat, iconSize: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 4) {
+            weatherIcon(size: iconSize)
+
+            HStack(alignment: .top, spacing: 0) {
+                Text(tempNumberText)
+                    .font(.system(size: numberSize, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                Text("°")
+                    .font(.system(size: degreeSize, weight: .bold, design: .rounded))
+                    .lineLimit(1)
+                    .padding(.top, 1)
+            }
+            .foregroundStyle(.primary)
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .layoutPriority(10)
+    }
+
     // MARK: - Square (2x2 systemSmall)
     private var smallLayout: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Top: Single K Logo + Weather Icon & Temperature (strictly single-line)
-            HStack(alignment: .center, spacing: 6) {
+            // Top: Prominent Single K Logo + Large Single-Line Temp & Weather Icon
+            HStack(alignment: .center, spacing: 4) {
                 Image("KloeMascotPink")
                     .resizable()
                     .scaledToFit()
-                    .frame(height: 22)
+                    .frame(width: 36, height: 36)
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 2)
 
-                HStack(alignment: .center, spacing: 3) {
-                    weatherIcon(size: 13)
-                    Text(tempText)
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-                .fixedSize(horizontal: true, vertical: false)
+                temperatureView(numberSize: 25, degreeSize: 17, iconSize: 17)
             }
 
             // Location
             HStack(spacing: 3) {
                 Image(systemName: "location.fill")
-                    .font(.system(size: 7.5, weight: .medium))
+                    .font(.system(size: 8, weight: .semibold))
                     .foregroundStyle(klozetPink)
                 Text(snap.city)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -109,28 +140,23 @@ struct KlozetTodayWidgetView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                     Text(snap.outfitName ?? "Look de hoy")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 10.5, weight: .bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                VStack(alignment: .leading, spacing: 3) {
+                // Punchy Duolingo-style headline ONLY (zero subtext)
+                VStack(alignment: .leading, spacing: 0) {
                     Spacer(minLength: 0)
 
-                    Text("¿Qué te pones hoy?")
-                        .font(.system(size: 13, weight: .bold))
+                    Text(duolingoPrompt)
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
                         .lineLimit(2)
-                        .minimumScaleFactor(0.85)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    Text("Kloe te ayuda a elegir")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
                         .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     Spacer(minLength: 0)
                 }
@@ -145,21 +171,21 @@ struct KlozetTodayWidgetView: View {
     private var mediumLayout: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 0) {
-                // Top row: Single K Logo + Location
+                // Top row: Prominent Single K Logo + Location
                 HStack(alignment: .center, spacing: 6) {
                     Image("KloeMascotPink")
                         .resizable()
                         .scaledToFit()
-                        .frame(height: 24)
+                        .frame(width: 38, height: 38)
 
                     Spacer(minLength: 4)
 
                     HStack(spacing: 3) {
                         Image(systemName: "location.fill")
-                            .font(.system(size: 8.5, weight: .medium))
+                            .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(klozetPink)
                         Text(snap.city)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -168,22 +194,12 @@ struct KlozetTodayWidgetView: View {
 
                 Spacer(minLength: 4)
 
-                // Center: Weather Icon + Temperature (strictly single-line)
-                HStack(alignment: .center, spacing: 7) {
-                    weatherIcon(size: 28)
-
-                    Text(tempText)
-                        .font(.system(size: 36, weight: .bold, design: .rounded))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-                .fixedSize(horizontal: true, vertical: false)
+                // Center: Large Weather Icon + Temperature with superscript °
+                temperatureView(numberSize: 40, degreeSize: 24, iconSize: 28)
 
                 Spacer(minLength: 4)
 
-                // Bottom: Status Text
+                // Bottom: Status Text (no subtext on empty state)
                 if snap.hasOutfitToday {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("TU LOOK DE HOY")
@@ -191,24 +207,17 @@ struct KlozetTodayWidgetView: View {
                             .foregroundStyle(klozetPink)
                             .lineLimit(1)
                         Text(snap.outfitName ?? "Look de hoy")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 13.5, weight: .bold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
                 } else {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("¿Qué te pones hoy?")
-                            .font(.system(size: 13.5, weight: .bold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        Text("Kloe te ayuda a elegir")
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                    }
+                    Text(duolingoPrompt)
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -278,16 +287,9 @@ struct KlozetTodayWidgetView: View {
                     .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
             )
             .overlay(
-                VStack(spacing: 6) {
-                    Image(systemName: "tshirt.fill")
-                        .font(.system(size: 30, weight: .medium))
-                        .foregroundStyle(klozetPink)
-                    Text("Elige tu look")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .padding(12)
+                Image(systemName: "tshirt.fill")
+                    .font(.system(size: 34, weight: .medium))
+                    .foregroundStyle(klozetPink)
             )
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }

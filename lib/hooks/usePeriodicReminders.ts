@@ -88,50 +88,44 @@ async function buildContextualDailyReminder(hour: number): Promise<{
   const now = new Date();
   const weather = await fetchLocalWeatherIfAvailable();
 
-  // 1. Sunday evening weekly planning prompt
+  // 1. Weekend / Sunday evening Duolingo prompt (Premium + save hours)
   if (now.getDay() === 0 && hour >= 19) {
     return {
-      title: 'Semana resuelta: planifica tus looks',
-      message: 'Dedica 2 minutos a tu calendario y sal de casa cada mañana sin dudar frente al espejo.',
+      title: '👀👀👀👀 Ahorra 3 horas esta semana',
+      message: 'Añade tus outfits en el calendario en 2 minutos y obtén Klozet Pro más barato.',
       targetUrl: '/closet?tab=calendar',
     };
   }
 
-  // 2. Afternoon wardrobe expansion (14:00)
+  if (now.getDay() === 5 && hour >= 19) {
+    return {
+      title: '👀👀👀 Obtén el Premium más barato',
+      message: 'Desbloquea Kloe Pro al mejor precio y ahorra horas cada semana eligiendo look.',
+      targetUrl: '/premium',
+    };
+  }
+
+  // 2. Afternoon wardrobe nudge (14:00)
   if (hour === 14) {
     return {
-      title: 'Tu armario digital en el bolsillo',
-      message: 'Sube una foto rápida de tu prenda favorita y deja que Kloe descubra nuevas combinaciones.',
+      title: '👀👀👀👀 ¡Regresa pronto a tu armario!',
+      message: 'Ahorra 2 horas esta semana. Añade prendas ya o guarda tu outfit de hoy en 1 tap.',
       targetUrl: '/closet?action=new-item',
     };
   }
 
-  // 3. Morning weather-aware recommendations (08:00)
+  // 3. Morning Duolingo-style weather-aware nudge (08:00)
   if (weather) {
-    if (weather.isSunny && weather.temperature >= 20) {
-      return {
-        title: `☀️ ${Math.round(weather.temperature)}°C despejado · Tu outfit de hoy`,
-        message: 'Día soleado para sacar tus prendas de buen tiempo. Kloe te ayuda a armar el look del día.',
-        targetUrl: '/closet?tab=calendar',
-      };
-    }
-    if (weather.temperature < 14) {
-      return {
-        title: `🧥 ${Math.round(weather.temperature)}°C · Tiempo de capas y abrigos`,
-        message: 'Hoy refresca. Elige tu abrigo y prendas clave en el calendario o consulta a Kloe.',
-        targetUrl: '/closet?tab=calendar',
-      };
-    }
     return {
-      title: `✨ ${Math.round(weather.temperature)}°C suave · Tu look de hoy`,
-      message: '¿Dudas frente al espejo? Abre Klozet y encuentra el fit clavado en 1 tap.',
+      title: `👀👀👀 ${Math.round(weather.temperature)}°C · ¡Añade tu outfit de hoy!`,
+      message: 'Kloe te está mirando... elige tu look en 10 segundos y ahorra 2 horas esta semana.',
       targetUrl: '/closet?tab=calendar',
     };
   }
 
   return {
-    title: '¿Qué te pones hoy? Tu outfit resuelto en 1 tap',
-    message: 'Elige tu combinación perfecta en tu armario digital y sal con el fit clavado.',
+    title: '👀👀👀 ¡Añade tu outfit de hoy!',
+    message: 'Ahorra 2 horas esta semana frente al espejo. Kloe te espera en tu armario.',
     targetUrl: '/closet?tab=calendar',
   };
 }

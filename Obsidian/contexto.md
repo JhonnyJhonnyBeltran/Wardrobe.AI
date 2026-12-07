@@ -4694,6 +4694,29 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - `ExportStoryModal.tsx`: en móvil se oculta el botón de **Descargar**, dejando únicamente **Más opciones para compartir**.
 - `app/(app)/notifications/page.tsx`: eliminado `useSwipe` para desactivar el gesto de deslizar entre pantallas.
 
+---
+
+## 120. Widget iOS Rediseñado (K Grande + Grados Superíndice + Frases Duolingo), APNs Push Fiable, GPS Automático en Calendario y Recordatorios Duolingo (Diciembre 2026)
+
+### 1. Widget iOS (`ios/App/KlozetWidgets/KlozetTodayWidget.swift`, `app/api/widgets/today/route.ts`)
+- **Grados imposibles de romper:** Número y símbolo `°` renderizados lado a lado en `HStack(alignment: .top, spacing: 0)` con `fixedSize()` y `layoutPriority(10)` en tamaño grande (25pt en cuadrado, 40pt en alargado).
+- **Logo K de Kloe más visible:** Aumentado a `36x36` (pequeño) y `38x38` (mediano).
+- **Sin subtexto + frases cortas estilo Duolingo:** Eliminado el subtítulo; frases cortas rotativas (*"👀 ¡Regresa pronto!"*, *"👀 ¡Añade prendas ya!"*, *"👀 ¡Tu armario te espera!"*, *"👀 ¡Añade tu outfit hoy!"*, *"👀 ¡No pierdas tu racha!"*).
+- **Fusión segura en `POST /api/widgets/today`:** Actualizaciones parciales de clima no sobrescriben `hasOutfit` del día.
+
+### 2. Notificaciones Push Remotas APNs con App Cerrada (`nativePush.ts`, `register-device/route.ts`, `apns.ts`, `notificationDispatch.ts`, `Info.plist`)
+- **Corrección de race condition en iOS:** Listeners de `@capacitor/push-notifications` registrados antes de `PushNotifications.register()`, con re-sincronización de token al autenticar usuario.
+- **Persistencia resiliente de tokens APNs:** Guardado en `profiles.notification_preferences.apns_tokens` (además de `device_tokens` y `push_subscriptions`), legible por el servidor sin depender de `SUPABASE_SERVICE_ROLE_KEY`.
+- **Entrega esperada (`await Promise.allSettled`) en Vercel:** Los envíos HTTP/2 a APNs se esperan antes de responder la API, con fallback automático producción/sandbox en caso de `BadDeviceToken` y `UIBackgroundModes: remote-notification` añadido a `Info.plist`.
+
+### 3. Localización GPS Automática en Calendario (`OutfitCalendar.tsx`, `app/api/weather/route.ts`, `Info.plist`)
+- Añadido `NSLocationWhenInUseUsageDescription` en `ios/App/App/Info.plist`.
+- En modo automático (`mode !== 'manual'`), el calendario obtiene la ubicación real del móvil vía `navigator.geolocation.getCurrentPosition`, resuelve la ciudad exacta (Nominatim + fallback BigDataCloud) y cae silenciosamente a `/api/weather?auto=1` si el permiso está denegado.
+
+### 4. Notificaciones Programadas Estilo Duolingo (`nativeSchedule.ts`, `usePeriodicReminders.ts`)
+- Actualizados los recordatorios programados de iOS (`klozet_native_reminders_scheduled_v4_duolingo`) y web con títulos cargados de emojis de ojos (`👀👀👀` / `👀👀👀👀`) y textos de seguimiento estilo Duolingo (*ahorra X horas esta semana*, *añade tu outfit de hoy*, *obtén el Premium más barato*).
+
+
 
 
 
