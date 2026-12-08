@@ -548,7 +548,16 @@ export default function OutfitCalendar({
         console.warn('[OutfitCalendar] Error updating tour step:', tourErr);
       }
 
-      // Refresh
+      // Refresh calendar & notify Streak Flame (with bounce when adding an outfit to today)
+      const isAssigningToday = dateStr === formatDateToSQL(new Date());
+      if (isAssigningToday) {
+        try {
+          sessionStorage.setItem('klozet_streak_bounce', '1');
+        } catch {}
+      }
+      window.dispatchEvent(
+        new CustomEvent('klozet:streak_updated', { detail: { addedToday: isAssigningToday } })
+      );
       fetchCalendarData();
       setShowPicker(false);
     } catch (err) {
@@ -566,6 +575,9 @@ export default function OutfitCalendar({
     try {
       const { error } = await (supabase as any).from('calendar_outfits').delete().eq('id', calendarId);
       if (error) throw error;
+      window.dispatchEvent(
+        new CustomEvent('klozet:streak_updated', { detail: { addedToday: false } })
+      );
       fetchCalendarData();
     } catch (err) {
       console.error('Error removing assignment:', err);
@@ -699,13 +711,16 @@ export default function OutfitCalendar({
               </button>
 
               <div className="flex justify-between items-center mb-4">
-                <h3 className="font-bold text-[var(--foreground)] text-xl flex items-center gap-2">
-                  <Shirt className="w-6 h-6 text-[var(--brand-pink)]" />
+                <h3 className="font-bold text-[var(--foreground)] text-xl">
                   Outfit de Hoy
                 </h3>
                 <div className="flex items-center gap-2">
-                  <Button onClick={() => setSelectedDate(new Date())} variant="outline" size="sm" className="rounded-full border-[var(--brand-pink)] text-[var(--brand-pink)] hover:bg-[var(--brand-pink)] hover:text-white transition-colors">
-                    <Edit2 className="w-4 h-4 mr-1" />
+                  <Button
+                    onClick={() => setSelectedDate(new Date())}
+                    size="sm"
+                    className="rounded-full !bg-[var(--brand-pink,#FF66C4)] hover:!bg-[#ED4C9E] !border-transparent !text-white font-semibold shadow-xs transition-colors"
+                  >
+                    <Edit2 className="w-4 h-4 mr-1 text-white" />
                     Modificar
                   </Button>
                 </div>

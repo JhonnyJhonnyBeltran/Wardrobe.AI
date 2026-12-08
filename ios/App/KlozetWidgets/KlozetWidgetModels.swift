@@ -20,6 +20,8 @@ struct KlozetWidgetSnapshot: Codable {
     let updatedAt: Date
     let condition: String?
     let isDay: Bool?
+    let streak: Int?
+    let streakActiveToday: Bool?
 
     static let emptyFallback = KlozetWidgetSnapshot(
         date: "",
@@ -31,7 +33,9 @@ struct KlozetWidgetSnapshot: Codable {
         itemImageUrls: [],
         updatedAt: Date(),
         condition: "sunny",
-        isDay: true
+        isDay: true,
+        streak: 0,
+        streakActiveToday: false
     )
 
     static let galleryPlaceholder = KlozetWidgetSnapshot(
@@ -44,7 +48,9 @@ struct KlozetWidgetSnapshot: Codable {
         itemImageUrls: [],
         updatedAt: Date(),
         condition: "sunny",
-        isDay: true
+        isDay: true,
+        streak: 7,
+        streakActiveToday: true
     )
 
     static var widgetImageURL: URL? {
@@ -219,8 +225,8 @@ struct KlozetWidgetSnapshot: Codable {
                         verticalCategoryRank(category: $1.item.category, name: $1.item.name)
                     }
                     let count = sorted.count
-                    let padX: CGFloat = 8
-                    let padY: CGFloat = 8
+                    let padX: CGFloat = 4
+                    let padY: CGFloat = 4
                     let availW = canvasSize.width - padX * 2
                     let availH = canvasSize.height - padY * 2
                     let slotH = availH / CGFloat(max(1, count))
@@ -228,8 +234,8 @@ struct KlozetWidgetSnapshot: Codable {
                     for (idx, entry) in sorted.enumerated() {
                         let imgSize = entry.image.size
                         let aspect = imgSize.width / max(1.0, imgSize.height)
-                        let maxH = slotH * (count == 1 ? 0.96 : 1.12)
-                        let maxW = availW * 0.94
+                        let maxH = slotH * (count == 1 ? 0.98 : 1.15)
+                        let maxW = availW * 0.98
                         let drawW: CGFloat
                         let drawH: CGFloat
                         if maxW / maxH > aspect {
@@ -339,6 +345,8 @@ struct KlozetWidgetSnapshot: Codable {
                 let condition: String?
                 let isDay: Bool?
                 let hasOutfit: Bool?
+                let streak: Int?
+                let streakActiveToday: Bool?
                 let outfit: OutfitData?
 
                 struct OutfitData: Decodable {
@@ -366,7 +374,9 @@ struct KlozetWidgetSnapshot: Codable {
                 itemImageUrls: (res.outfit?.items ?? []).compactMap { $0.image_url },
                 updatedAt: Date(),
                 condition: res.condition ?? currentCached.condition ?? "sunny",
-                isDay: res.isDay ?? currentCached.isDay ?? true
+                isDay: res.isDay ?? currentCached.isDay ?? true,
+                streak: res.streak ?? currentCached.streak ?? 0,
+                streakActiveToday: res.streakActiveToday ?? serverHasOutfit
             )
 
             KlozetWidgetSnapshot.saveToAppGroup(snapshot)

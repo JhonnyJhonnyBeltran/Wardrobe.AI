@@ -18,6 +18,7 @@ import AddItemModal from '@/components/AddItemModal';
 import ProductModal from '@/components/ProductModal';
 import KloeProModal from '@/components/KloeProModal';
 import OutfitCalendar from '@/components/OutfitCalendar';
+import StreakFlameButton from '@/components/StreakFlameButton';
 import { haptics } from '@/lib/haptic';
 import type { Outfit } from '@/types/outfit';
 import type { ClothingItem as ClothingItemType } from '@/types/clothing';
@@ -48,11 +49,15 @@ function KloeHeroBanner() {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const [promptIndex, setPromptIndex] = useState(0);
-  const [showWordmark, setShowWordmark] = useState(false);
+  const [textReady, setTextReady] = useState(false);
 
   useEffect(() => {
     setPromptIndex(Math.floor(Math.random() * KLOE_PROMPTS.length));
-    setShowWordmark(Math.random() < 0.5);
+
+    // Intentional pause before the first prompt fades in, plus longer dwell time per prompt
+    const revealTimer = setTimeout(() => {
+      setTextReady(true);
+    }, 650);
 
     const interval = setInterval(() => {
       setPromptIndex((prev) => {
@@ -61,9 +66,12 @@ function KloeHeroBanner() {
         if (next === prev) next = (prev + 1) % KLOE_PROMPTS.length;
         return next;
       });
-    }, 4200);
+    }, 7500);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(revealTimer);
+      clearInterval(interval);
+    };
   }, []);
 
   const rawPrompt = KLOE_PROMPTS[promptIndex];
@@ -74,54 +82,48 @@ function KloeHeroBanner() {
       <motion.div
         whileTap={{ scale: 0.975 }}
         transition={{ duration: 0.08, ease: 'easeOut' }}
-        className="w-full min-h-[78px] sm:min-h-[84px] py-3.5 px-5 sm:px-7 rounded-full kz-kloe-banner flex items-center justify-between gap-4 cursor-pointer group touch-manipulation"
+        className="w-full min-h-[78px] sm:min-h-[84px] py-3 px-4 sm:px-6 rounded-full kz-kloe-banner flex items-center justify-between gap-3 cursor-pointer group touch-manipulation"
         aria-label={currentPrompt}
       >
-        <div className="min-w-0 flex-1 flex items-center gap-4 sm:gap-5">
-          <div className="h-[60px] sm:h-[66px] flex items-center shrink-0">
-            {showWordmark ? (
-              <img
-                src={isDark ? '/landing/kloe-grande-landing.png' : '/kloe-logo-large-v2.png'}
-                alt="Kloe"
-                className={`h-[48px] sm:h-[54px] w-auto object-contain select-none ${
-                  isDark
-                    ? ''
-                    : 'drop-shadow-[0_0_18px_rgba(255,102,196,0.68)]'
-                }`}
-                draggable={false}
-              />
-            ) : (
+        <div className="min-w-0 flex-1 flex items-center gap-3 sm:gap-4">
+          <div className="h-[52px] sm:h-[58px] flex items-center shrink-0">
+            {isDark ? (
               <KloeMascot
                 mood="happy"
                 size="lg"
-                variant={isDark ? 'black' : 'pink'}
-                className={`!w-[52px] !h-[60px] sm:!w-[58px] sm:!h-[66px] shrink-0 ${
-                  isDark
-                    ? ''
-                    : 'drop-shadow-[0_0_18px_rgba(255,102,196,0.68)]'
-                }`}
+                variant="black"
+                className="!w-[46px] !h-[52px] sm:!w-[52px] sm:!h-[58px] shrink-0"
+              />
+            ) : (
+              <img
+                src="/k-bubble-white.png"
+                alt="Kloe"
+                className="w-[46px] h-[52px] sm:w-[52px] sm:h-[58px] object-contain select-none shrink-0"
+                draggable={false}
               />
             )}
           </div>
 
           <div className="min-w-0 flex-1 overflow-hidden">
             <AnimatePresence initial={false} mode="wait">
-              <motion.p
-                key={promptIndex}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.18, ease: [0.32, 0.72, 0, 1] }}
-                className="font-display text-[19px] sm:text-[23px] font-bold tracking-[-0.025em] text-[#FF66C4] dark:text-[#09090B] leading-tight line-clamp-2 select-none"
-              >
-                {currentPrompt}
-              </motion.p>
+              {textReady && (
+                <motion.p
+                  key={promptIndex}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
+                  className="font-display text-[17px] sm:text-[21px] font-bold tracking-[-0.025em] text-white dark:text-[#09090B] leading-tight line-clamp-2 select-none"
+                >
+                  {currentPrompt}
+                </motion.p>
+              )}
             </AnimatePresence>
           </div>
         </div>
 
         <ChevronRight
-          className="w-7 h-7 shrink-0 text-[#FF66C4] dark:text-[#09090B] drop-shadow-[0_0_10px_rgba(255,102,196,0.45)] dark:drop-shadow-none group-hover:translate-x-1 transition-transform"
+          className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 text-white dark:text-[#09090B] group-hover:translate-x-1 transition-transform"
           strokeWidth={2.5}
           aria-hidden="true"
         />
@@ -859,9 +861,17 @@ export default function ClosetPage() {
       <header className="sticky top-0 z-40 apple-glass-bar !border-b-0 pb-2 pt-safe">
         <div className="max-w-7xl mx-auto px-4 pt-4 space-y-5">
 
-          {/* Kloe Hero Action Banner */}
-          <div className="w-full relative z-0">
-            <KloeHeroBanner />
+          {/* Kloe Hero Action Banner + Streak Flame Reminder */}
+          <div className="w-full flex items-center gap-2.5 sm:gap-3 relative z-0">
+            <div className="flex-1 min-w-0">
+              <KloeHeroBanner />
+            </div>
+            <StreakFlameButton
+              onOpenCalendarToday={() => {
+                setActiveTab('calendar');
+                setAutoSelectToday(true);
+              }}
+            />
           </div>
 
           {/* Clear Section Tabs Divider */}

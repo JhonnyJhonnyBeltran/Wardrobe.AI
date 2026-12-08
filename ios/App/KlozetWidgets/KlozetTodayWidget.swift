@@ -3,11 +3,17 @@ import WidgetKit
 import UIKit
 
 private let klozetPink = Color(red: 1.0, green: 102.0 / 255.0, blue: 196.0 / 255.0)
+private let streakRed = Color(red: 1.0, green: 59.0 / 255.0, blue: 48.0 / 255.0)
+private let streakGreen = Color(red: 34.0 / 255.0, green: 197.0 / 255.0, blue: 94.0 / 255.0)
+private let streakBlue = Color(red: 0.0, green: 122.0 / 255.0, blue: 1.0)
+private let streakGold = Color(red: 245.0 / 255.0, green: 158.0 / 255.0, blue: 11.0 / 255.0)
 
 /// Apple WidgetKit Widget styled per Apple HIG & Klozet Brand Kit:
-/// - Full-bleed layout (.contentMarginsDisabled on iOS 17+) so content uses the whole widget area cleanly
-/// - When today's outfit is set (small): K + temperature snugly on the left, large vertical outfit image on the right, NO outfit name
-/// - When empty: Single prominent K logo, large superscript temperature, and localized Duolingo-style short prompt
+/// - Full-bleed layout (.contentMarginsDisabled)
+/// - Empty state: top-left K, top-right horizontal [weather icon + temp] with location right underneath,
+///   large centered streak flame with number inside, and crisp centered prompt respecting margins.
+/// - Active outfit state: top-left K, bottom-left compact horizontal [weather icon + temp] (icon always left of temp),
+///   large borderless vertical outfit on the right with streak flame + number overlaid in its bottom-left corner.
 struct KlozetTodayWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var colorScheme
@@ -22,22 +28,52 @@ struct KlozetTodayWidgetView: View {
         return "--"
     }
 
-    /// Duolingo-style short punchy prompt rotating gently through the day (zero subtext, no repeated emojis)
-    private var duolingoPrompt: String {
+    private var streakDays: Int {
+        max(0, snap.streak ?? 0)
+    }
+
+    private var isStreakLit: Bool {
+        let active = snap.streakActiveToday ?? snap.hasOutfitToday
+        return active && streakDays > 0
+    }
+
+    /// 6-tier progressive streak colors matching web app 1:1:
+    /// 0/inactive = gray disabled, 1+ pink, 7+ red, 30+ green (glow), 50+ blue (glow), 100+ gold (glow)
+    private var streakStyle: (color: Color, hasGlow: Bool) {
+        guard isStreakLit else {
+            let disabledGray = colorScheme == .dark
+                ? Color(white: 0.44)
+                : Color(white: 0.66)
+            return (disabledGray, false)
+        }
+        if streakDays >= 100 { return (streakGold, true) }
+        if streakDays >= 50 { return (streakBlue, true) }
+        if streakDays >= 30 { return (streakGreen, true) }
+        if streakDays >= 7 { return (streakRed, false) }
+        return (klozetPink, false)
+    }
+
+    /// Adaptive high-contrast number inside the flame (white in light mode, black in dark mode)
+    private var flameNumberColor: Color {
+        colorScheme == .dark ? Color.black : Color.white
+    }
+
+    /// Sharp, punchy, localized short prompts (zero weak clichés, always centered cleanly)
+    private var widgetPrompt: String {
         let lang = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "es"
         let promptsByLang: [String: [String]] = [
-            "en": ["👀 Come back soon!", "Add clothes now!", "Your closet awaits", "Pick today’s outfit", "Save time today"],
-            "fr": ["👀 Reviens vite !", "Ajoute tes pièces !", "Ton dressing t’attend", "Choisis ta tenue", "Gagne du temps"],
-            "de": ["👀 Komm bald zurück!", "Teile hinzufügen!", "Dein Schrank wartet", "Wähl dein Outfit", "Spar heute Zeit"],
-            "it": ["👀 Torna presto!", "Carica capi ora!", "L’armadio ti aspetta", "Scegli il tuo look", "Risparmia tempo"],
-            "pt": ["👀 Volta em breve!", "Adiciona peças já!", "O armário espera", "Escolhe o teu look", "Poupa tempo hoje"],
+            "en": ["What’s the fit today?", "Keep your streak alive", "Pick today’s look", "Plan your outfit", "Save time getting dressed"],
+            "fr": ["Quel look aujourd’hui ?", "Garde ta série intacte", "Choisis ta tenue", "Prépare ton outfit", "Gagne du temps ce matin"],
+            "de": ["Was ziehst du an?", "Halt deine Serie aktiv", "Wähl dein Outfit", "Plan deinen Look", "Spar heute Zeit"],
+            "it": ["Che look scegli oggi?", "Non rompere la serie", "Scegli il tuo outfit", "Pianifica il tuo look", "Risparmia tempo oggi"],
+            "pt": ["Qual é o look de hoje?", "Mantém a tua série", "Escolhe o teu outfit", "Planeia o teu look", "Poupa tempo hoje"],
         ]
         let prompts = promptsByLang[String(lang)] ?? [
-            "👀 ¡Regresa pronto!",
-            "¡Añade prendas ya!",
-            "Tu armario te espera",
-            "Añade tu outfit hoy",
-            "Ahorra tiempo hoy"
+            "¿Qué te pones hoy?",
+            "No rompas la racha",
+            "Elige tu look hoy",
+            "Hoy toca estilazo",
+            "Planea tu outfit"
         ]
         let hour = Calendar.current.component(.hour, from: entry.date)
         let day = Calendar.current.component(.day, from: entry.date)
@@ -92,10 +128,10 @@ struct KlozetTodayWidgetView: View {
             .fixedSize()
     }
 
-    /// Bulletproof horizontal temperature display: number + superscript ° side-by-side.
+    /// Always-horizontal weather icon (left, compact) + temperature number + superscript ° (never stacked!)
     @ViewBuilder
     private func temperatureView(numberSize: CGFloat, degreeSize: CGFloat, iconSize: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 4) {
+        HStack(alignment: .center, spacing: 3) {
             weatherIcon(size: iconSize)
 
             HStack(alignment: .top, spacing: 0) {
@@ -115,13 +151,130 @@ struct KlozetTodayWidgetView: View {
         .layoutPriority(10)
     }
 
+    /// Reusable Streak Flame with plain number centered inside the flame belly (zero "d")
+    @ViewBuilder
+    private func streakFlameView(flameSize: CGFloat, numberSize: CGFloat) -> some View {
+        let style = streakStyle
+        let digitsCount = "\(streakDays)".count
+        let adaptiveNumberSize: CGFloat = digitsCount >= 3 ? numberSize * 0.78 : (digitsCount == 2 ? numberSize * 0.88 : numberSize)
+
+        ZStack {
+            if style.hasGlow {
+                Image(systemName: "flame.fill")
+                    .font(.system(size: flameSize, weight: .bold))
+                    .foregroundStyle(style.color.opacity(0.45))
+                    .blur(radius: flameSize * 0.16)
+            }
+
+            Image(systemName: "flame.fill")
+                .font(.system(size: flameSize, weight: .bold))
+                .foregroundStyle(style.color)
+                .shadow(color: style.hasGlow ? style.color.opacity(0.65) : .clear, radius: style.hasGlow ? 6 : 0, x: 0, y: 0)
+
+            Text("\(streakDays)")
+                .font(.system(size: adaptiveNumberSize, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(flameNumberColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .offset(y: flameSize * 0.12)
+        }
+        .fixedSize()
+    }
+
     // MARK: - Square (2x2 systemSmall) — Full-bleed expanded layout
     @ViewBuilder
     private var smallLayout: some View {
         if snap.hasOutfitToday {
-            // ACTIVE OUTFIT: Left = K logo + weather/temp | Right = Large vertical outfit card (NO outfit name)
-            HStack(alignment: .center, spacing: 8) {
+            // ACTIVE OUTFIT:
+            // Left = K top-left + compact horizontal [icon + temp] bottom-left
+            // Right = Large borderless vertical outfit with streak flame + number overlaid at bottom-left corner
+            HStack(alignment: .center, spacing: 4) {
                 VStack(alignment: .leading, spacing: 0) {
+                    Image("KloeMascotPink")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 34, height: 34)
+
+                    Spacer(minLength: 4)
+
+                    temperatureView(numberSize: 22, degreeSize: 14, iconSize: 13)
+                }
+                .frame(maxHeight: .infinity, alignment: .leading)
+                .layoutPriority(2)
+
+                // Right: Large borderless outfit + streak flame overlaid in bottom-left corner
+                outfitPreviewBox(cornerRadius: 16, innerPadding: 0)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottomLeading) {
+                        streakFlameView(flameSize: 32, numberSize: 11.5)
+                            .padding(.leading, 3)
+                            .padding(.bottom, 3)
+                    }
+            }
+            .padding(.top, 9)
+            .padding(.bottom, 9)
+            .padding(.leading, 10)
+            .padding(.trailing, 7)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .widgetBackground(Color(.systemBackground))
+        } else {
+            // EMPTY STATE:
+            // Top-left K | Top-right horizontal [icon + temp] + location right underneath
+            // Middle: centered big flame with streak number inside
+            // Bottom: centered crisp prompt respecting margins
+            VStack(alignment: .center, spacing: 0) {
+                HStack(alignment: .top, spacing: 4) {
+                    Image("KloeMascotPink")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 34, height: 34)
+
+                    Spacer(minLength: 4)
+
+                    VStack(alignment: .trailing, spacing: 2) {
+                        temperatureView(numberSize: 22, degreeSize: 14, iconSize: 13)
+
+                        HStack(spacing: 2.5) {
+                            Image(systemName: "location.fill")
+                                .font(.system(size: 8, weight: .semibold))
+                                .foregroundStyle(klozetPink)
+                            Text(snap.city)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                    }
+                }
+
+                Spacer(minLength: 2)
+
+                streakFlameView(flameSize: 48, numberSize: 16)
+
+                Spacer(minLength: 2)
+
+                Text(widgetPrompt)
+                    .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.82)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.horizontal, 4)
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .widgetBackground(Color(.systemBackground))
+        }
+    }
+
+    // MARK: - Wide / Elongated (4x2 systemMedium) — Full-bleed expanded layout
+    private var mediumLayout: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: 6) {
                     Image("KloeMascotPink")
                         .resizable()
                         .scaledToFit()
@@ -129,174 +282,82 @@ struct KlozetTodayWidgetView: View {
 
                     Spacer(minLength: 4)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        weatherIcon(size: 20)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        temperatureView(numberSize: 28, degreeSize: 18, iconSize: 18)
 
-                        HStack(alignment: .top, spacing: 0) {
-                            Text(tempNumberText)
-                                .font(.system(size: 30, weight: .bold, design: .rounded))
-                                .monospacedDigit()
+                        HStack(spacing: 3) {
+                            Image(systemName: "location.fill")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(klozetPink)
+                            Text(snap.city)
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(.secondary)
                                 .lineLimit(1)
-                            Text("°")
-                                .font(.system(size: 20, weight: .bold, design: .rounded))
-                                .lineLimit(1)
-                                .padding(.top, 2)
+                                .truncationMode(.tail)
                         }
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: true, vertical: false)
                     }
-                    .fixedSize(horizontal: true, vertical: false)
                 }
-                .frame(maxHeight: .infinity, alignment: .leading)
-                .layoutPriority(2)
-
-                // Right: Large vertical full-height outfit card filling ~60% of the widget width
-                outfitPreviewBox(cornerRadius: 18, innerPadding: 2)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .widgetBackground(Color(.systemBackground))
-        } else {
-            // EMPTY STATE: Full-bleed expanded K + big temp + city + short Duolingo prompt
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .center, spacing: 4) {
-                    Image("KloeMascotPink")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 40, height: 40)
-
-                    Spacer(minLength: 4)
-
-                    temperatureView(numberSize: 28, degreeSize: 19, iconSize: 19)
-                }
-
-                HStack(spacing: 3) {
-                    Image(systemName: "location.fill")
-                        .font(.system(size: 8.5, weight: .semibold))
-                        .foregroundStyle(klozetPink)
-                    Text(snap.city)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                .padding(.top, 5)
 
                 Spacer(minLength: 6)
 
-                Text(duolingoPrompt)
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(13)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .widgetBackground(Color(.systemBackground))
-        }
-    }
-
-    // MARK: - Wide / Elongated (4x2 systemMedium) — Full-bleed expanded layout
-    private var mediumLayout: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .center, spacing: 6) {
-                    Image("KloeMascotPink")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 40, height: 40)
-
-                    Spacer(minLength: 4)
-
-                    HStack(spacing: 3) {
-                        Image(systemName: "location.fill")
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundStyle(klozetPink)
-                        Text(snap.city)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                }
-
-                Spacer(minLength: 4)
-
-                temperatureView(numberSize: 44, degreeSize: 26, iconSize: 30)
-
-                Spacer(minLength: 4)
-
                 if !snap.hasOutfitToday {
-                    Text(duolingoPrompt)
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                    Text(widgetPrompt)
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.horizontal, 4)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            // Right side: Large vertical outfit card filling full height
+            // Right side: Large borderless outfit (with bottom-left flame overlay) or centered streak flame
             Group {
                 if snap.hasOutfitToday {
-                    outfitPreviewBox(cornerRadius: 18, innerPadding: 3)
+                    outfitPreviewBox(cornerRadius: 16, innerPadding: 0)
+                        .overlay(alignment: .bottomLeading) {
+                            streakFlameView(flameSize: 36, numberSize: 13)
+                                .padding(.leading, 4)
+                                .padding(.bottom, 4)
+                        }
                 } else {
-                    emptyStateBox
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(Color(.secondarySystemBackground))
+                        streakFlameView(flameSize: 58, numberSize: 20)
+                    }
                 }
             }
-            .frame(width: 118)
+            .frame(width: 124)
             .frame(maxHeight: .infinity)
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .widgetBackground(Color(.systemBackground))
     }
 
-    // MARK: - Outfit Preview Box
+    // MARK: - Borderless Outfit Preview Box (Maximized size, zero border)
     @ViewBuilder
-    private func outfitPreviewBox(cornerRadius: CGFloat = 18, innerPadding: CGFloat = 2) -> some View {
+    private func outfitPreviewBox(cornerRadius: CGFloat = 16, innerPadding: CGFloat = 0) -> some View {
         let resolvedImage: UIImage? = entry.outfitImage ?? KlozetWidgetSnapshot.loadCachedImage()
 
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(Color.white)
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-            )
-            .overlay(
-                Group {
-                    if let uiImage = resolvedImage {
-                        Image(uiImage: uiImage)
-                            .resizable()
-                            .scaledToFit()
-                            .padding(innerPadding)
-                    } else {
-                        Image(systemName: "tshirt.fill")
-                            .font(.system(size: 26))
-                            .foregroundStyle(klozetPink)
-                    }
-                }
-            )
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-    }
-
-    // MARK: - Empty State Box
-    @ViewBuilder
-    private var emptyStateBox: some View {
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .fill(Color(.secondarySystemBackground))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-            )
-            .overlay(
+        ZStack {
+            Color.white
+            if let uiImage = resolvedImage {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(innerPadding)
+            } else {
                 Image(systemName: "tshirt.fill")
-                    .font(.system(size: 34, weight: .medium))
+                    .font(.system(size: 28))
                     .foregroundStyle(klozetPink)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 }
 
@@ -308,7 +369,7 @@ struct KlozetTodayWidget: Widget {
             KlozetTodayWidgetView(entry: entry)
         }
         .configurationDisplayName("Kloe · Outfit y Clima")
-        .description("Mira tu look del día con la temperatura y el tiempo de tu ciudad.")
+        .description("Mira tu look del día, tu racha y el tiempo de tu ciudad.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }

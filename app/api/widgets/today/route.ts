@@ -9,6 +9,7 @@ import {
   extractRequestGeoCoords,
 } from '@/lib/weather/forecast';
 import { resolveImageUrl } from '@/lib/imageUtils';
+import { calculateStreakFromDates } from '@/lib/streak';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,6 +35,8 @@ interface WidgetTodayRecord {
   lon?: number | null;
   tempC?: number | null;
   condition?: string | null;
+  streak?: number | null;
+  streakActiveToday?: boolean | null;
   updatedAt: string;
 }
 
@@ -156,6 +159,22 @@ export async function POST(req: NextRequest) {
             ? sameDayExisting.tempC
             : null,
       condition: body.condition || sameDayExisting.condition || null,
+      streak:
+        typeof body.streak === 'number' && Number.isFinite(body.streak)
+          ? Math.max(0, Math.floor(body.streak))
+          : typeof sameDayExisting.streak === 'number'
+            ? sameDayExisting.streak
+            : typeof existingWidget.streak === 'number'
+              ? existingWidget.streak
+              : null,
+      streakActiveToday:
+        typeof body.streakActiveToday === 'boolean'
+          ? body.streakActiveToday
+          : hasOutfitProvided
+            ? Boolean(body.hasOutfit)
+            : typeof sameDayExisting.streakActiveToday === 'boolean'
+              ? sameDayExisting.streakActiveToday
+              : null,
       updatedAt: nowIso,
     };
 
@@ -292,6 +311,7 @@ export async function GET(req: NextRequest) {
     } | null = null;
 
     const targetUserId = req.nextUrl.searchParams.get('userId')?.trim() || authUserId;
+    let resolvedUserIdForStreak: string | null = targetUserId;
     let savedLocationRecord: Partial<WidgetTodayRecord> | null = null;
 
     // Fetch saved widget_today record early so we always know the user's latest GPS/city
@@ -404,17 +424,26 @@ export async function GET(req: NextRequest) {
 
         if (Array.isArray(recentProfiles)) {
           const allRecords = recentProfiles
-            .map((p: any) => p?.notification_preferences?.widget_today as WidgetTodayRecord | undefined)
-            .filter((wt): wt is WidgetTodayRecord => Boolean(wt))
-            .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+            .map((p: any) => ({
+              userId: p?.id as string | undefined,
+              wt: p?.notification_preferences?.widget_today as WidgetTodayRecord | undefined,
+            }))
+            .filter((entry): entry is { userId: string | undefined; wt: WidgetTodayRecord } => Boolean(entry.wt))
+            .sort((a, b) => new Date(b.wt.updatedAt || 0).getTime() - new Date(a.wt.updatedAt || 0).getTime());
 
           if (!savedLocationRecord && allRecords.length > 0) {
-            savedLocationRecord = allRecords[0];
+            savedLocationRecord = allRecords[0].wt;
+            if (!resolvedUserIdForStreak && allRecords[0].userId) {
+              resolvedUserIdForStreak = allRecords[0].userId;
+            }
           }
 
-          const todayRecords = allRecords.filter((wt) => candidateDates.includes(wt.date));
+          const todayRecords = allRecords.filter((entry) => candidateDates.includes(entry.wt.date));
           if (todayRecords.length > 0) {
-            matchedRecord = todayRecords[0];
+            matchedRecord = todayRecords[0].wt;
+            if (!resolvedUserIdForStreak && todayRecords[0].userId) {
+              resolvedUserIdForStreak = todayRecords[0].userId;
+            }
           }
         }
       }
@@ -521,6 +550,49 @@ export async function GET(req: NextRequest) {
       console.warn('[WidgetTodayAPI] Live weather fetch fallback:', weatherErr);
     }
 
+    // 3b. Compute real calendar streak directly from calendar_outfits for the widget flame
+    let streakCount = 0;
+    let streakActiveToday = Boolean(todayOutfit);
+    try {
+      const streakUserId = resolvedUserIdForStreak || targetUserId;
+      if (streakUserId) {
+        const { data: streakRows } = await dbClient
+          .from('calendar_outfits')
+          .select('date')
+          .eq('user_id', streakUserId)
+          .order('date', { ascending: false })
+          .limit(365);
+
+        const rawDates: string[] = Array.isArray(streakRows)
+          ? streakRows.map((r: any) => r?.date).filter(Boolean)
+          : [];
+        if (todayOutfit && !rawDates.includes(todayDate)) {
+          rawDates.push(todayDate);
+        }
+        const computed = calculateStreakFromDates(rawDates, todayDate);
+        streakCount = computed.streak;
+        streakActiveToday = computed.activeToday;
+      } else if (typeof savedLocationRecord?.streak === 'number') {
+        streakCount = savedLocationRecord.streak;
+        streakActiveToday = Boolean(todayOutfit) || Boolean(savedLocationRecord.streakActiveToday);
+      }
+      // Fallback if DB query was blocked by RLS without service key: honor synced profile streak
+      if (streakCount === 0 && typeof savedLocationRecord?.streak === 'number' && savedLocationRecord.streak > 0) {
+        streakCount = savedLocationRecord.streak;
+        if (todayOutfit) streakActiveToday = true;
+      } else if (streakCount === 0 && todayOutfit) {
+        streakCount = 1;
+        streakActiveToday = true;
+      }
+    } catch (streakErr) {
+      console.warn('[WidgetTodayAPI] Streak calc notice:', streakErr);
+      if (typeof savedLocationRecord?.streak === 'number') {
+        streakCount = savedLocationRecord.streak;
+      } else if (todayOutfit) {
+        streakCount = 1;
+      }
+    }
+
     return NextResponse.json(
       {
         isPremium: true,
@@ -534,6 +606,8 @@ export async function GET(req: NextRequest) {
         weatherLabel: liveLabel,
         hasOutfit: Boolean(todayOutfit),
         outfit: todayOutfit,
+        streak: streakCount,
+        streakActiveToday,
         updatedAt: new Date().toISOString(),
       },
       {

@@ -4802,3 +4802,24 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - Sustituido `layoutId` por `<AnimatePresence>` por ítem con aparición suave (`opacity: 0 → 1`, `scale: 0.72 → 1`, 240ms ease-out) y salida rápida (`130ms` ease-in) en los 5 iconos tanto en escritorio (`Sidebar.tsx`) como en móvil (`TabBar.tsx`).
 - Añadido estado optimista `activePath` en `Sidebar.tsx` y aislamiento de estado activo al abrir Notificaciones para evitar colisiones.
 - `NavbarKlozetLogo.tsx` ahora superpone la capa rosa activa con la misma animación spring de aparición suave que `NavHomeIcon`, `NavSearchIcon`, `NavHeartIcon` y `NavProfileIcon`.
+
+---
+
+## 125. Sistema de Racha con 6 Niveles de Llama, Rediseño de Closet/Calendario y Widget iOS v2 (Diciembre 2026)
+
+### 1. Eliminación Total de Racha en `/profile` (`components/Profile/ProfileProgressBar.tsx`)
+- Eliminada la tarjeta de Racha y toda consulta de racha en el perfil; `ProfileProgressBar` pasa a cuadrícula limpia de 2 columnas (`Prendas` y `Outfits`).
+
+### 2. Motor de Racha Real con 6 Estados + Llama en `/closet` (`lib/streak.ts`, `components/StreakFlameButton.tsx`, `app/(app)/closet/page.tsx`)
+- Activación real al añadir un outfit al día de hoy en `calendar_outfits`, con formato numérico limpio sin sufijo (`0`, `1`, `3`, `7`, `30`, `50`, `100`).
+- **6 niveles progresivos de color (web + widget):** `0`/inactivo gris disabled, `1+` rosa (`#FF66C4`), `7+` roja (`#FF3B30`), `30+` verde (`#22C55E` + brillo), `50+` azul (`#007AFF` + brillo), `100+` dorada (`#F59E0B` + brillo).
+- `StreakFlameButton` colocado a la derecha del botón grande de Kloe en `/closet` con solo icono de llama grande + número, disabled gris en `0`, y animación de rebote celebratoria al añadir un outfit hoy.
+
+### 3. Rediseño Botón Kloe y Calendario en `/closet` (`app/(app)/closet/page.tsx`, `app/globals.css`, `components/OutfitCalendar.tsx`)
+- `.kz-kloe-banner` pasa a fondo rosa sólido `#FF66C4` en claro y oscuro; textos, chevron y logo K en blanco en modo claro (`/k-bubble-white.png`) y negro en modo oscuro (`KloeMascot variant="black"`), con mayor tiempo de espera antes de aparecer (`650ms`) y rotar (`7500ms`).
+- `OutfitCalendar.tsx`: eliminado el icono de camiseta en el título *"Outfit de Hoy"* y actualizado el botón *"Modificar"* a fondo rosa relleno (`#FF66C4`) con texto e icono blancos.
+
+### 4. Widget iOS Conectado a la API de Racha + Nuevo Layout (`app/api/widgets/today/route.ts`, `AppDelegate.swift`, `KlozetWidgetModels.swift`, `KlozetTodayWidget.swift`)
+- `GET /api/widgets/today` calcula y devuelve `streak` y `streakActiveToday` en tiempo real desde `calendar_outfits`.
+- **Sin outfit hoy:** K arriba izquierda, clima+temperatura horizontal arriba derecha con localización justo debajo, llama grande centrada con el número dentro (blanco en claro / negro en oscuro) en los 6 colores, y textos renovados centrados respetando márgenes.
+- **Con outfit hoy:** outfit más grande sin borde ni margen interno, icono del tiempo siempre compacto a la izquierda de la temperatura, y llama con número de racha superpuesta en la esquina inferior izquierda encima del outfit.

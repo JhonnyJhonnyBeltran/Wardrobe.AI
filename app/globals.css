@@ -215,15 +215,15 @@ html {
 }
 
 .kz-kloe-banner {
-  background: #0D0D0F;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: #FF66C4;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 6px 20px -6px rgba(255, 102, 196, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .dark .kz-kloe-banner {
-  background: linear-gradient(135deg, #FF7CD0 0%, #FF66C4 55%, #ED4C9E 100%);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  box-shadow: var(--shadow-pink-soft), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  background: #FF66C4;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 22px -6px rgba(255, 102, 196, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 /* ===== APPLE HIG ERGONOMICS & MATERIALS ===== */
