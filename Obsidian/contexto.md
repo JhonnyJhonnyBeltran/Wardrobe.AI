@@ -4789,3 +4789,16 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - Eliminado el borde rosa y el círculo/burbuja de la pestaña activa en `TabBar.tsx`.
 - Creados iconos Apple SF-Symbol en `components/NavIcons.tsx` (`NavHomeIcon`, `NavSearchIcon`, `NavHeartIcon`, `NavProfileIcon`) que transicionan suavemente de trazo outline en reposo a silueta rellena sólida en rosa `#FF66C4` al activarse.
 - Indicador deslizante (`layoutId="tabBarActiveGlow"` / `sidebarActiveGlow`) convertido en un brillo neutro sutil de vidrio líquido (halo radial suave + reflejo especular superior, cero borde y cero círculo rosa) animado con física spring interrumpible, squash & stretch táctil (`scaleX: 1.09, scaleY: 0.91`, 90ms) y respeto estricto a `prefers-reduced-motion`.
+
+---
+
+## 124. Fix Bucle de Skeletons en `/search` y Animación "Aparecer" Unificada en Todos los Iconos del Navbar (Diciembre 2026)
+
+### 1. Eliminación del Bucle Infinito de Skeletons Parpadeantes en `/search` (`store/searchStore.ts`, `app/(app)/search/page.tsx`)
+- **Causa raíz:** `searchStore` arrancaba con `postsHasMore: true` incluso con menos de 40 posts en caché, y al ejecutar `loadMorePosts` cuando la página siguiente devolvía `[]` (`isLoadMore === true`), `else if (!isLoadMore)` impedía poner `postsHasMore = false`, re-disparando `IntersectionObserver` en bucle infinito con doble skeleton.
+- **Solución:** `postsHasMore` y `usersHasMore` inicializan en `false`; caché de `explorePosts` evalúa `explorePosts.length >= POSTS_PER_PAGE`; respuestas vacías o sin ítems únicos nuevos siempre establecen `setPostsHasMore(false)`; eliminados los skeletons inline duplicados dentro de `masonry-grid`.
+
+### 2. Animación Suave "Aparecer" en Todos los Iconos del Navbar (`components/NavIcons.tsx`, `components/NavbarKlozetLogo.tsx`, `components/Sidebar.tsx`, `components/TabBar.tsx`)
+- Sustituido `layoutId` por `<AnimatePresence>` por ítem con aparición suave (`opacity: 0 → 1`, `scale: 0.72 → 1`, 240ms ease-out) y salida rápida (`130ms` ease-in) en los 5 iconos tanto en escritorio (`Sidebar.tsx`) como en móvil (`TabBar.tsx`).
+- Añadido estado optimista `activePath` en `Sidebar.tsx` y aislamiento de estado activo al abrir Notificaciones para evitar colisiones.
+- `NavbarKlozetLogo.tsx` ahora superpone la capa rosa activa con la misma animación spring de aparición suave que `NavHomeIcon`, `NavSearchIcon`, `NavHeartIcon` y `NavProfileIcon`.

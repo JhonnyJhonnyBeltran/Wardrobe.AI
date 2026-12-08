@@ -110,6 +110,7 @@ export default function SearchPage() {
       // If we already have explorePosts cached, display them instantly!
       if (explorePosts.length > 0) {
         setResults(explorePosts);
+        setPostsHasMore(explorePosts.length >= POSTS_PER_PAGE);
         setLoading(false);
         // Only background revalidate silently if data is older than 2.5 minutes
         const { lastFetchedAt } = useSearchStore.getState();
@@ -328,9 +329,13 @@ export default function SearchPage() {
           }
         }
 
-        const { data: recentData } = await postsQuery
+        const { data: recentData, error: recentError } = await postsQuery
           .order('created_at', { ascending: false })
           .range(from, to);
+
+        if (recentError) {
+          throw recentError;
+        }
 
         if (recentData) {
           const getApproxAge = (p?: { age?: number; age_range?: string } | null): number | null => {
@@ -551,21 +556,33 @@ export default function SearchPage() {
         });
 
         if (isLoadMore) {
-          setResults(prev => [...prev, ...formattedPosts]);
+          let addedCount = 0;
+          setResults(prev => {
+            const seen = new Set(prev.map(p => p.id));
+            const uniqueNew = formattedPosts.filter(p => !seen.has(p.id));
+            addedCount = uniqueNew.length;
+            return [...prev, ...uniqueNew];
+          });
           if (!searchTerm.trim()) {
-            setExplorePosts(prev => [...prev, ...formattedPosts]);
+            setExplorePosts(prev => {
+              const seen = new Set(prev.map(p => p.id));
+              return [...prev, ...formattedPosts.filter(p => !seen.has(p.id))];
+            });
           }
+          setPostsHasMore(data.length === POSTS_PER_PAGE && addedCount > 0);
         } else {
           setResults(formattedPosts);
           if (!searchTerm.trim()) {
             setExplorePosts(formattedPosts);
           }
+          setPostsHasMore(data.length === POSTS_PER_PAGE);
         }
 
-        setPostsHasMore(data.length === POSTS_PER_PAGE);
         postsPageRef.current = currentPage;
-      } else if (!isLoadMore) {
-        setResults([]);
+      } else {
+        if (!isLoadMore) {
+          setResults([]);
+        }
         setPostsHasMore(false);
       }
 
@@ -990,14 +1007,6 @@ export default function SearchPage() {
                       <PostCard post={post} />
                     </div>
                   ))}
-                  {/* Skeleton Cards for infinite loading */}
-                  {postsLoadingMore && (
-                    [...Array(3)].map((_, i) => (
-                      <div key={`skeleton-${i}`} className="break-inside-avoid mb-4 sm:mb-6">
-                        <div className="rounded-2xl overflow-hidden bg-[var(--background-secondary)] animate-pulse" style={{ height: [180, 220, 240][i % 3] }} />
-                      </div>
-                    ))
-                  )}
                 </div>
 
                 {/* Posts Loading More Trigger */}
@@ -1074,15 +1083,6 @@ export default function SearchPage() {
                           )}
                         </Fragment>
                       ))}
-                      
-                      {/* Skeleton Cards for infinite loading */}
-                      {postsLoadingMore && (
-                        [...Array(3)].map((_, i) => (
-                          <div key={`skeleton-explore-${i}`} className="break-inside-avoid mb-6">
-                            <div className="rounded-2xl overflow-hidden bg-[var(--background-secondary)] animate-pulse" style={{ height: [180, 220, 240][i % 3] }} />
-                          </div>
-                        ))
-                      )}
                     </div>
 
                     {/* Posts Loading More Trigger (Trending) */}

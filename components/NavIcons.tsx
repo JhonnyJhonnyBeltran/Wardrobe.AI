@@ -8,11 +8,16 @@ interface NavIconProps {
   className?: string;
 }
 
-const iconSpring = {
+const appearSpring = {
   type: 'spring' as const,
-  stiffness: 460,
-  damping: 26,
+  stiffness: 420,
+  damping: 24,
   mass: 0.65,
+};
+
+const fadeOutEase = {
+  duration: 0.13,
+  ease: [0.7, 0, 0.84, 0] as const,
 };
 
 /**
@@ -50,8 +55,8 @@ export function NavHomeIcon({ active, className = 'w-[23px] h-[23px]' }: NavIcon
         fill="none"
         className="absolute inset-0 w-full h-full"
         initial={false}
-        animate={{ opacity: active ? 1 : 0, scale: active ? 1 : 0.84 }}
-        transition={reduced ? { duration: 0.1 } : iconSpring}
+        animate={{ opacity: active ? 1 : 0, scale: active ? 1 : 0.76 }}
+        transition={reduced ? { duration: 0.1 } : active ? appearSpring : fadeOutEase}
         aria-hidden="true"
       >
         <path
@@ -95,8 +100,8 @@ export function NavSearchIcon({ active, className = 'w-[23px] h-[23px]' }: NavIc
         fill="none"
         className="absolute inset-0 w-full h-full"
         initial={false}
-        animate={{ opacity: active ? 1 : 0, scale: active ? 1 : 0.84 }}
-        transition={reduced ? { duration: 0.1 } : iconSpring}
+        animate={{ opacity: active ? 1 : 0, scale: active ? 1 : 0.76 }}
+        transition={reduced ? { duration: 0.1 } : active ? appearSpring : fadeOutEase}
         aria-hidden="true"
       >
         <circle
@@ -156,8 +161,8 @@ export function NavHeartIcon({ active, className = 'w-[23px] h-[23px]' }: NavIco
         fill="none"
         className="absolute inset-0 w-full h-full"
         initial={false}
-        animate={{ opacity: active ? 1 : 0, scale: active ? 1 : 0.8 }}
-        transition={reduced ? { duration: 0.1 } : iconSpring}
+        animate={{ opacity: active ? 1 : 0, scale: active ? 1 : 0.74 }}
+        transition={reduced ? { duration: 0.1 } : active ? appearSpring : fadeOutEase}
         aria-hidden="true"
       >
         <path
@@ -204,8 +209,8 @@ export function NavProfileIcon({ active, className = 'w-[23px] h-[23px]' }: NavI
         fill="none"
         className="absolute inset-0 w-full h-full"
         initial={false}
-        animate={{ opacity: active ? 1 : 0, scale: active ? 1 : 0.84 }}
-        transition={reduced ? { duration: 0.1 } : iconSpring}
+        animate={{ opacity: active ? 1 : 0, scale: active ? 1 : 0.76 }}
+        transition={reduced ? { duration: 0.1 } : active ? appearSpring : fadeOutEase}
         aria-hidden="true"
       >
         <circle cx="12" cy="8" r="4.15" fill="currentColor" />

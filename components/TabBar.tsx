@@ -116,31 +116,35 @@ export default function TabBar() {
                 aria-current={isActive ? 'page' : undefined}
                 className="relative flex-1 flex justify-center items-center h-full min-w-[44px] group touch-manipulation z-10 cursor-pointer"
               >
-                {/* Subtle Sliding Neutral Liquid-Glass Sheen (NO pink border, NO bubble ring) */}
-                {isActive && (
-                  <motion.div
-                    layoutId="tabBarActiveGlow"
-                    aria-hidden="true"
-                    transition={
-                      prefersReducedMotion
-                        ? { duration: 0.12 }
-                        : {
-                            type: 'spring',
-                            stiffness: 350,
-                            damping: 32,
-                            mass: 0.72,
-                          }
-                    }
-                    className="pointer-events-none absolute inset-y-0.5 inset-x-0.5 rounded-full overflow-hidden"
-                  >
-                    {/* Soft radial luminous glass sheen (subtle frosted light, zero pink circle) */}
-                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_78%_76%_at_50%_42%,rgba(255,255,255,0.92)_0%,rgba(0,0,0,0.045)_52%,transparent_82%)] dark:bg-[radial-gradient(ellipse_78%_74%_at_50%_44%,rgba(255,255,255,0.20)_0%,rgba(255,255,255,0.06)_50%,transparent_80%)]" />
-                    {/* Crisp specular top rim glint gliding along the glass edge */}
-                    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[58%] h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-white to-transparent dark:via-white/65" />
-                    {/* Subtle neutral depth halo underneath the active icon */}
-                    <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-[52%] h-[16px] rounded-full bg-black/[0.055] dark:bg-white/[0.12] blur-[8px]" />
-                  </motion.div>
-                )}
+                {/* Subtle Neutral Liquid-Glass Sheen with Smooth Appear/Disappear (NO pink border, NO bubble ring) */}
+                <AnimatePresence>
+                  {isActive && (
+                    <motion.div
+                      key={`tab-glow-${tab.href}`}
+                      aria-hidden="true"
+                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={
+                        prefersReducedMotion
+                          ? { opacity: 0, transition: { duration: 0.1 } }
+                          : { opacity: 0, scale: 0.86, transition: { duration: 0.13, ease: [0.7, 0, 0.84, 0] } }
+                      }
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0.12 }
+                          : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
+                      }
+                      className="pointer-events-none absolute inset-y-0.5 inset-x-0.5 rounded-full overflow-hidden"
+                    >
+                      {/* Soft radial luminous glass sheen (subtle frosted light, zero pink circle) */}
+                      <div className="absolute inset-0 bg-[radial-gradient(ellipse_78%_76%_at_50%_42%,rgba(255,255,255,0.92)_0%,rgba(0,0,0,0.045)_52%,transparent_82%)] dark:bg-[radial-gradient(ellipse_78%_74%_at_50%_44%,rgba(255,255,255,0.20)_0%,rgba(255,255,255,0.06)_50%,transparent_80%)]" />
+                      {/* Crisp specular top rim glint */}
+                      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[58%] h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-white to-transparent dark:via-white/65" />
+                      {/* Subtle neutral depth halo underneath the active icon */}
+                      <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-[52%] h-[16px] rounded-full bg-black/[0.055] dark:bg-white/[0.12] blur-[8px]" />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 <motion.div
                   whileTap={prefersReducedMotion ? undefined : { scaleX: 1.09, scaleY: 0.91 }}

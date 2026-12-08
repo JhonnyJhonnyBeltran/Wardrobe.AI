@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 
 import NavbarKlozetLogo from './NavbarKlozetLogo';
 import { NavHomeIcon, NavSearchIcon, NavHeartIcon, NavProfileIcon } from './NavIcons';
@@ -24,8 +24,13 @@ export default function Sidebar() {
   const prefersReducedMotion = useReducedMotion();
   const { t } = useTranslation();
 
-  // State for popover
+  // Optimistic active path so the appear animation runs instantaneously on click (0ms Doherty threshold)
+  const [activePath, setActivePath] = useState(pathname);
   const [showNotifications, setShowNotifications] = useState(false);
+
+  useEffect(() => {
+    setActivePath(pathname);
+  }, [pathname]);
 
   // Notification count
   const notificationUnreadCount = useRealtimeStore(selectUnreadCount);
@@ -60,20 +65,31 @@ export default function Sidebar() {
 
   const { isTabBarHidden: storeTabBarHidden } = useUiStore();
 
-  const activeGlow = (
-    <motion.div
-      layoutId="sidebarActiveGlow"
-      aria-hidden="true"
-      transition={
-        prefersReducedMotion
-          ? { duration: 0.12 }
-          : { type: 'spring', stiffness: 360, damping: 32, mass: 0.72 }
-      }
-      className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden"
-    >
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_76%_76%_at_50%_50%,rgba(0,0,0,0.065)_0%,rgba(0,0,0,0.02)_52%,transparent_80%)] dark:bg-[radial-gradient(ellipse_78%_78%_at_50%_50%,rgba(255,255,255,0.16)_0%,rgba(255,255,255,0.05)_52%,transparent_80%)]" />
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[56%] h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-white/90 to-transparent dark:via-white/50" />
-    </motion.div>
+  const renderAppearGlow = (isActive: boolean, key: string) => (
+    <AnimatePresence>
+      {isActive && (
+        <motion.div
+          key={`sidebar-glow-${key}`}
+          aria-hidden="true"
+          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={
+            prefersReducedMotion
+              ? { opacity: 0, transition: { duration: 0.1 } }
+              : { opacity: 0, scale: 0.86, transition: { duration: 0.13, ease: [0.7, 0, 0.84, 0] } }
+          }
+          transition={
+            prefersReducedMotion
+              ? { duration: 0.12 }
+              : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
+          }
+          className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden"
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_78%_78%_at_50%_46%,rgba(255,255,255,0.9)_0%,rgba(0,0,0,0.055)_54%,transparent_82%)] dark:bg-[radial-gradient(ellipse_78%_78%_at_50%_46%,rgba(255,255,255,0.18)_0%,rgba(255,255,255,0.06)_52%,transparent_82%)]" />
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[56%] h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-white/95 to-transparent dark:via-white/60" />
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 
   return (
@@ -82,9 +98,12 @@ export default function Sidebar() {
         {/* Nav Items */}
         <nav className="flex-1 flex flex-col gap-5 w-full items-center">
           {navItems.map((item) => {
+            const isRouteActive =
+              activePath === item.href ||
+              (item.href !== '/feed' && item.href !== '#' && activePath.startsWith(item.href + '/'));
             const isActive = item.labelKey === 'notifications'
               ? showNotifications
-              : (pathname === item.href || (item.href !== '/feed' && item.href !== '#' && pathname.startsWith(item.href + '/')));
+              : (!showNotifications && isRouteActive);
 
             const badgeCount = getBadgeCount(item.labelKey);
 
@@ -101,7 +120,7 @@ export default function Sidebar() {
                         : 'text-zinc-600 dark:text-zinc-400 hover:text-black dark:hover:text-white'
                       }`}
                   >
-                    {isActive && activeGlow}
+                    {renderAppearGlow(isActive, item.labelKey)}
                     <motion.div
                       whileTap={prefersReducedMotion ? undefined : { scaleX: 1.08, scaleY: 0.92 }}
                       transition={{ duration: 0.09 }}
@@ -123,6 +142,11 @@ export default function Sidebar() {
                 ) : (
                   <Link
                     href={item.href}
+                    prefetch={true}
+                    onClick={() => {
+                      setShowNotifications(false);
+                      setActivePath(item.href);
+                    }}
                     aria-label={t.nav[item.labelKey]}
                     aria-current={isActive ? 'page' : undefined}
                     className={`relative flex items-center justify-center w-12 h-12 rounded-2xl transition-colors duration-150 cursor-pointer
@@ -131,7 +155,7 @@ export default function Sidebar() {
                         : 'text-zinc-600 dark:text-zinc-400 hover:text-black dark:hover:text-white'
                       }`}
                   >
-                    {isActive && activeGlow}
+                    {renderAppearGlow(isActive, item.labelKey)}
                     <motion.div
                       whileTap={prefersReducedMotion ? undefined : { scaleX: 1.08, scaleY: 0.92 }}
                       transition={{ duration: 0.09 }}
