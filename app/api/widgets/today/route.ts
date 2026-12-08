@@ -166,7 +166,21 @@ export async function POST(req: NextRequest) {
   }
 }
 
-async function resolveOutfitImageById(outfitId: string): Promise<{ name: string; image_url: string | null } | null> {
+async function resolveOutfitDetailsById(outfitId: string): Promise<{
+  name: string;
+  image_url: string | null;
+  items: Array<{
+    id?: string;
+    name?: string;
+    category?: string;
+    image_url: string;
+    position_x: number | null;
+    position_y: number | null;
+    scale: number | null;
+    rotation: number | null;
+    layer_order: number | null;
+  }>;
+} | null> {
   try {
     const { data: outfit } = await adminClient
       .from('outfits')
@@ -175,20 +189,47 @@ async function resolveOutfitImageById(outfitId: string): Promise<{ name: string;
         name,
         image_url,
         outfit_items (
-          clothing_item:clothing_items (image_url)
+          position_x,
+          position_y,
+          scale,
+          rotation,
+          layer_order,
+          clothing_item:clothing_items (
+            id,
+            name,
+            category,
+            color,
+            image_url
+          )
         )
       `)
       .eq('id', outfitId)
       .maybeSingle();
 
     if (!outfit) return null;
+
+    const mappedItems = ((outfit as any).outfit_items || [])
+      .filter((oi: any) => oi?.clothing_item?.image_url)
+      .map((oi: any) => ({
+        id: oi.clothing_item.id,
+        name: oi.clothing_item.name || '',
+        category: oi.clothing_item.category || '',
+        image_url: makeAbsoluteUrl(resolveImageUrl(oi.clothing_item.image_url)) || '',
+        position_x: typeof oi.position_x === 'number' ? oi.position_x : null,
+        position_y: typeof oi.position_y === 'number' ? oi.position_y : null,
+        scale: typeof oi.scale === 'number' ? oi.scale : null,
+        rotation: typeof oi.rotation === 'number' ? oi.rotation : null,
+        layer_order: typeof oi.layer_order === 'number' ? oi.layer_order : null,
+      }))
+      .filter((m: any) => Boolean(m.image_url));
+
     const rawImg =
-      (outfit as any).image_url ||
-      ((outfit as any).outfit_items || []).find((oi: any) => oi?.clothing_item?.image_url)?.clothing_item?.image_url ||
-      null;
+      (outfit as any).image_url || mappedItems[0]?.image_url || null;
+
     return {
       name: (outfit as any).name || 'Look de hoy',
       image_url: makeAbsoluteUrl(resolveImageUrl(rawImg)),
+      items: mappedItems,
     };
   } catch {
     return null;
@@ -350,12 +391,16 @@ export async function GET(req: NextRequest) {
       if (matchedRecord && matchedRecord.hasOutfit) {
         let imgUrl = makeAbsoluteUrl(matchedRecord.outfitImageUrl);
         let name = matchedRecord.outfitName || 'Look de hoy';
+        let items: any[] = [];
 
-        if (!imgUrl && matchedRecord.outfitId) {
-          const enriched = await resolveOutfitImageById(matchedRecord.outfitId);
+        if (matchedRecord.outfitId) {
+          const enriched = await resolveOutfitDetailsById(matchedRecord.outfitId);
           if (enriched) {
             name = enriched.name || name;
-            imgUrl = enriched.image_url;
+            items = enriched.items;
+            if (!imgUrl && enriched.image_url) {
+              imgUrl = enriched.image_url;
+            }
           }
         }
 
@@ -363,6 +408,8 @@ export async function GET(req: NextRequest) {
           id: matchedRecord.outfitId || undefined,
           name,
           image_url: imgUrl,
+          items,
+          outfit_items: items,
         };
       }
     }

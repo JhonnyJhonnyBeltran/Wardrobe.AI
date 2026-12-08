@@ -4752,3 +4752,19 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 
 
 
+
+---
+
+## 122. Widget iOS Full-Bleed con Composición Nativa Real de Prendas del Outfit (Diciembre 2026)
+
+### 1. Diagnóstico de Imagen Vacía en Widget (0 bytes en `outfits.image_url`)
+- `outfits.image_url` en Supabase Storage devolvía HTTP 200 con `Content-Length: 0` para looks guardados desde el lienzo interactivo, mientras que la app web (`InteractiveOutfitViewer.tsx`) renderiza el look componiendo directamente `outfit_items` → `clothing_items.image_url`.
+- `app/api/widgets/today/route.ts`: sustituido `resolveOutfitImageById` por `resolveOutfitDetailsById(outfitId)` para devolver siempre `outfit.items` (`name`, `category`, `color`, `image_url`, `position_x`, `position_y`, `scale`, `rotation`, `layer_order`) incluso al leer el registro `widget_today` del perfil.
+
+### 2. Compositor Nativo Swift (`KlozetWidgetModels.swift` & `AppDelegate.swift`)
+- `composeOutfitFromItems(_:completion:)` descarga en paralelo las prendas reales del look (`ImageIO` downsample a `<= 220px`) y las compone sobre un lienzo vertical blanco `260×360` vía `UIGraphicsImageRenderer`, respetando coordenadas/escala/rotación guardadas o apilando cabeza-a-pies por categoría (igual que `InteractiveOutfitViewer.tsx`), guardando el resultado en `widget_outfit_today.jpg` (~20 KB).
+- Protección `data.count > 64` en `KlozetWidgetModels.swift` y `AppDelegate.swift` para impedir que una `outfit.image_url` de 0 bytes sobrescriba o corrompa la caché de imagen del widget.
+
+### 3. Layout Expandido Edge-to-Edge (`KlozetTodayWidget.swift`)
+- Añadido `.contentMarginsDisabled()` en `KlozetTodayWidget` para eliminar los ~16pt de margen automático de iOS 17/18/26.
+- `.systemSmall` con outfit activo expandido con `.padding(10)`: izquierda con K (`38×38`), icono de clima y temperatura (`30pt` + `20pt` `°`); derecha con tarjeta vertical de outfit ampliada a altura completa sin texto de nombre.

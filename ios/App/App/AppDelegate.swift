@@ -90,22 +90,20 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
             var req = URLRequest(url: imgUrl)
             req.timeoutInterval = 10
             URLSession.shared.dataTask(with: req) { data, _, _ in
-                if let data = data, let fileURL = widgetImageURL {
-                    // Downsample to <= 320px JPEG before writing so WidgetKit never stalls on oversized images
-                    var dataToWrite = data
-                    if let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) {
-                        let opts: [CFString: Any] = [
-                            kCGImageSourceCreateThumbnailFromImageAlways: true,
-                            kCGImageSourceShouldCacheImmediately: true,
-                            kCGImageSourceCreateThumbnailWithTransform: true,
-                            kCGImageSourceThumbnailMaxPixelSize: 320
-                        ]
-                        if let cgImg = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary),
-                           let compact = UIImage(cgImage: cgImg).jpegData(compressionQuality: 0.86) {
-                            dataToWrite = compact
-                        }
+                if let data = data, data.count > 64, let fileURL = widgetImageURL,
+                   let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) {
+                    // Downsample to <= 320px JPEG before writing so WidgetKit never stalls on oversized or 0-byte images
+                    let opts: [CFString: Any] = [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceShouldCacheImmediately: true,
+                        kCGImageSourceCreateThumbnailWithTransform: true,
+                        kCGImageSourceThumbnailMaxPixelSize: 320
+                    ]
+                    if let cgImg = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary),
+                       let compact = UIImage(cgImage: cgImg).jpegData(compressionQuality: 0.86),
+                       compact.count > 64 {
+                        try? compact.write(to: fileURL)
                     }
-                    try? dataToWrite.write(to: fileURL)
                 }
                 if #available(iOS 14.0, *) {
                     WidgetCenter.shared.reloadAllTimelines()
