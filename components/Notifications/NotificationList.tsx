@@ -13,6 +13,8 @@ import { LogoMark, Avatar, InfiniteScrollFooter, SkeletonNotifications, KloeEmpt
 import Link from 'next/link';
 import { useWardrobe } from '@/lib/hooks/useWardrobe';
 import { useRouter } from 'next/navigation';
+import { useLanguageStore } from '@/store/languageStore';
+import { formatRelativeTime, getNotificationUiCopy } from '@/lib/notifications/notificationCopy';
 
 // Types
 export interface Notification {
@@ -38,6 +40,8 @@ interface NotificationListProps {
 
 export default function NotificationList({ compact = false, onClose }: NotificationListProps) {
     const { user } = useUser();
+    const language = useLanguageStore((state) => state.language);
+    const uiCopy = getNotificationUiCopy(language);
     const [fetchedNotifications, setFetchedNotifications] = useState<Notification[]>([]);
     const realtimeNotifications = useRealtimeStore(state => state.notifications);
     const [loading, setLoading] = useState(true);
@@ -158,34 +162,13 @@ export default function NotificationList({ compact = false, onClose }: Notificat
         thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
         const thirtyDaysAgoISO = thirtyDaysAgo.toISOString();
 
-        // Helper to get relative time safely
-        const getTimeAgo = (dateString: string) => {
-            const time = new Date(dateString).getTime();
-            const now = Date.now();
-            const diffInSeconds = Math.floor((now - time) / 1000);
-            
-            if (diffInSeconds < 60) return 'Justo ahora';
-            
-            const diffInMinutes = Math.floor(diffInSeconds / 60);
-            if (diffInMinutes < 60) return `hace ${diffInMinutes} ${diffInMinutes === 1 ? 'minuto' : 'minutos'}`;
-            
-            const diffInHours = Math.floor(diffInMinutes / 60);
-            if (diffInHours < 24) return `hace ${diffInHours} ${diffInHours === 1 ? 'hora' : 'horas'}`;
-            
-            const diffInDays = Math.floor(diffInHours / 24);
-            if (diffInDays < 30) return `hace ${diffInDays} ${diffInDays === 1 ? 'día' : 'días'}`;
-            
-            const diffInMonths = Math.floor(diffInDays / 30);
-            if (diffInMonths < 12) return `hace ${diffInMonths} ${diffInMonths === 1 ? 'mes' : 'meses'}`;
-            
-            const diffInYears = Math.floor(diffInDays / 365);
-            return `hace ${diffInYears} ${diffInYears === 1 ? 'año' : 'años'}`;
-        };
+        // Helper to get relative time localized to active app language
+        const getTimeAgo = (dateString: string) => formatRelativeTime(dateString, language);
 
         // 1. Obtener sugerencias inteligentes (Solo primera página)
         if (currentPage === 0) {
             try {
-                const smartSuggestions = await getSmartSuggestions(user.id);
+                const smartSuggestions = await getSmartSuggestions(user.id, language);
                 if (smartSuggestions && smartSuggestions.length > 0) {
                     realNotifications.push(...smartSuggestions);
                 }
@@ -584,16 +567,16 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                     <X className="w-6 h-6" />
                 </div>
                 <h3 className="text-sm font-bold text-[var(--foreground)] mb-1">
-                    No se pudo cargar la actividad
+                    {uiCopy.loadErrorTitle}
                 </h3>
                 <p className="text-xs text-[var(--foreground-secondary)] mb-4">
-                    Comprueba tu conexión o vuelve a intentarlo.
+                    {uiCopy.loadErrorBody}
                 </p>
                 <button
                     onClick={() => fetchNotifications(false)}
                     className="px-4 py-2 rounded-full bg-[var(--brand-pink)] text-white text-xs font-bold shadow-sm hover:opacity-95 transition-opacity cursor-pointer"
                 >
-                    Reintentar
+                    {uiCopy.retry}
                 </button>
             </div>
         );
@@ -607,10 +590,10 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                 </div>
 
                 <h3 className="text-base sm:text-lg font-bold text-[var(--foreground)] mb-1.5 tracking-tight">
-                    No tienes notificaciones
+                    {uiCopy.emptyTitle}
                 </h3>
                 <p className="text-xs sm:text-sm text-[var(--foreground-secondary)] max-w-sm leading-relaxed mb-6">
-                    No has tenido actividad en los últimos 30 días. Cuando alguien te siga, comente o dé me gusta a tus looks, aparecerá aquí.
+                    {uiCopy.emptyBody}
                 </p>
 
                 <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -619,14 +602,14 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                         onClick={onClose}
                         className="px-5 py-2.5 rounded-full bg-[var(--foreground)] text-[var(--background)] text-xs font-bold hover:opacity-90 transition-all shadow-xs cursor-pointer"
                     >
-                        Explorar feed
+                        {uiCopy.exploreFeed}
                     </Link>
                     <Link
                         href="/create"
                         onClick={onClose}
                         className="px-5 py-2.5 rounded-full bg-[var(--background-secondary)] border border-[var(--border-color)] text-[var(--foreground)] text-xs font-bold hover:bg-[var(--border-color)] transition-all cursor-pointer"
                     >
-                        Crear look
+                        {uiCopy.createLook}
                     </Link>
                 </div>
             </div>
@@ -639,7 +622,7 @@ export default function NotificationList({ compact = false, onClose }: Notificat
             <AnimatePresence>
                 {hasSystem && (
                     <section className="space-y-3">
-                        <h2 className="text-xs font-bold text-[var(--foreground-secondary)] uppercase tracking-wider">Recordatorios</h2>
+                        <h2 className="text-xs font-bold text-[var(--foreground-secondary)] uppercase tracking-wider">{uiCopy.remindersSection}</h2>
                         {notifications.filter(n => n.type === 'system').map(notif => (
                             <motion.div
                                 key={notif.id}
@@ -660,8 +643,12 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                     <LogoMark size="sm" />
                                 </div>
                                 <div>
-                                    <h3 className="font-semibold text-[var(--foreground)] text-sm">Consejo de Estilo</h3>
-                                    <p className="text-sm text-[var(--foreground-secondary)] mt-1">{notif.content}</p>
+                                    <h3 className="font-semibold text-[var(--foreground)] text-sm">
+                                        {(notif as any).title || uiCopy.defaultSystemTitle}
+                                    </h3>
+                                    <p className="text-sm text-[var(--foreground-secondary)] mt-1">
+                                        {notif.content || (notif as any).message}
+                                    </p>
                                 </div>
                             </motion.div>
                         ))}
@@ -679,7 +666,7 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                             const actor = notif.actor || {
                                 id: (notif as any).sender_id || (notif as any).actor_id || 'unknown',
                                 username: (notif as any).sender?.username || '',
-                                name: (notif as any).sender?.username || 'Alguien',
+                                name: (notif as any).sender?.username || 'Klozet',
                                 avatar: (notif as any).sender?.avatar_url || null,
                             };
                             const actorHref = `/profile/${actor.username || actor.id}`;
@@ -694,7 +681,7 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                             <Link href={actorHref} onClick={onClose} className="font-semibold text-[var(--foreground)] hover:underline truncate">
                                                 {actor.name}
                                             </Link>
-                                            <span className="text-[var(--foreground-secondary)]"> quiere seguirte.</span>
+                                            <span className="text-[var(--foreground-secondary)]">{uiCopy.wantsToFollow}</span>
                                             <span className="text-[var(--foreground-tertiary)] text-xs ml-2 block sm:inline">{notif.time}</span>
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
@@ -702,13 +689,13 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                                 onClick={() => handleAcceptFollow(actor.id, notif.id)}
                                                 className="px-3 py-1.5 rounded-full text-xs font-bold bg-[var(--brand-pink)] text-white hover:bg-[var(--brand-pink-dark)] transition-colors shadow-sm"
                                             >
-                                                Aceptar
+                                                {uiCopy.accept}
                                             </button>
                                             <button
                                                 onClick={() => handleRejectFollow(actor.id, notif.id)}
                                                 className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--background-secondary)] text-[var(--foreground-secondary)] hover:bg-[var(--border-color)] transition-colors"
                                             >
-                                                Rechazar
+                                                {uiCopy.reject}
                                             </button>
                                         </div>
                                     </div>
@@ -725,7 +712,7 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                             <Link href={actorHref} onClick={onClose} className="font-semibold text-[var(--foreground)] hover:underline truncate">
                                                 {actor.name}
                                             </Link>
-                                            <span className="text-[var(--foreground-secondary)]"> comenzó a seguirte.</span>
+                                            <span className="text-[var(--foreground-secondary)]">{uiCopy.startedFollowing}</span>
                                             <span className="text-[var(--foreground-tertiary)] text-xs ml-2 block sm:inline">{notif.time}</span>
                                         </div>
                                         <button
@@ -735,8 +722,8 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                                     ? 'bg-[var(--background-secondary)] text-[var(--foreground)] border border-[var(--border-color)]'
                                                     : 'bg-[var(--brand-pink)] text-white'}`}
                                         >
-                                            {followMap[actor.id] === 'accepted' ? 'Siguiendo' :
-                                                followMap[actor.id] === 'pending' ? 'Solicitado' : 'Seguir'}
+                                            {followMap[actor.id] === 'accepted' ? uiCopy.following :
+                                                followMap[actor.id] === 'pending' ? uiCopy.requested : uiCopy.follow}
                                         </button>
                                     </div>
                                 );
@@ -752,7 +739,7 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                             <Link href={actorHref} onClick={onClose} className="font-semibold text-[var(--foreground)] hover:underline truncate">
                                                 {actor.name}
                                             </Link>
-                                            <span className="text-[var(--foreground-secondary)]"> aceptó tu solicitud de seguimiento.</span>
+                                            <span className="text-[var(--foreground-secondary)]">{uiCopy.acceptedFollow}</span>
                                             <span className="text-[var(--foreground-tertiary)] text-xs ml-2 block sm:inline">{notif.time}</span>
                                         </div>
                                     </div>
@@ -769,7 +756,7 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                             <Link href={actorHref} onClick={onClose} className="font-semibold text-[var(--foreground)] hover:underline truncate">
                                                 {actor.name}
                                             </Link>
-                                            <span className="text-[var(--foreground-secondary)]"> le gustó tu post.</span>
+                                            <span className="text-[var(--foreground-secondary)]">{uiCopy.likedPost}</span>
                                             <span className="text-[var(--foreground-tertiary)] text-xs ml-2 block sm:inline">{notif.time}</span>
                                         </div>
                                         {notif.image && (
@@ -792,9 +779,9 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                                 {actor.name}
                                             </Link>
                                             <span className="text-[var(--foreground-secondary)] text-wrap break-words">
-                                                {notif.content && notif.content.trim() 
-                                                    ? ` comentó: "${notif.content.trim()}"` 
-                                                    : ' comentó en tu publicación.'}
+                                                {notif.content && notif.content.trim()
+                                                    ? `${uiCopy.commentedPrefix} "${notif.content.trim()}"`
+                                                    : `${uiCopy.commentedPrefix.replace(':', '.')}`}
                                             </span>
                                             <span className="text-[var(--foreground-tertiary)] text-xs ml-2 block sm:inline">{notif.time}</span>
                                         </div>

@@ -672,7 +672,7 @@ export function useAddItemForm({
             setProcessingStage('error');
             setError(
                 aiAnalysis.inappropriateReason || 
-                '⚠️ Imagen no permitida: Hemos eliminado la imagen porque contiene contenido inapropiado que no cumple con las normas de la comunidad.'
+                'Imagen no permitida por las normas de la comunidad.'
             );
             setIsProcessing(false);
             return;

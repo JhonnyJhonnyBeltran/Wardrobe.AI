@@ -939,10 +939,10 @@ export default function SettingsPage() {
                                     </Button>
                                     <Button
                                         onClick={handleDeleteAccount}
-                                        disabled={deleteInput.trim().toLowerCase() !== 'confirmar' || isDeleting}
+                                        disabled={!['confirmar', 'confirm', 'confirmer', 'bestätigen', 'conferma'].includes(deleteInput.trim().toLowerCase()) || isDeleting}
                                         className="flex-1 !bg-red-500 hover:!bg-red-600 !text-white disabled:opacity-50"
                                     >
-                                        {isDeleting ? 'Eliminando...' : t.common.delete}
+                                        {isDeleting ? '...' : t.common.delete}
                                     </Button>
                                 </div>
                             </motion.div>

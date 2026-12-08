@@ -1,14 +1,22 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import {
+  getClientActiveLanguage,
+  getScheduledRemindersForLanguage,
+  resolveNotificationLanguage,
+} from './notificationCopy';
 
-const SCHEDULED_FLAG_KEY = 'klozet_native_reminders_scheduled_v4_duolingo';
+const SCHEDULED_LANG_KEY = 'klozet_native_reminders_lang_v5';
 
 /**
- * Schedules recurring iOS system-level Duolingo-style notifications into UNUserNotificationCenter.
- * These notifications fire autonomously at the operating system level EVEN IF
- * the Klozet app is completely closed, suspended, or terminated.
+ * Schedules recurring iOS system-level notifications into UNUserNotificationCenter
+ * localized to the active app language (es, en, fr, de, it, pt).
+ * Automatically re-schedules whenever the user changes the app language.
  */
-export async function setupNativeBackgroundReminders(force = false): Promise<void> {
+export async function setupNativeBackgroundReminders(
+  force = false,
+  explicitLang?: string | null
+): Promise<void> {
   if (typeof window === 'undefined') return;
   if (!Capacitor.isNativePlatform()) return;
 
@@ -19,102 +27,47 @@ export async function setupNativeBackgroundReminders(force = false): Promise<voi
       if (req.display !== 'granted') return;
     }
 
-    if (!force && localStorage.getItem(SCHEDULED_FLAG_KEY) === 'true') {
+    const activeLang = explicitLang
+      ? resolveNotificationLanguage(explicitLang)
+      : getClientActiveLanguage();
+
+    if (!force && localStorage.getItem(SCHEDULED_LANG_KEY) === activeLang) {
       return;
     }
 
-    // Cancel previous reminder IDs so updated Duolingo copy replaces old notifications cleanly
+    const reminders = getScheduledRemindersForLanguage(activeLang);
+
+    // Cancel previous reminder IDs before scheduling in the new language
     await LocalNotifications.cancel({
-      notifications: [
-        { id: 1001 },
-        { id: 1002 },
-        { id: 1003 },
-        { id: 1004 },
-        { id: 1005 },
-        { id: 1006 },
-      ],
+      notifications: reminders.map((r) => ({ id: r.id })),
     }).catch(() => {});
 
-    // Schedule Duolingo-style OS notifications into iOS Notification Center
     await LocalNotifications.schedule({
-      notifications: [
-        {
-          id: 1001,
-          title: '👀👀👀 ¡Añade tu outfit de hoy!',
-          body: 'Ahorra 2 horas esta semana frente al espejo. Kloe te está mirando... elige tu look ya.',
-          schedule: {
-            on: { hour: 8, minute: 30 },
-            repeats: true,
-            allowWhileIdle: true,
-          },
-          extra: { url: '/closet?tab=calendar' },
-          sound: 'default',
+      notifications: reminders.map((r) => ({
+        id: r.id,
+        title: r.title,
+        body: r.body,
+        schedule: {
+          on: r.schedule.weekday
+            ? {
+                weekday: r.schedule.weekday,
+                hour: r.schedule.hour,
+                minute: r.schedule.minute,
+              }
+            : {
+                hour: r.schedule.hour,
+                minute: r.schedule.minute,
+              },
+          repeats: true,
+          allowWhileIdle: true,
         },
-        {
-          id: 1002,
-          title: '👀👀👀👀 Tu armario te está esperando...',
-          body: '¡No rompas tu racha! Añade prendas ya o guarda tu outfit de hoy en 10 segundos.',
-          schedule: {
-            on: { hour: 14, minute: 30 },
-            repeats: true,
-            allowWhileIdle: true,
-          },
-          extra: { url: '/closet' },
-          sound: 'default',
-        },
-        {
-          id: 1003,
-          title: '👀👀👀 Ahorra 3 horas esta semana',
-          body: '¿Otra vez dudando qué ponerte mañana? Deja tu outfit listo en el calendario ahora.',
-          schedule: {
-            on: { weekday: 2, hour: 20, minute: 0 }, // Lunes 20:00
-            repeats: true,
-            allowWhileIdle: true,
-          },
-          extra: { url: '/closet?tab=calendar' },
-          sound: 'default',
-        },
-        {
-          id: 1004,
-          title: '👀👀👀👀 ¡Regresa pronto a Klozet!',
-          body: 'Kloe lleva todo el día esperándote. Añade tu outfit de hoy y sigue sumando estilo.',
-          schedule: {
-            on: { weekday: 4, hour: 20, minute: 0 }, // Miércoles 20:00
-            repeats: true,
-            allowWhileIdle: true,
-          },
-          extra: { url: '/closet?tab=calendar' },
-          sound: 'default',
-        },
-        {
-          id: 1005,
-          title: '👀👀👀 Obtén el Premium más barato',
-          body: 'Desbloquea Kloe Pro, ahorra horas cada semana y planifica tus looks al mejor precio.',
-          schedule: {
-            on: { weekday: 6, hour: 19, minute: 30 }, // Viernes 19:30
-            repeats: true,
-            allowWhileIdle: true,
-          },
-          extra: { url: '/premium' },
-          sound: 'default',
-        },
-        {
-          id: 1006,
-          title: '👀👀👀👀 Ahorra 3 horas esta semana',
-          body: 'Dedica 2 minutos hoy, añade tus outfits al calendario y obtén Klozet Pro más barato.',
-          schedule: {
-            on: { weekday: 1, hour: 20, minute: 0 }, // Domingo 20:00
-            repeats: true,
-            allowWhileIdle: true,
-          },
-          extra: { url: '/closet?tab=calendar' },
-          sound: 'default',
-        },
-      ],
+        extra: { url: r.url },
+        sound: 'default',
+      })),
     });
 
-    localStorage.setItem(SCHEDULED_FLAG_KEY, 'true');
-    console.log('[NativeSchedule] Duolingo-style iOS background reminders scheduled.');
+    localStorage.setItem(SCHEDULED_LANG_KEY, activeLang);
+    console.log(`[NativeSchedule] Scheduled ${reminders.length} iOS reminders in "${activeLang}".`);
   } catch (err) {
     console.warn('[NativeSchedule] Failed to schedule native background reminders:', err);
   }

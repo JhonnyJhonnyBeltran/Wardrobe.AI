@@ -11,7 +11,7 @@ const STYLE_NAMES_MAP: Record<string, string> = {
     'casual-moderno': 'Casual Moderno',
     'streetwear': 'Streetwear',
     'elegante-clasico': 'Elegante / Clásico',
-    'old-money': 'Old Money / Quiet Luxury',
+    'old-money': 'Old Money',
     'minimalista': 'Minimalista',
     'deportivo-athleisure': 'Deportivo / Athleisure',
     'boho-chic': 'Boho Chic',

@@ -4716,6 +4716,27 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 ### 4. Notificaciones Programadas Estilo Duolingo (`nativeSchedule.ts`, `usePeriodicReminders.ts`)
 - Actualizados los recordatorios programados de iOS (`klozet_native_reminders_scheduled_v4_duolingo`) y web con títulos cargados de emojis de ojos (`👀👀👀` / `👀👀👀👀`) y textos de seguimiento estilo Duolingo (*ahorra X horas esta semana*, *añade tu outfit de hoy*, *obtén el Premium más barato*).
 
+---
+
+## 121. Auditoría i18n, Motor Multilingüe de Notificaciones (6 Idiomas) y Limpieza Integral de Copy (Diciembre 2026)
+
+### 1. Motor Multilingüe de Notificaciones (`lib/notifications/notificationCopy.ts`)
+- Centralizados los 6 idiomas oficiales (`es`, `en`, `fr`, `de`, `it`, `pt`) para notificaciones programadas de iOS, recordatorios periódicos, push APNs de actividad, sugerencias inteligentes y UI de notificaciones.
+- **Sin repetición de emoticonos ni relleno:** solo 1 recordatorio usa `👀`, cero "rachas" inexistentes, cero copy spammy ("más barato").
+- **Reprogramación automática al cambiar idioma:** `store/languageStore.ts` corrige la detección inicial (no fuerza `'es'` en dominio `.es` para usuarios con navegador en otro idioma) y reprograma `setupNativeBackgroundReminders(true, lang)` al instante al cambiar idioma en Ajustes.
+- **APNs en el idioma del destinatario:** `lib/server/notificationDispatch.ts` lee `profiles.notification_preferences.language` del destinatario para enviar likes, comentarios y follows en su idioma.
+
+### 2. UI de Notificaciones, Ajustes y Widget Multilingües
+- Localizados en los 6 idiomas: `app/(app)/notifications/page.tsx`, `NotificationList.tsx` (incluyendo `formatRelativeTime`, estados vacíos/error, títulos reales sin *"Consejo de Estilo"* genérico), `NotificationsPopover.tsx`, `suggestionService.ts`, `profile/settings/general/page.tsx`, `profile/settings/notifications/page.tsx` y prompts del widget en `KlozetTodayWidget.swift`.
+- `profile/settings/page.tsx`: confirmación de borrado de cuenta acepta palabra localizada (`confirmar`, `confirm`, `confirmer`, `bestätigen`, `conferma`).
+
+### 3. Limpieza de Copy Débil y Violaciones de Marca
+- `KlozetPaywallContent.tsx`: eliminada la contradicción *"Descuento permanente"* + cuenta atrás y la triple repetición de `campaign.badge`.
+- `SponsoredAdCard.tsx` y `PremiumAdCard.tsx`: eliminados coloquialismos locales (*"¿Te flipa?"*, *"fit clavado"*, *"uni"*) y alineado el CTA con la acción real (*Ver Klozet Pro* / *Desbloquear Klozet Pro*).
+- `closet/kloe/page.tsx`: eliminado el banner duplicado de cuota agotada y el localismo *"hora peninsular"*.
+- `emailService.ts`, `DiscoveredStyleBanner.tsx`, `useAddItemForm.ts`: purgados *"Estilista IA"*, *"Quiet Luxury"* y mensajes de error verbosos con `⚠️`.
+
+
 
 
 

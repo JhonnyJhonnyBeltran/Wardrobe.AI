@@ -13,6 +13,8 @@ import { useUser } from '@/store/userStore';
 import { useNotificationSettingsStore } from '@/store/notificationSettingsStore';
 import { sendSystemNotification, requestSystemNotificationPermission } from '@/lib/notifications/desktopNotification';
 import { setupNativeBackgroundReminders } from '@/lib/notifications/nativeSchedule';
+import { getNotificationUiCopy } from '@/lib/notifications/notificationCopy';
+import { useLanguageStore } from '@/store/languageStore';
 
 interface RealtimeProviderProps {
   children: React.ReactNode;
@@ -146,9 +148,10 @@ export function RealtimeProvider({
               : '/notifications'
           );
 
+        const uiCopy = getNotificationUiCopy(useLanguageStore.getState().language);
         sendSystemNotification({
           title: notification.title || 'Klozet',
-          body: notification.message || 'Tienes nueva actividad en Klozet',
+          body: notification.message || uiCopy.defaultFallbackBody,
           icon: notification.sender?.avatar_url || (notification as any).actor?.avatar || '/klozet-logo-dark.png',
           badge: '/klozet-logo-dark.png',
           tag: notification.id,

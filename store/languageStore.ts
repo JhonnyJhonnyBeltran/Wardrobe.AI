@@ -90,25 +90,25 @@ export function getInitialLanguage(): Language {
     }
   } catch (e) {}
 
-  // 2. Spain detection priority: domain .es, Spanish timezones, or Spanish navigator locales
-  if (isSpainOrSpanishUser()) {
-    return 'es';
-  }
-
   try {
-    // 3. Cookie check (if explicit manual)
-    const match = document.cookie.match(/(?:^|;\s*)klozet_language=([^;]+)/);
-    if (match && VALID_CODES.has(match[1])) {
-      const isManual = localStorage.getItem('klozet_language_manual') === 'true';
-      if (isManual) return match[1] as Language;
+    // 2. Respect browser / device system language first (so non-Spanish users on klozet.es get their language)
+    const browserLang =
+      (Array.isArray(navigator.languages) && navigator.languages[0]) ||
+      navigator.language ||
+      (navigator as any).userLanguage;
+    if (browserLang) {
+      const clean = browserLang.toLowerCase().trim().split(/[-_]/)[0];
+      if (VALID_CODES.has(clean)) {
+        return clean as Language;
+      }
     }
   } catch (e) {}
 
   try {
-    // 4. Browser / system language for non-Spain users
-    const browserLang = navigator.language || (navigator as any).userLanguage;
-    if (browserLang) {
-      return normalizeLanguage(browserLang);
+    // 3. Respect SSR middleware cookie (Accept-Language) if set
+    const match = document.cookie.match(/(?:^|;\s*)klozet_language=([^;]+)/);
+    if (match && VALID_CODES.has(match[1])) {
+      return match[1] as Language;
     }
   } catch (e) {}
 
@@ -151,6 +151,10 @@ export const useLanguageStore = create<LanguageState>((set, get) => ({
       } catch (e) {}
       setLanguageCookie(lang);
       document.documentElement.lang = lang;
+      // Immediately reschedule native iOS local notifications in the new language
+      import('@/lib/notifications/nativeSchedule')
+        .then(({ setupNativeBackgroundReminders }) => setupNativeBackgroundReminders(true, lang))
+        .catch(() => {});
     }
 
     // Persist to user profile in Supabase if logged in

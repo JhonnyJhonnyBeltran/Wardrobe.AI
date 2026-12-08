@@ -23,14 +23,22 @@ struct KlozetTodayWidgetView: View {
         return "--"
     }
 
-    /// Duolingo-style short punchy prompt rotating gently through the day (zero subtext)
+    /// Duolingo-style short punchy prompt rotating gently through the day (zero subtext, no repeated emojis)
     private var duolingoPrompt: String {
-        let prompts = [
+        let lang = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "es"
+        let promptsByLang: [String: [String]] = [
+            "en": ["👀 Come back soon!", "Add clothes now!", "Your closet awaits", "Pick today’s outfit", "Save time today"],
+            "fr": ["👀 Reviens vite !", "Ajoute tes pièces !", "Ton dressing t’attend", "Choisis ta tenue", "Gagne du temps"],
+            "de": ["👀 Komm bald zurück!", "Teile hinzufügen!", "Dein Schrank wartet", "Wähl dein Outfit", "Spar heute Zeit"],
+            "it": ["👀 Torna presto!", "Carica capi ora!", "L’armadio ti aspetta", "Scegli il tuo look", "Risparmia tempo"],
+            "pt": ["👀 Volta em breve!", "Adiciona peças já!", "O armário espera", "Escolhe o teu look", "Poupa tempo hoje"],
+        ]
+        let prompts = promptsByLang[String(lang)] ?? [
             "👀 ¡Regresa pronto!",
-            "👀 ¡Añade prendas ya!",
-            "👀 ¡Tu armario te espera!",
-            "👀 ¡Añade tu outfit hoy!",
-            "👀 ¡No pierdas tu racha!"
+            "¡Añade prendas ya!",
+            "Tu armario te espera",
+            "Añade tu outfit hoy",
+            "Ahorra tiempo hoy"
         ]
         let hour = Calendar.current.component(.hour, from: entry.date)
         let day = Calendar.current.component(.day, from: entry.date)

@@ -122,7 +122,7 @@ function wrapEmailTemplate(content: string, previewText: string = ''): string {
   <div class="email-container">
     <div class="email-header">
       <h1 class="brand-logo">Klozet<span class="brand-accent">.</span></h1>
-      <p class="brand-tagline">Armario Digital · Estilista IA · Comunidad de Moda</p>
+      <p class="brand-tagline">Armario Digital · Estilismo con Kloe · Comunidad</p>
     </div>
     <div class="email-body">
       ${content}
@@ -176,7 +176,7 @@ export async function sendWelcomeEmail({
       </div>
       <div style="margin-bottom: 14px;">
         <strong>2. Pregúntale a Kloe qué ponerte</strong><br>
-        <span style="font-size: 13px; color: #52525b;">Tu estilista IA analiza las prendas reales que tienes, el clima de tu ciudad y el plan del día para armarte el outfit perfecto.</span>
+        <span style="font-size: 13px; color: #52525b;">Kloe analiza las prendas reales que tienes, el clima de tu ciudad y el plan del día para armarte el outfit perfecto.</span>
       </div>
       <div>
         <strong>3. Inspírate y guarda looks</strong><br>
@@ -195,7 +195,7 @@ export async function sendWelcomeEmail({
     </p>
   `;
 
-  const html = wrapEmailTemplate(content, '¡Bienvenido a Klozet! Digitaliza tu ropa y descubre tu estilista IA.');
+  const html = wrapEmailTemplate(content, '¡Bienvenido a Klozet! Digitaliza tu armario y combina looks con Kloe.');
 
   if (!transporter) {
     console.log(`[EmailService] Welcome email queued for ${to} (transporter not configured)`);

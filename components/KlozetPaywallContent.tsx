@@ -70,9 +70,9 @@ function getPaywallCampaign(): { title: string; badge: string; subtitle: string 
   }
 
   return {
-    title: 'Oferta especial',
-    badge: 'Oferta activa · -40%',
-    subtitle: 'Descuento permanente del 30% al 40%',
+    title: 'Klozet Pro',
+    badge: 'Plan anual · -40%',
+    subtitle: 'Ahorra hasta un 40% con el plan anual',
   };
 }
 
@@ -313,7 +313,7 @@ export default function KlozetPaywallContent({
             >
               {/* Floating top pill overlapping card border */}
               <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-3.5 py-0.5 rounded-full kz-pink-surface border border-white/25 text-white text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
-                {campaign.badge}
+                Más popular
               </span>
 
               <div className="flex items-center justify-between gap-3">

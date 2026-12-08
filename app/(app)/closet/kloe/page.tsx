@@ -1216,36 +1216,6 @@ export default function KloePage() {
         onScroll={handleMessagesScroll}
         className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 pt-[calc(4.5rem+env(safe-area-inset-top,0px))] md:pt-20 pb-6 space-y-6 no-scrollbar"
       >
-        {/* Free Tier Upgrade Banner - Only shown when limit has been reached */}
-        {!isPremium() && remainingToday <= 0 && (
-          <motion.div 
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-[var(--brand-pink)]/10 border border-[var(--brand-pink)]/30 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Crown className="w-5 h-5 text-[var(--brand-pink)] flex-shrink-0" />
-              <div className="min-w-0">
-                <p className="text-xs text-[var(--foreground-secondary)] leading-relaxed">
-                  Has completado tus <strong className="text-[var(--brand-pink)]">2 consultas gratuitas de hoy</strong>. Pásate a Pro para disfrutar de 35 consultas diarias.
-                </p>
-                <div className="w-full max-w-[200px] h-1.5 bg-black/10 dark:bg-white/10 rounded-full mt-1.5 overflow-hidden">
-                  <div 
-                    className="h-full bg-[var(--brand-pink)] rounded-full transition-all duration-300"
-                    style={{ width: '100%' }}
-                  />
-                </div>
-              </div>
-            </div>
-            <button
-              onClick={() => setShowProModal(true)}
-              className="text-xs font-bold px-4 py-2 kz-pink-surface border border-white/25 text-white rounded-full hover:scale-[1.03] active:scale-[0.97] transition-all flex-shrink-0 cursor-pointer self-start sm:self-auto"
-            >
-              Kloe Pro (desde 2,08 €/mes)
-            </button>
-          </motion.div>
-        )}
-
         {messages.map((msg, msgIndex) => {
           const isLatestAssistant =
             msg.role === 'assistant' &&
@@ -1796,7 +1766,7 @@ export default function KloePage() {
                     : 'Has completado tus 2 consultas gratuitas de hoy.'}
                 </p>
                 <p className="text-[10px] text-[var(--foreground-secondary)] truncate">
-                  Se recargan automáticamente hoy a las 00:00 (hora peninsular).
+                  Se recargan automáticamente a las 00:00.
                 </p>
               </div>
             </div>

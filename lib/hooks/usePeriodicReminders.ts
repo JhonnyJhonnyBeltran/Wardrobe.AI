@@ -4,7 +4,9 @@ import { useEffect, useRef } from 'react';
 import { useUser } from '@/store/userStore';
 import { useRealtimeStore } from '@/store/realtimeStore';
 import { useNotificationSettingsStore } from '@/store/notificationSettingsStore';
+import { useLanguageStore } from '@/store/languageStore';
 import { sendSystemNotification } from '@/lib/notifications/desktopNotification';
+import { getScheduledRemindersForLanguage, type SupportedNotificationLang } from '@/lib/notifications/notificationCopy';
 
 const DAILY_STORAGE_KEY_PREFIX = 'klozet_daily_scheduled_reminder_';
 const COORDS_CACHE_KEY = 'klozet_weather_coords_cache';
@@ -80,60 +82,47 @@ async function fetchLocalWeatherIfAvailable(): Promise<WeatherSnapshot | null> {
   }
 }
 
-async function buildContextualDailyReminder(hour: number): Promise<{
+async function buildContextualDailyReminder(
+  hour: number,
+  lang: SupportedNotificationLang
+): Promise<{
   title: string;
   message: string;
   targetUrl: string;
 }> {
   const now = new Date();
-  const weather = await fetchLocalWeatherIfAvailable();
+  const reminders = getScheduledRemindersForLanguage(lang);
+  const byId = (id: number) => reminders.find((r) => r.id === id) || reminders[0];
 
-  // 1. Weekend / Sunday evening Duolingo prompt (Premium + save hours)
   if (now.getDay() === 0 && hour >= 19) {
-    return {
-      title: '👀👀👀👀 Ahorra 3 horas esta semana',
-      message: 'Añade tus outfits en el calendario en 2 minutos y obtén Klozet Pro más barato.',
-      targetUrl: '/closet?tab=calendar',
-    };
+    const r = byId(1006);
+    return { title: r.title, message: r.body, targetUrl: r.url };
   }
 
   if (now.getDay() === 5 && hour >= 19) {
-    return {
-      title: '👀👀👀 Obtén el Premium más barato',
-      message: 'Desbloquea Kloe Pro al mejor precio y ahorra horas cada semana eligiendo look.',
-      targetUrl: '/premium',
-    };
+    const r = byId(1005);
+    return { title: r.title, message: r.body, targetUrl: r.url };
   }
 
-  // 2. Afternoon wardrobe nudge (14:00)
   if (hour === 14) {
-    return {
-      title: '👀👀👀👀 ¡Regresa pronto a tu armario!',
-      message: 'Ahorra 2 horas esta semana. Añade prendas ya o guarda tu outfit de hoy en 1 tap.',
-      targetUrl: '/closet?action=new-item',
-    };
+    const r = byId(1002);
+    return { title: r.title, message: r.body, targetUrl: r.url };
   }
 
-  // 3. Morning Duolingo-style weather-aware nudge (08:00)
-  if (weather) {
-    return {
-      title: `👀👀👀 ${Math.round(weather.temperature)}°C · ¡Añade tu outfit de hoy!`,
-      message: 'Kloe te está mirando... elige tu look en 10 segundos y ahorra 2 horas esta semana.',
-      targetUrl: '/closet?tab=calendar',
-    };
+  if (hour >= 19) {
+    const r = byId(1003);
+    return { title: r.title, message: r.body, targetUrl: r.url };
   }
 
-  return {
-    title: '👀👀👀 ¡Añade tu outfit de hoy!',
-    message: 'Ahorra 2 horas esta semana frente al espejo. Kloe te espera en tu armario.',
-    targetUrl: '/closet?tab=calendar',
-  };
+  const morning = byId(1001);
+  return { title: morning.title, message: morning.body, targetUrl: morning.url };
 }
 
 export function usePeriodicReminders() {
   const { user } = useUser();
   const addNotification = useRealtimeStore((state) => state.addNotification);
   const { settings } = useNotificationSettingsStore();
+  const language = useLanguageStore((state) => state.language);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const triggerScheduledReminder = async (hour: number, todayKey: string, storageKey: string) => {
@@ -145,7 +134,7 @@ export function usePeriodicReminders() {
       localStorage.setItem(storageKey, todayKey);
     }
 
-    const item = await buildContextualDailyReminder(hour);
+    const item = await buildContextualDailyReminder(hour, language);
     const notificationId = `reminder_${Date.now()}`;
 
     // 1. Add to In-App Realtime Notification Store

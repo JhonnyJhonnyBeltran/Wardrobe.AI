@@ -53,7 +53,7 @@ export default function PremiumAdCard() {
 
           <div className="inline-flex items-center justify-center gap-2 bg-[var(--brand-pink,#FF66C4)] text-white font-bold text-xs sm:text-sm py-3 px-6 rounded-full shadow-md group-hover:opacity-95 transition-all">
             <MessageCircle className="w-4 h-4 text-white" />
-            <span>Hablar con Kloe ahora</span>
+            <span>Desbloquear Klozet Pro</span>
             <ArrowRight className="w-4 h-4 text-white group-hover:translate-x-0.5 transition-transform" />
           </div>
         </div>

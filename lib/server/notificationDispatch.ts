@@ -1,6 +1,10 @@
 import { NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
+import {
+  formatActivityNotificationCopy,
+  resolveNotificationLanguage,
+} from '@/lib/notifications/notificationCopy';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -162,42 +166,39 @@ export async function dispatchUserNotification({
       return { sent: false };
     }
 
-    const { data: senderProfile } = await client
-      .from('profiles')
-      .select('username, full_name, avatar_url')
-      .eq('id', actorUserId)
-      .maybeSingle();
+    const [{ data: senderProfile }, { data: recipientProfileRow }] = await Promise.all([
+      client
+        .from('profiles')
+        .select('username, full_name, avatar_url')
+        .eq('id', actorUserId)
+        .maybeSingle(),
+      client
+        .from('profiles')
+        .select('notification_preferences')
+        .eq('id', recipientId)
+        .maybeSingle(),
+    ]);
+
+    const recipientPrefs = (recipientProfileRow as any)?.notification_preferences || {};
+    const recipientLang = resolveNotificationLanguage(recipientPrefs?.language);
 
     const senderUsername = senderProfile?.username || '';
-    const senderName =
-      senderProfile?.full_name || senderUsername || 'Alguien';
     const senderAvatar = senderProfile?.avatar_url || null;
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
 
-    let title = 'Notificación';
-    let message = `${senderName} interactuó contigo`;
     const trimmedComment = (commentContent || '').trim();
-
-    if (type === 'like') {
-      title = 'Nuevo me gusta';
-      message = `A ${senderName} le gustó tu publicación`;
-    } else if (type === 'comment') {
-      title = 'Nuevo comentario';
-      message = trimmedComment
-        ? `${senderName} comentó: "${trimmedComment.slice(0, 60)}"`
-        : `${senderName} comentó en tu publicación`;
-    } else if (type === 'follow_request') {
-      title = 'Nueva solicitud';
-      message = `${senderName} quiere seguirte`;
-    } else if (type === 'follow_accepted') {
-      title = 'Solicitud aceptada';
-      message = `${senderName} aceptó tu solicitud`;
-    } else {
-      title = 'Nuevo seguidor';
-      message = `${senderName} comenzó a seguirte`;
-    }
+    const rawSenderName = senderProfile?.full_name || senderUsername || '';
+    const copy = formatActivityNotificationCopy(
+      recipientLang,
+      type,
+      rawSenderName,
+      trimmedComment
+    );
+    const senderName = rawSenderName || copy.fallbackActor;
+    const title = copy.title;
+    const message = copy.message;
 
     const entityId = postId || actorUserId;
     const deterministicId =
@@ -276,7 +277,7 @@ export async function dispatchUserNotification({
       read: false,
       created_at: nowIso,
       timestamp: nowMs,
-      time: 'Justo ahora',
+      time: copy.justNow,
     };
 
     await broadcastRealtimeNotification(recipientId, realtimePayload);
