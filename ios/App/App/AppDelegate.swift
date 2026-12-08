@@ -37,13 +37,9 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func updateWidgetSnapshot(_ call: CAPPluginCall) {
-        let city = call.getString("city") ?? "Sevilla"
-        let tempC = call.getInt("tempC")
-        let condition = call.getString("condition") ?? "sunny"
-        let hasOutfit = call.getBool("hasOutfit") ?? false
-        let outfitName = call.getString("outfitName")
-        let outfitImageUrl = call.getString("outfitImageUrl")
-        let date = call.getString("date") ?? ""
+        let appGroupId = "group.es.klozet.app"
+        let snapshotKey = "klozet_today_widget_snapshot_v1"
+        let defaults = UserDefaults(suiteName: appGroupId) ?? UserDefaults.standard
 
         struct BridgeWidgetSnapshot: Codable {
             let date: String
@@ -55,26 +51,61 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
             let itemImageUrls: [String]
             let updatedAt: Date
             let condition: String?
+            let isDay: Bool?
+        }
+
+        let existing: BridgeWidgetSnapshot? = {
+            if let data = defaults.data(forKey: snapshotKey) {
+                return try? JSONDecoder().decode(BridgeWidgetSnapshot.self, from: data)
+            }
+            return nil
+        }()
+
+        let incomingCity = call.getString("city")?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let incomingTempC = call.getInt("tempC")
+        let incomingCondition = call.getString("condition")?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let incomingIsDay = call.getBool("isDay")
+        let incomingLat = call.getDouble("lat")
+        let incomingLon = call.getDouble("lon")
+        let incomingHasOutfit = call.getBool("hasOutfit")
+        let hasOutfit = incomingHasOutfit ?? (existing?.hasOutfitToday ?? false)
+        let outfitName = incomingHasOutfit != nil ? call.getString("outfitName") : existing?.outfitName
+        let outfitImageUrl = incomingHasOutfit != nil ? call.getString("outfitImageUrl") : existing?.outfitImageUrl
+        let date = call.getString("date") ?? existing?.date ?? ""
+
+        let resolvedCity = (incomingCity?.isEmpty == false ? incomingCity : nil) ?? existing?.city ?? "Madrid"
+        let resolvedTempC = incomingTempC ?? existing?.tempC
+        let resolvedCondition = (incomingCondition?.isEmpty == false ? incomingCondition : nil) ?? existing?.condition ?? "sunny"
+        let resolvedIsDay = incomingIsDay ?? existing?.isDay
+
+        // Persist latest GPS/city in App Group so the 15-min background WidgetKit refresh queries exact location
+        if let c = incomingCity, !c.isEmpty {
+            defaults.set(c, forKey: "klozet_widget_city")
+            UserDefaults.standard.set(c, forKey: "klozet_widget_city")
+        }
+        if let lat = incomingLat, let lon = incomingLon {
+            defaults.set(lat, forKey: "klozet_widget_lat")
+            defaults.set(lon, forKey: "klozet_widget_lon")
+            UserDefaults.standard.set(lat, forKey: "klozet_widget_lat")
+            UserDefaults.standard.set(lon, forKey: "klozet_widget_lon")
         }
 
         let snap = BridgeWidgetSnapshot(
             date: date,
-            city: city,
-            tempC: tempC,
+            city: resolvedCity,
+            tempC: resolvedTempC,
             hasOutfitToday: hasOutfit,
             outfitName: outfitName,
             outfitImageUrl: outfitImageUrl,
-            itemImageUrls: [],
+            itemImageUrls: existing?.itemImageUrls ?? [],
             updatedAt: Date(),
-            condition: condition
+            condition: resolvedCondition,
+            isDay: resolvedIsDay
         )
 
-        let appGroupId = "group.es.klozet.app"
-        let snapshotKey = "klozet_today_widget_snapshot_v1"
-
         if let encoded = try? JSONEncoder().encode(snap) {
-            if let defaults = UserDefaults(suiteName: appGroupId) {
-                defaults.set(encoded, forKey: snapshotKey)
+            if let groupDefaults = UserDefaults(suiteName: appGroupId) {
+                groupDefaults.set(encoded, forKey: snapshotKey)
             }
             UserDefaults.standard.set(encoded, forKey: snapshotKey)
         }

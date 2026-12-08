@@ -19,29 +19,32 @@ struct KlozetWidgetSnapshot: Codable {
     let itemImageUrls: [String]
     let updatedAt: Date
     let condition: String?
+    let isDay: Bool?
 
     static let emptyFallback = KlozetWidgetSnapshot(
         date: "",
-        city: "Sevilla",
+        city: "Madrid",
         tempC: nil,
         hasOutfitToday: false,
         outfitName: nil,
         outfitImageUrl: nil,
         itemImageUrls: [],
         updatedAt: Date(),
-        condition: "sunny"
+        condition: "sunny",
+        isDay: true
     )
 
     static let galleryPlaceholder = KlozetWidgetSnapshot(
         date: "",
-        city: "Sevilla",
+        city: "Madrid",
         tempC: 21,
         hasOutfitToday: true,
         outfitName: "Look de hoy",
         outfitImageUrl: nil,
         itemImageUrls: [],
         updatedAt: Date(),
-        condition: "sunny"
+        condition: "sunny",
+        isDay: true
     )
 
     static var widgetImageURL: URL? {
@@ -296,6 +299,19 @@ struct KlozetWidgetSnapshot: Codable {
         if let userId = defaults.string(forKey: "klozet_user_id"), !userId.isEmpty {
             queryItems.append(URLQueryItem(name: "userId", value: userId))
         }
+        if let savedCity = defaults.string(forKey: "klozet_widget_city"), !savedCity.isEmpty {
+            queryItems.append(URLQueryItem(name: "city", value: savedCity))
+        }
+        if defaults.object(forKey: "klozet_widget_lat") != nil,
+           defaults.object(forKey: "klozet_widget_lon") != nil {
+            let lat = defaults.double(forKey: "klozet_widget_lat")
+            let lon = defaults.double(forKey: "klozet_widget_lon")
+            if lat != 0 || lon != 0 {
+                queryItems.append(URLQueryItem(name: "lat", value: String(format: "%.5f", lat)))
+                queryItems.append(URLQueryItem(name: "lon", value: String(format: "%.5f", lon)))
+            }
+        }
+        queryItems.append(URLQueryItem(name: "_t", value: String(Int(Date().timeIntervalSince1970))))
 
         var components = URLComponents(string: "https://klozet.es/api/widgets/today")
         components?.queryItems = queryItems
@@ -307,7 +323,8 @@ struct KlozetWidgetSnapshot: Codable {
 
         var request = URLRequest(url: url)
         request.timeoutInterval = 12
-        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
 
         URLSession.shared.dataTask(with: request) { data, _, error in
             guard let data = data, error == nil else {
@@ -320,6 +337,7 @@ struct KlozetWidgetSnapshot: Codable {
                 let city: String?
                 let temp: Int?
                 let condition: String?
+                let isDay: Bool?
                 let hasOutfit: Bool?
                 let outfit: OutfitData?
 
@@ -347,7 +365,8 @@ struct KlozetWidgetSnapshot: Codable {
                 outfitImageUrl: serverHasOutfit ? res.outfit?.image_url : nil,
                 itemImageUrls: (res.outfit?.items ?? []).compactMap { $0.image_url },
                 updatedAt: Date(),
-                condition: res.condition ?? currentCached.condition ?? "sunny"
+                condition: res.condition ?? currentCached.condition ?? "sunny",
+                isDay: res.isDay ?? currentCached.isDay ?? true
             )
 
             KlozetWidgetSnapshot.saveToAppGroup(snapshot)

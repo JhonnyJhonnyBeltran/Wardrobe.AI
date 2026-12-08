@@ -3,8 +3,10 @@ import { createClient } from '@/lib/supabase/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { getMadridDayKey } from '@/lib/closy/rateLimiter';
 import {
+  fetchOpenMeteoWithCurrent,
   resolveWeatherByCityName,
   extractRequestCityHint,
+  extractRequestGeoCoords,
 } from '@/lib/weather/forecast';
 import { resolveImageUrl } from '@/lib/imageUtils';
 
@@ -28,6 +30,8 @@ interface WidgetTodayRecord {
   outfitName?: string | null;
   outfitImageUrl?: string | null;
   city?: string | null;
+  lat?: number | null;
+  lon?: number | null;
   tempC?: number | null;
   condition?: string | null;
   updatedAt: string;
@@ -133,6 +137,18 @@ export async function POST(req: NextRequest) {
           : null
         : sameDayExisting.outfitImageUrl || null,
       city: body.city || sameDayExisting.city || existingWidget.city || null,
+      lat:
+        typeof body.lat === 'number' && Number.isFinite(body.lat)
+          ? body.lat
+          : typeof existingWidget.lat === 'number' && Number.isFinite(existingWidget.lat)
+            ? existingWidget.lat
+            : null,
+      lon:
+        typeof body.lon === 'number' && Number.isFinite(body.lon)
+          ? body.lon
+          : typeof existingWidget.lon === 'number' && Number.isFinite(existingWidget.lon)
+            ? existingWidget.lon
+            : null,
       tempC:
         typeof body.tempC === 'number'
           ? body.tempC
@@ -262,9 +278,10 @@ export async function GET(req: NextRequest) {
     const candidateDates = Array.from(new Set([todayDate, todayMadrid, todayUTC]));
 
     const requestedCity = req.nextUrl.searchParams.get('city')?.trim();
-    const cityToFetch = requestedCity || extractRequestCityHint(req.headers);
-
-    const weatherPromise = resolveWeatherByCityName(cityToFetch).catch(() => null);
+    const requestedLatRaw = req.nextUrl.searchParams.get('lat');
+    const requestedLonRaw = req.nextUrl.searchParams.get('lon');
+    const requestedLat = requestedLatRaw !== null ? Number(requestedLatRaw) : NaN;
+    const requestedLon = requestedLonRaw !== null ? Number(requestedLonRaw) : NaN;
 
     let todayOutfit: {
       id?: string;
@@ -275,6 +292,28 @@ export async function GET(req: NextRequest) {
     } | null = null;
 
     const targetUserId = req.nextUrl.searchParams.get('userId')?.trim() || authUserId;
+    let savedLocationRecord: Partial<WidgetTodayRecord> | null = null;
+
+    // Fetch saved widget_today record early so we always know the user's latest GPS/city
+    if (targetUserId) {
+      const mem = widgetMemoryCache.get(targetUserId);
+      if (mem) {
+        savedLocationRecord = mem;
+      } else {
+        try {
+          const { data: prof } = await adminClient
+            .from('profiles')
+            .select('notification_preferences')
+            .eq('id', targetUserId)
+            .maybeSingle();
+          const wt = (prof as any)?.notification_preferences?.widget_today as WidgetTodayRecord | undefined;
+          if (wt) {
+            savedLocationRecord = wt;
+            widgetMemoryCache.set(targetUserId, wt);
+          }
+        } catch {}
+      }
+    }
 
     // 1. Query calendar_outfits directly (newest assignment first)
     const dbClient = authClient && targetUserId === authUserId ? authClient : adminClient;
@@ -351,21 +390,8 @@ export async function GET(req: NextRequest) {
       let matchedRecord: WidgetTodayRecord | null = null;
 
       if (targetUserId) {
-        const mem = widgetMemoryCache.get(targetUserId);
-        if (mem && candidateDates.includes(mem.date)) {
-          matchedRecord = mem;
-        }
-        if (!matchedRecord) {
-          const { data: prof } = await adminClient
-            .from('profiles')
-            .select('notification_preferences')
-            .eq('id', targetUserId)
-            .maybeSingle();
-
-          const wt = (prof as any)?.notification_preferences?.widget_today as WidgetTodayRecord | undefined;
-          if (wt && candidateDates.includes(wt.date)) {
-            matchedRecord = wt;
-          }
+        if (savedLocationRecord && savedLocationRecord.date && candidateDates.includes(savedLocationRecord.date)) {
+          matchedRecord = savedLocationRecord as WidgetTodayRecord;
         }
       } else {
         // iOS Widget extension without App Group userId: pick latest synced profile for today
@@ -377,11 +403,16 @@ export async function GET(req: NextRequest) {
           .limit(10);
 
         if (Array.isArray(recentProfiles)) {
-          const todayRecords = recentProfiles
+          const allRecords = recentProfiles
             .map((p: any) => p?.notification_preferences?.widget_today as WidgetTodayRecord | undefined)
-            .filter((wt): wt is WidgetTodayRecord => Boolean(wt && candidateDates.includes(wt.date)))
+            .filter((wt): wt is WidgetTodayRecord => Boolean(wt))
             .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
 
+          if (!savedLocationRecord && allRecords.length > 0) {
+            savedLocationRecord = allRecords[0];
+          }
+
+          const todayRecords = allRecords.filter((wt) => candidateDates.includes(wt.date));
           if (todayRecords.length > 0) {
             matchedRecord = todayRecords[0];
           }
@@ -414,24 +445,103 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const weatherResult = await weatherPromise;
-    const todayWeatherEntry =
-      weatherResult?.days?.[todayDate] ||
-      (weatherResult?.days ? Object.values(weatherResult.days)[0] : undefined);
+    // 3. Resolve LIVE current weather (always fresh from Open-Meteo current=temperature_2m,weather_code,is_day)
+    const ipCoords = extractRequestGeoCoords(req.headers);
+    const hasReqCoords = Number.isFinite(requestedLat) && Number.isFinite(requestedLon);
+    const hasSavedCoords =
+      typeof savedLocationRecord?.lat === 'number' &&
+      Number.isFinite(savedLocationRecord.lat) &&
+      typeof savedLocationRecord?.lon === 'number' &&
+      Number.isFinite(savedLocationRecord.lon);
 
-    return NextResponse.json({
-      isPremium: true,
-      requiresPremium: false,
-      locked: false,
-      date: todayDate,
-      city: weatherResult?.city || cityToFetch,
-      temp: typeof todayWeatherEntry?.temp === 'number' ? todayWeatherEntry.temp : null,
-      condition: todayWeatherEntry?.condition || 'sunny',
-      weatherLabel: todayWeatherEntry?.label || 'Despejado',
-      hasOutfit: Boolean(todayOutfit),
-      outfit: todayOutfit,
-      updatedAt: new Date().toISOString(),
-    });
+    const cityLabel =
+      requestedCity ||
+      savedLocationRecord?.city ||
+      extractRequestCityHint(req.headers);
+
+    let liveTemp: number | null = null;
+    let liveCondition: string = 'sunny';
+    let liveLabel: string = 'Despejado';
+    let liveIsDay = true;
+    let resolvedCityName = cityLabel;
+
+    try {
+      if (hasReqCoords) {
+        const res = await fetchOpenMeteoWithCurrent(requestedLat, requestedLon, { live: true });
+        if (res?.current) {
+          liveTemp = res.current.temp;
+          liveCondition = res.current.condition;
+          liveLabel = res.current.label;
+          liveIsDay = res.current.isDay;
+        }
+      } else if (hasSavedCoords) {
+        const res = await fetchOpenMeteoWithCurrent(
+          savedLocationRecord!.lat!,
+          savedLocationRecord!.lon!,
+          { live: true }
+        );
+        if (res?.current) {
+          liveTemp = res.current.temp;
+          liveCondition = res.current.condition;
+          liveLabel = res.current.label;
+          liveIsDay = res.current.isDay;
+        }
+      } else if (requestedCity || savedLocationRecord?.city) {
+        const res = await resolveWeatherByCityName(requestedCity || savedLocationRecord!.city!, {
+          live: true,
+        });
+        if (res) {
+          resolvedCityName = res.city || resolvedCityName;
+          const fallbackEntry = res.days?.[todayDate] || Object.values(res.days || {})[0];
+          liveTemp = res.current ? res.current.temp : typeof fallbackEntry?.temp === 'number' ? fallbackEntry.temp : null;
+          liveCondition = res.current?.condition || fallbackEntry?.condition || 'sunny';
+          liveLabel = res.current?.label || fallbackEntry?.label || 'Despejado';
+          liveIsDay = res.current?.isDay ?? true;
+        }
+      } else if (ipCoords) {
+        const res = await fetchOpenMeteoWithCurrent(ipCoords.lat, ipCoords.lon, { live: true });
+        if (res?.current) {
+          liveTemp = res.current.temp;
+          liveCondition = res.current.condition;
+          liveLabel = res.current.label;
+          liveIsDay = res.current.isDay;
+        }
+      } else {
+        const res = await resolveWeatherByCityName(cityLabel, { live: true });
+        if (res) {
+          resolvedCityName = res.city || resolvedCityName;
+          const fallbackEntry = res.days?.[todayDate] || Object.values(res.days || {})[0];
+          liveTemp = res.current ? res.current.temp : typeof fallbackEntry?.temp === 'number' ? fallbackEntry.temp : null;
+          liveCondition = res.current?.condition || fallbackEntry?.condition || 'sunny';
+          liveLabel = res.current?.label || fallbackEntry?.label || 'Despejado';
+          liveIsDay = res.current?.isDay ?? true;
+        }
+      }
+    } catch (weatherErr) {
+      console.warn('[WidgetTodayAPI] Live weather fetch fallback:', weatherErr);
+    }
+
+    return NextResponse.json(
+      {
+        isPremium: true,
+        requiresPremium: false,
+        locked: false,
+        date: todayDate,
+        city: resolvedCityName,
+        temp: liveTemp,
+        condition: liveCondition,
+        isDay: liveIsDay,
+        weatherLabel: liveLabel,
+        hasOutfit: Boolean(todayOutfit),
+        outfit: todayOutfit,
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+        },
+      }
+    );
   } catch (err: any) {
     console.error('[WidgetTodayAPI] Error:', err);
     return NextResponse.json(

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  fetchOpenMeteoForecast,
+  fetchOpenMeteoWithCurrent,
   resolveWeatherByCityName,
   extractRequestCityHint,
 } from '@/lib/weather/forecast';
@@ -22,7 +22,8 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: 'Coordenadas inválidas' }, { status: 400 });
       }
 
-      const days = await fetchOpenMeteoForecast(lat, lon);
+      const liveData = await fetchOpenMeteoWithCurrent(lat, lon);
+      const days = liveData?.days;
       if (!days || Object.keys(days).length === 0) {
         return NextResponse.json({ error: 'No se pudo obtener la previsión' }, { status: 502 });
       }
@@ -65,7 +66,7 @@ export async function GET(req: NextRequest) {
         } catch {}
       }
 
-      return NextResponse.json({ city: resolvedCity, country: '', days });
+      return NextResponse.json({ city: resolvedCity, country: '', current: liveData?.current, days });
     }
 
     // Mode B: City name (explicit or auto-detected from Vercel IP header / Madrid fallback)

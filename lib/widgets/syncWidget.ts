@@ -7,8 +7,11 @@ export interface WidgetSnapshotSyncOptions {
   outfitName?: string | null;
   outfitImageUrl?: string | null;
   city?: string | null;
+  lat?: number | null;
+  lon?: number | null;
   tempC?: number | null;
   condition?: string | null;
+  isDay?: boolean | null;
   date?: string | null;
 }
 
@@ -61,15 +64,18 @@ export async function syncNativeWidget(params?: string | WidgetSnapshotSyncOptio
           bridge.syncUser({ userId: effectiveUserId }).catch(() => null);
         }
 
-        if (opts.hasOutfit !== undefined || opts.outfitName || opts.city) {
+        if (opts.hasOutfit !== undefined || opts.outfitName || opts.city || typeof opts.lat === 'number') {
           bridge.updateWidgetSnapshot({
             userId: effectiveUserId || '',
-            hasOutfit: opts.hasOutfit ?? false,
-            outfitName: opts.outfitName || '',
-            outfitImageUrl: resolvedImageUrl,
-            city: opts.city || 'Sevilla',
-            tempC: typeof opts.tempC === 'number' ? opts.tempC : 20,
-            condition: opts.condition || 'sunny',
+            ...(opts.hasOutfit !== undefined ? { hasOutfit: opts.hasOutfit } : {}),
+            ...(opts.outfitName !== undefined ? { outfitName: opts.outfitName || '' } : {}),
+            ...(opts.outfitImageUrl !== undefined ? { outfitImageUrl: resolvedImageUrl } : {}),
+            ...(opts.city ? { city: opts.city } : {}),
+            ...(typeof opts.lat === 'number' ? { lat: opts.lat } : {}),
+            ...(typeof opts.lon === 'number' ? { lon: opts.lon } : {}),
+            ...(typeof opts.tempC === 'number' ? { tempC: opts.tempC } : {}),
+            ...(opts.condition ? { condition: opts.condition } : {}),
+            ...(typeof opts.isDay === 'boolean' ? { isDay: opts.isDay } : {}),
             date: opts.date || new Date().toISOString().split('T')[0],
           }).catch(() => null);
         } else {

@@ -46,9 +46,8 @@ struct KlozetTodayWidgetView: View {
     }
 
     var body: some View {
-        let deepLink = snap.hasOutfitToday
-            ? URL(string: "klozet://closet?tab=calendar")!
-            : URL(string: "klozet://closet")!
+        // Tapping the widget always opens the Calendar directly with today selected
+        let deepLink = URL(string: "klozet://closet?tab=calendar&day=today")!
 
         Group {
             switch family {
@@ -61,18 +60,25 @@ struct KlozetTodayWidgetView: View {
         .widgetURL(deepLink)
     }
 
-    // MARK: - Weather Icon Dynamic Resolver
+    // MARK: - Weather Icon Dynamic Resolver (live day/night + condition)
     private var weatherSymbolData: (name: String, color: Color) {
         let cond = snap.condition?.lowercased() ?? "sunny"
+        let isDay = snap.isDay ?? true
         switch cond {
-        case "rain", "drizzle", "shower", "thunder":
+        case "storm", "thunder", "thunderstorm":
+            return ("cloud.bolt.rain.fill", .indigo)
+        case "rain", "drizzle", "shower":
             return ("cloud.rain.fill", .cyan)
-        case "cloudy", "cloud", "overcast", "fog":
-            return ("cloud.sun.fill", .gray)
         case "snow":
             return ("snowflake", .blue)
+        case "partly_cloudy":
+            return isDay ? ("cloud.sun.fill", .orange) : ("cloud.moon.fill", .indigo)
+        case "cloudy", "cloud", "overcast", "fog":
+            return ("cloud.fill", .gray)
+        case "clear_night":
+            return ("moon.stars.fill", .indigo)
         default: // sunny / clear
-            return ("sun.max.fill", .orange)
+            return isDay ? ("sun.max.fill", .orange) : ("moon.stars.fill", .indigo)
         }
     }
 

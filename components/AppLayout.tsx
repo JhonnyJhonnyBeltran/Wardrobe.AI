@@ -15,15 +15,84 @@ import PremiumModal from './PremiumModal';
 import { useUiStore } from '@/store/uiStore';
 import { UploadCloud, X } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Capacitor } from '@capacitor/core';
+
+let lastHandledWidgetLaunchUrl: string | null = null;
 
 interface AppLayoutProps {
   children: ReactNode;
 }
 
 export default function AppLayout({ children }: AppLayoutProps) {
+  const router = useRouter();
   const { pendingUploadItem, clearPendingUploadItem, showModal, saveToast, hideSaveToast, isSelectionMode } = useUiStore();
+
+  // Native iOS/Android deep-link handler (e.g. tapping the iOS Widget: klozet://closet?tab=calendar&day=today)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) return;
+
+    let removeListener: (() => void) | undefined;
+    let cancelled = false;
+
+    const handleDeepLinkUrl = (rawUrl?: string | null) => {
+      if (!rawUrl || !rawUrl.toLowerCase().startsWith('klozet://')) return;
+      try {
+        const normalized = rawUrl.replace(/^klozet:\/\//i, 'https://klozet.es/');
+        const parsed = new URL(normalized);
+        const targetPath = `${parsed.pathname}${parsed.search}${parsed.hash}` || '/closet';
+
+        if (
+          parsed.pathname.startsWith('/closet') &&
+          parsed.searchParams.get('tab') === 'calendar' &&
+          parsed.searchParams.get('day') === 'today'
+        ) {
+          try {
+            sessionStorage.setItem('klozet_open_calendar_today', '1');
+          } catch {}
+          window.dispatchEvent(new CustomEvent('klozet:open_calendar_today'));
+        }
+
+        router.push(targetPath);
+      } catch (err) {
+        console.warn('[AppLayout] Deep link parse error:', err);
+      }
+    };
+
+    (async () => {
+      try {
+        const { App } = await import('@capacitor/app');
+        if (cancelled) return;
+
+        // 1. Cold-launch check (app opened directly by tapping the widget)
+        const launch = await App.getLaunchUrl();
+        if (!cancelled && launch?.url && launch.url !== lastHandledWidgetLaunchUrl) {
+          if (launch.url.toLowerCase().startsWith('klozet://')) {
+            lastHandledWidgetLaunchUrl = launch.url;
+            handleDeepLinkUrl(launch.url);
+          }
+        }
+
+        // 2. Warm-launch listener (app resumed from background by tapping the widget)
+        const listener = await App.addListener('appUrlOpen', (event) => {
+          handleDeepLinkUrl(event?.url);
+        });
+        if (cancelled) {
+          listener.remove();
+        } else {
+          removeListener = () => listener.remove();
+        }
+      } catch (err) {
+        console.warn('[AppLayout] Failed to init native deep link listener:', err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      removeListener?.();
+    };
+  }, [router]);
 
   useEffect(() => {
     if (saveToast) {

@@ -151,11 +151,22 @@ export default function ClosetPage() {
     } catch {}
   }, [router]);
 
+  const [autoSelectToday, setAutoSelectToday] = useState(false);
+
   // Auto-open Add Item Modal, switch Tab or open Upgrade modal based on query param
   useEffect(() => {
     const action = searchParams.get('action');
     const tab = searchParams.get('tab');
+    const day = searchParams.get('day');
     const upgrade = searchParams.get('upgrade');
+
+    let pendingTodayFromWidget = false;
+    try {
+      if (sessionStorage.getItem('klozet_open_calendar_today') === '1') {
+        pendingTodayFromWidget = true;
+        sessionStorage.removeItem('klozet_open_calendar_today');
+      }
+    } catch {}
 
     if (upgrade === 'true') {
       setShowKloeProModal(true);
@@ -166,11 +177,31 @@ export default function ClosetPage() {
     } else if (tab === 'outfits') {
       setActiveTab('outfits');
       router.replace('/closet', { scroll: false });
-    } else if (tab === 'calendar') {
+    } else if (tab === 'calendar' || pendingTodayFromWidget) {
       setActiveTab('calendar');
-      router.replace('/closet', { scroll: false });
+      if (day === 'today' || pendingTodayFromWidget) {
+        setAutoSelectToday(true);
+      }
+      if (tab || day) {
+        router.replace('/closet', { scroll: false });
+      }
     }
   }, [searchParams, router]);
+
+  // Instant switch to Calendar + Today when tapping widget while already inside /closet
+  useEffect(() => {
+    const onOpenCalendarToday = () => {
+      try {
+        sessionStorage.removeItem('klozet_open_calendar_today');
+      } catch {}
+      setActiveTab('calendar');
+      setAutoSelectToday(true);
+    };
+    window.addEventListener('klozet:open_calendar_today', onOpenCalendarToday);
+    return () => {
+      window.removeEventListener('klozet:open_calendar_today', onOpenCalendarToday);
+    };
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [filterType, setFilterType] = useState<string | null>(null);
@@ -267,8 +298,12 @@ export default function ClosetPage() {
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
   };
 
-  // Outfits State
-  const [activeTab, setActiveTab] = useState<'items' | 'outfits' | 'calendar'>('items');
+  // Outfits State (initialize directly to calendar if launched via widget deep link)
+  const [activeTab, setActiveTab] = useState<'items' | 'outfits' | 'calendar'>(() => {
+    const initialTab = searchParams.get('tab');
+    if (initialTab === 'calendar' || initialTab === 'outfits') return initialTab;
+    return 'items';
+  });
 
 
   // Lock body scroll when filter panel is open
@@ -1149,7 +1184,11 @@ export default function ClosetPage() {
               exit={{ opacity: 0, x: 20 }}
               transition={{ duration: 0.2 }}
             >
-              <OutfitCalendar hasOutfits={outfits.length > 0} />
+              <OutfitCalendar
+                hasOutfits={outfits.length > 0}
+                autoSelectToday={autoSelectToday}
+                onTodayAutoSelected={() => setAutoSelectToday(false)}
+              />
             </motion.div>
           )}
         </AnimatePresence>

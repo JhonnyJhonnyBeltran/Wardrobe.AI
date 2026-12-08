@@ -49,7 +49,15 @@ function WeatherIcon({
   }
 }
 
-export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boolean }) {
+export default function OutfitCalendar({
+  hasOutfits = true,
+  autoSelectToday = false,
+  onTodayAutoSelected,
+}: {
+  hasOutfits?: boolean;
+  autoSelectToday?: boolean;
+  onTodayAutoSelected?: () => void;
+}) {
   const { user, isPremium } = useUser();
   const { showModal, openPremiumModal, setTabBarHidden } = useUiStore();
   const isPro = isPremium();
@@ -244,11 +252,27 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
     const onAddToday = () => {
       handleAddToday();
     };
+    const onOpenToday = () => {
+      const now = new Date();
+      setCurrentDate(now);
+      setSelectedDate(now);
+      onTodayAutoSelected?.();
+    };
     window.addEventListener('klozet:calendar_add_today', onAddToday);
+    window.addEventListener('klozet:open_calendar_today', onOpenToday);
     return () => {
       window.removeEventListener('klozet:calendar_add_today', onAddToday);
+      window.removeEventListener('klozet:open_calendar_today', onOpenToday);
     };
-  }, [handleAddToday]);
+  }, [handleAddToday, onTodayAutoSelected]);
+
+  useEffect(() => {
+    if (!autoSelectToday) return;
+    const now = new Date();
+    setCurrentDate(now);
+    setSelectedDate(now);
+    onTodayAutoSelected?.();
+  }, [autoSelectToday, onTodayAutoSelected]);
 
   const handlePrevMonth = () => {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
@@ -325,15 +349,24 @@ export default function OutfitCalendar({ hasOutfits = true }: { hasOutfits?: boo
           }
         } catch {}
 
-        // Also sync resolved live city & temperature to native iOS widget
+        // Also sync resolved live city, GPS coords & current temperature to native iOS widget
         const todayKey = formatDateToSQL(new Date());
         const todayEntry = resolvedDays[todayKey];
-        if (user?.id && todayEntry) {
+        const liveCurrent = data.current;
+        if (user?.id && (liveCurrent || todayEntry)) {
           syncNativeWidget({
             userId: user.id,
             city: resolvedCity,
-            tempC: typeof todayEntry.temp === 'number' ? Math.round(todayEntry.temp) : undefined,
-            condition: todayEntry.condition || 'sunny',
+            lat: coords?.lat ?? data.latitude ?? undefined,
+            lon: coords?.lon ?? data.longitude ?? undefined,
+            tempC:
+              typeof liveCurrent?.temp === 'number'
+                ? Math.round(liveCurrent.temp)
+                : typeof todayEntry?.temp === 'number'
+                  ? Math.round(todayEntry.temp)
+                  : undefined,
+            condition: liveCurrent?.condition || todayEntry?.condition || 'sunny',
+            isDay: typeof liveCurrent?.isDay === 'boolean' ? liveCurrent.isDay : undefined,
             date: todayKey,
           });
         }

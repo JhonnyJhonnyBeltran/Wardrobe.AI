@@ -4768,3 +4768,24 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 ### 3. Layout Expandido Edge-to-Edge (`KlozetTodayWidget.swift`)
 - Añadido `.contentMarginsDisabled()` en `KlozetTodayWidget` para eliminar los ~16pt de margen automático de iOS 17/18/26.
 - `.systemSmall` con outfit activo expandido con `.padding(10)`: izquierda con K (`38×38`), icono de clima y temperatura (`30pt` + `20pt` `°`); derecha con tarjeta vertical de outfit ampliada a altura completa sin texto de nombre.
+
+---
+
+## 123. Clima en Vivo cada 15 min en Widget, Deep Link Directo a Hoy en Calendario y Rediseño del Navbar (Diciembre 2026)
+
+### 1. Temperatura e Icono del Tiempo en Vivo cada 15 min (`lib/weather/forecast.ts`, `app/api/widgets/today/route.ts`, `lib/widgets/syncWidget.ts`, `AppDelegate.swift`, `KlozetWidgetModels.swift`, `KlozetTodayWidget.swift`)
+- **Causa raíz de temperatura desactualizada:** `fetchOpenMeteoForecast` solo consultaba `daily.temperature_2m_max` con caché de 30 min (no la temperatura actual real), y `syncWidget.ts`/`AppDelegate.swift` sobrescribían el snapshot con `20°` / `Sevilla` en sincronizaciones parciales de outfit.
+- **Solución:**
+  - `fetchOpenMeteoWithCurrent` consulta `current=temperature_2m,weather_code,is_day` en tiempo real (`cache: 'no-store'` en modo `live: true`), devolviendo temperatura actual exacta, condición live (`sunny`, `clear_night`, `partly_cloudy`, `cloudy`, `rain`, `storm`, `snow`) e indicador día/noche (`isDay`).
+  - `AppDelegate.swift` fusiona campos en el snapshot existente sin pisar ciudad/temperatura/coordenadas y persiste `klozet_widget_city`, `klozet_widget_lat` y `klozet_widget_lon` en App Group.
+  - `KlozetWidgetModels.swift` envía `city`, `lat`, `lon` con `reloadIgnoringLocalAndRemoteCacheData` en cada refresco de 15 min, y `KlozetTodayWidget.swift` adapta el icono SF Symbol día/noche (`sun.max.fill`, `moon.stars.fill`, `cloud.sun.fill`, `cloud.moon.fill`, `cloud.fill`, `cloud.rain.fill`, `cloud.bolt.rain.fill`, `snowflake`).
+
+### 2. Deep Link Directo del Widget al Calendario con Hoy Seleccionado (`KlozetTodayWidget.swift`, `AppLayout.tsx`, `app/(app)/closet/page.tsx`, `OutfitCalendar.tsx`)
+- `.widgetURL(URL(string: "klozet://closet?tab=calendar&day=today")!)` activo en ambos estados (con y sin outfit).
+- `AppLayout.tsx` escucha tanto `App.getLaunchUrl()` (arranque en frío) como `App.addListener('appUrlOpen')` (segundo plano) para redirigir al instante a `/closet?tab=calendar&day=today` y disparar `klozet:open_calendar_today`.
+- `closet/page.tsx` inicializa `activeTab` en `'calendar'` sin parpadeo y pasa `autoSelectToday` a `OutfitCalendar.tsx`, que abre directamente el día de hoy seleccionado.
+
+### 3. Navbar sin Burbuja Rosa: Iconos Rellenos al Activar y Brillo Sutil Deslizante (`components/NavIcons.tsx`, `components/TabBar.tsx`, `components/Sidebar.tsx`)
+- Eliminado el borde rosa y el círculo/burbuja de la pestaña activa en `TabBar.tsx`.
+- Creados iconos Apple SF-Symbol en `components/NavIcons.tsx` (`NavHomeIcon`, `NavSearchIcon`, `NavHeartIcon`, `NavProfileIcon`) que transicionan suavemente de trazo outline en reposo a silueta rellena sólida en rosa `#FF66C4` al activarse.
+- Indicador deslizante (`layoutId="tabBarActiveGlow"` / `sidebarActiveGlow`) convertido en un brillo neutro sutil de vidrio líquido (halo radial suave + reflejo especular superior, cero borde y cero círculo rosa) animado con física spring interrumpible, squash & stretch táctil (`scaleX: 1.09, scaleY: 0.91`, 90ms) y respeto estricto a `prefers-reduced-motion`.

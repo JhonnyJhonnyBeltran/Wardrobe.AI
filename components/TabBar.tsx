@@ -3,35 +3,33 @@
 /**
  * TabBar - Floating Apple-Style Mobile Navigation
  * Barra de navegación móvil flotante estilo cápsula de vidrio Apple (.apple-glass-bar).
- * - Iconos Apple sobrios en reposo (zinc-500, strokeWidth: 1.8).
- * - Icono activo teñido en rosa de marca (#FF66C4) con mayor grosor de trazo (strokeWidth: 2.6).
- * - Cápsula activa animada con física spring de Apple (layoutId).
- * - Navegación optimista instantánea (1 solo toque, sin retraso ni bloqueos).
+ * - Iconos Apple outline en reposo; al pasar a activo se rellenan suavemente en rosa de marca (#FF66C4).
+ * - Brillo sutil de vidrio neutro deslizante entre pestañas (sin borde rosa ni burbuja).
+ * - Física spring interrumpible + squash & stretch táctil (ux-motion) y soporte prefers-reduced-motion.
  * - Logo central interactivo con ciclo klzt -> k -> klozet cada 15s (NavbarKlozetLogo).
- * - Badges reactivos para notificaciones con física spring.
  */
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Home, Search, Heart, UserRound } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useUiStore } from '@/store/uiStore';
 import { useRealtimeStore, selectUnreadCount } from '@/store/realtimeStore';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { triggerHaptic } from '@/lib/haptic';
 import NavbarKlozetLogo from './NavbarKlozetLogo';
+import { NavHomeIcon, NavSearchIcon, NavHeartIcon, NavProfileIcon } from './NavIcons';
 
 interface TabItem {
   href: string;
   labelKey: 'home' | 'closet' | 'create' | 'social' | 'profile' | 'search' | 'notifications';
-  icon: React.ReactNode;
+  renderIcon?: (active: boolean) => React.ReactNode;
   isLogoMark?: boolean;
 }
 
 export default function TabBar() {
-  const router = useRouter();
   const pathname = usePathname();
+  const prefersReducedMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState(pathname);
   const { isTabBarHidden: storeTabBarHidden } = useUiStore();
   const { t } = useTranslation();
@@ -43,11 +41,11 @@ export default function TabBar() {
   const notificationUnreadCount = useRealtimeStore(selectUnreadCount);
 
   const tabs: TabItem[] = [
-    { href: '/feed', labelKey: 'home', icon: <Home /> },
-    { href: '/search', labelKey: 'search', icon: <Search /> },
-    { href: '/closet', labelKey: 'closet', icon: null, isLogoMark: true },
-    { href: '/notifications', labelKey: 'notifications', icon: <Heart /> },
-    { href: '/profile', labelKey: 'profile', icon: <UserRound /> },
+    { href: '/feed', labelKey: 'home', renderIcon: (active) => <NavHomeIcon active={active} /> },
+    { href: '/search', labelKey: 'search', renderIcon: (active) => <NavSearchIcon active={active} /> },
+    { href: '/closet', labelKey: 'closet', isLogoMark: true },
+    { href: '/notifications', labelKey: 'notifications', renderIcon: (active) => <NavHeartIcon active={active} /> },
+    { href: '/profile', labelKey: 'profile', renderIcon: (active) => <NavProfileIcon active={active} /> },
   ];
 
   // Hide TabBar on deep flows: Outfit Canvas, Kloe Chat, Profile Settings, Full-Screen Paywall
@@ -101,7 +99,7 @@ export default function TabBar() {
       >
         {/* Floating Apple Glass Capsule */}
         <div
-          className="relative flex justify-between items-center h-[58px] px-1.5 rounded-full bg-white/85 dark:bg-[#111113]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.55)] pointer-events-auto select-none"
+          className="relative flex justify-between items-center h-[58px] px-1.5 rounded-full bg-white/85 dark:bg-[#111113]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.55)] overflow-hidden pointer-events-auto select-none"
         >
           {tabs.map((tab) => {
             const isActive =
@@ -115,44 +113,67 @@ export default function TabBar() {
                 prefetch={true}
                 onClick={(e) => handleTabClick(e, tab.href)}
                 aria-label={t.nav[tab.labelKey]}
-                className="relative flex-1 flex justify-center items-center h-full group touch-manipulation z-10 cursor-pointer"
+                aria-current={isActive ? 'page' : undefined}
+                className="relative flex-1 flex justify-center items-center h-full min-w-[44px] group touch-manipulation z-10 cursor-pointer"
               >
-                {/* Active Sliding Indicator with Apple Glass and Pink Border */}
+                {/* Subtle Sliding Neutral Liquid-Glass Sheen (NO pink border, NO bubble ring) */}
                 {isActive && (
                   <motion.div
-                    layoutId="tabBarActivePill"
-                    transition={{
-                      type: 'spring',
-                      stiffness: 420,
-                      damping: 32,
-                      mass: 0.8,
-                    }}
-                    className="absolute inset-1 rounded-full bg-[var(--brand-pink,#FF66C4)]/14 dark:bg-[var(--brand-pink,#FF66C4)]/22 border border-[var(--brand-pink,#FF66C4)]/35 shadow-[0_0_12px_rgba(255,102,196,0.22)]"
-                  />
+                    layoutId="tabBarActiveGlow"
+                    aria-hidden="true"
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0.12 }
+                        : {
+                            type: 'spring',
+                            stiffness: 350,
+                            damping: 32,
+                            mass: 0.72,
+                          }
+                    }
+                    className="pointer-events-none absolute inset-y-0.5 inset-x-0.5 rounded-full overflow-hidden"
+                  >
+                    {/* Soft radial luminous glass sheen (subtle frosted light, zero pink circle) */}
+                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_78%_76%_at_50%_42%,rgba(255,255,255,0.92)_0%,rgba(0,0,0,0.045)_52%,transparent_82%)] dark:bg-[radial-gradient(ellipse_78%_74%_at_50%_44%,rgba(255,255,255,0.20)_0%,rgba(255,255,255,0.06)_50%,transparent_80%)]" />
+                    {/* Crisp specular top rim glint gliding along the glass edge */}
+                    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[58%] h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-white to-transparent dark:via-white/65" />
+                    {/* Subtle neutral depth halo underneath the active icon */}
+                    <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-[52%] h-[16px] rounded-full bg-black/[0.055] dark:bg-white/[0.12] blur-[8px]" />
+                  </motion.div>
                 )}
 
-                <div className="relative flex flex-col items-center justify-center p-2 rounded-full">
+                <motion.div
+                  whileTap={prefersReducedMotion ? undefined : { scaleX: 1.09, scaleY: 0.91 }}
+                  transition={{ duration: 0.09, ease: [0.32, 0.72, 0, 1] }}
+                  className="relative flex flex-col items-center justify-center p-2 rounded-full"
+                >
                   {tab.isLogoMark ? (
-                    // Center Klozet Brand Icon - klzt -> k -> klozet con rotación y zoom in / shrink
+                    // Center Klozet Brand Icon - klzt -> k -> klozet
                     <div className="relative z-10 w-[48px] h-[28px] flex items-center justify-center">
                       <NavbarKlozetLogo isActive={isActive} />
                     </div>
                   ) : (
-                    // Native Outlined Apple Contour Icons with Spring Pop
+                    // Apple Outline -> Filled Icons with Interruptible Spring Settle
                     <motion.div
-                      animate={isActive ? { scale: [1, 1.18, 1], y: -1 } : { scale: 1, y: 0 }}
-                      transition={{ duration: 0.25, ease: 'easeOut' }}
+                      animate={
+                        prefersReducedMotion
+                          ? { scale: 1, y: 0 }
+                          : isActive
+                            ? { scale: 1.06, y: -0.5 }
+                            : { scale: 1, y: 0 }
+                      }
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0.1 }
+                          : { type: 'spring', stiffness: 460, damping: 24, mass: 0.65 }
+                      }
                       className={`relative z-10 transition-colors duration-150 ${
                         isActive
                           ? 'text-[var(--brand-pink,#FF66C4)]'
                           : 'text-zinc-500 dark:text-zinc-400 group-hover:text-black dark:group-hover:text-white'
                       }`}
                     >
-                      {React.cloneElement(tab.icon as React.ReactElement<any>, {
-                        strokeWidth: isActive ? 2.6 : 1.8,
-                        fill: 'none',
-                        className: 'w-[23px] h-[23px] transition-[stroke-width] duration-150',
-                      })}
+                      {tab.renderIcon?.(isActive)}
 
                       {/* Notification Dot with Spring Pop */}
                       <AnimatePresence>
@@ -169,7 +190,7 @@ export default function TabBar() {
                       </AnimatePresence>
                     </motion.div>
                   )}
-                </div>
+                </motion.div>
               </Link>
             );
           })}
