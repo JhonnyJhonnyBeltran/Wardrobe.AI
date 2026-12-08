@@ -4823,3 +4823,5 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - `GET /api/widgets/today` calcula y devuelve `streak` y `streakActiveToday` en tiempo real desde `calendar_outfits`.
 - **Sin outfit hoy:** K arriba izquierda, clima+temperatura horizontal arriba derecha con localización justo debajo, llama grande centrada con el número dentro (blanco en claro / negro en oscuro) en los 6 colores, y textos renovados centrados respetando márgenes.
 - **Con outfit hoy:** outfit más grande sin borde ni margen interno, icono del tiempo siempre compacto a la izquierda de la temperatura, y llama con número de racha superpuesta en la esquina inferior izquierda encima del outfit.
+
+- **Retirada completa de `ProfileProgressBar` en `/profile` (`app/(app)/profile/page.tsx`):** eliminada también la barra de contadores `Prendas` / `Outfits` del perfil para dejar la cabecera totalmente limpia.

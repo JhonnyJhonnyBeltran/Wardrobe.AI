@@ -30,7 +30,6 @@ import {
 import { Avatar, Button as UiButton, OutfitCard, EmptyState, KloeEmptyVisual, Skeleton, SkeletonProfile, SkeletonProfileGrid, DiscoveredStyleBanner, AvatarModal } from '@/components';
 import PostCard, { type Post } from '@/components/Feed/PostCard';
 import FolderPreview from '@/components/FolderPreview';
-import ProfileProgressBar from '@/components/Profile/ProfileProgressBar';
 import { useUiStore } from '@/store/uiStore';
 
 // Simple Button Component Local
@@ -457,9 +456,6 @@ export default function ProfilePage() {
 
             {/* Smart Taste Discovery Banner */}
             <DiscoveredStyleBanner />
-
-            {/* Wardrobe Progress & Accumulated Value (The Piggy Bank) */}
-            <ProfileProgressBar />
           </div>
         </div>
 
