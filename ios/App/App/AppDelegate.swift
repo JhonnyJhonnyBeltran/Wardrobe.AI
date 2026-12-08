@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import UserNotifications
+import ImageIO
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
@@ -90,13 +91,30 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
             req.timeoutInterval = 10
             URLSession.shared.dataTask(with: req) { data, _, _ in
                 if let data = data, let fileURL = widgetImageURL {
-                    try? data.write(to: fileURL)
+                    // Downsample to <= 320px JPEG before writing so WidgetKit never stalls on oversized images
+                    var dataToWrite = data
+                    if let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) {
+                        let opts: [CFString: Any] = [
+                            kCGImageSourceCreateThumbnailFromImageAlways: true,
+                            kCGImageSourceShouldCacheImmediately: true,
+                            kCGImageSourceCreateThumbnailWithTransform: true,
+                            kCGImageSourceThumbnailMaxPixelSize: 320
+                        ]
+                        if let cgImg = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary),
+                           let compact = UIImage(cgImage: cgImg).jpegData(compressionQuality: 0.86) {
+                            dataToWrite = compact
+                        }
+                    }
+                    try? dataToWrite.write(to: fileURL)
                 }
                 if #available(iOS 14.0, *) {
                     WidgetCenter.shared.reloadAllTimelines()
                 }
             }.resume()
         } else {
+            if !hasOutfit, let fileURL = widgetImageURL {
+                try? FileManager.default.removeItem(at: fileURL)
+            }
             if #available(iOS 14.0, *) {
                 WidgetCenter.shared.reloadAllTimelines()
             }

@@ -4736,6 +4736,12 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - `closet/kloe/page.tsx`: eliminado el banner duplicado de cuota agotada y el localismo *"hora peninsular"*.
 - `emailService.ts`, `DiscoveredStyleBanner.tsx`, `useAddItemForm.ts`: purgados *"Estilista IA"*, *"Quiet Luxury"* y mensajes de error verbosos con `⚠️`.
 
+### 4. Widget iOS Pequeño sin Congelación + Layout 2 Columnas con Outfit Vertical (`KlozetTodayWidget.swift`, `KlozetWidgetModels.swift`, `AppDelegate.swift`)
+- **Causa del congelado:** Las imágenes `.webp` de outfits exportadas a alta resolución excedían el límite `maxArea` / 30MB de WidgetKit en `.systemSmall`, haciendo que iOS bloqueara el renderizado del widget.
+- **Solución:** Downsampling nativo con `ImageIO` (`CGImageSourceCreateThumbnailAtIndex` a `<= 320px`, guardado como JPEG ligero) tanto en `KlozetWidgetModels.swift` como en `AppDelegate.swift`.
+- **Nuevo diseño `.systemSmall` con outfit activo:** 2 columnas horizontales — izquierda con **K** de Kloe + icono y temperatura grande (`27pt` con `°` superíndice); derecha con la foto del **outfit en vertical** sin texto de nombre.
+
+
 
 
 

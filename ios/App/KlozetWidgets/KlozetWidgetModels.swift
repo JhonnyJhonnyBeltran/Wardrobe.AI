@@ -1,6 +1,7 @@
 import Foundation
 import WidgetKit
 import UIKit
+import ImageIO
 
 /// Shared App Group identifier linking main Capacitor app (es.klozet.app) & WidgetKit extension
 enum KlozetWidgetShared {
@@ -50,9 +51,44 @@ struct KlozetWidgetSnapshot: Codable {
         return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("widget_outfit_today.jpg")
     }
 
+    /// Safely downsamples any image format (WebP, PNG, JPEG, HEIC) directly via ImageIO
+    /// to <= maxPixelSize so WidgetKit NEVER hits its 30MB memory limit or maxArea archive freeze.
+    static func downsampleImage(data: Data, maxPixelSize: CGFloat = 320) -> UIImage? {
+        let cfData = data as CFData
+        let sourceOptions: [CFString: Any] = [
+            kCGImageSourceShouldCache: false
+        ]
+        if let imageSource = CGImageSourceCreateWithData(cfData, sourceOptions as CFDictionary) {
+            let downsampleOptions: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+            ]
+            if let cgImage = CGImageSourceCreateThumbnailAtIndex(imageSource, 0, downsampleOptions as CFDictionary) {
+                return UIImage(cgImage: cgImage)
+            }
+        }
+
+        // Fallback via UIImage + UIGraphicsImageRenderer
+        guard let original = UIImage(data: data) else { return nil }
+        let maxSide = max(original.size.width, original.size.height)
+        guard maxSide > maxPixelSize, maxSide > 0 else { return original }
+        let scale = maxPixelSize / maxSide
+        let newSize = CGSize(width: max(1, floor(original.size.width * scale)), height: max(1, floor(original.size.height * scale)))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: newSize, format: format)
+        return renderer.image { _ in
+            original.draw(in: CGRect(origin: .zero, size: newSize))
+        }
+    }
+
     static func loadCachedImage() -> UIImage? {
-        guard let fileURL = widgetImageURL else { return nil }
-        return UIImage(contentsOfFile: fileURL.path)
+        guard let fileURL = widgetImageURL,
+              let data = try? Data(contentsOf: fileURL) else { return nil }
+        return downsampleImage(data: data, maxPixelSize: 320)
     }
 
     static func clearCachedImage() {
@@ -157,10 +193,13 @@ struct KlozetWidgetSnapshot: Codable {
                 imgReq.cachePolicy = .reloadIgnoringLocalCacheData
                 URLSession.shared.dataTask(with: imgReq) { imgData, _, _ in
                     var loadedImage: UIImage? = nil
-                    if let imgData = imgData, let uiImg = UIImage(data: imgData) {
-                        loadedImage = uiImg
-                        if let fileURL = KlozetWidgetSnapshot.widgetImageURL {
-                            try? imgData.write(to: fileURL)
+                    if let imgData = imgData,
+                       let downsampled = KlozetWidgetSnapshot.downsampleImage(data: imgData, maxPixelSize: 320) {
+                        loadedImage = downsampled
+                        // Persist compact downsampled JPEG so WidgetKit never loads oversized bitmaps from disk
+                        if let fileURL = KlozetWidgetSnapshot.widgetImageURL,
+                           let compactData = downsampled.jpegData(compressionQuality: 0.86) {
+                            try? compactData.write(to: fileURL)
                         }
                     } else {
                         loadedImage = KlozetWidgetSnapshot.loadCachedImage()

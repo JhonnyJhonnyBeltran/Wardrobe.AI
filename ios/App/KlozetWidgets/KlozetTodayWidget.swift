@@ -6,9 +6,8 @@ private let klozetPink = Color(red: 1.0, green: 102.0 / 255.0, blue: 196.0 / 255
 
 /// Apple WidgetKit Widget styled per Apple HIG & Klozet Brand Kit:
 /// - Supports .systemSmall (Cuadrado) and .systemMedium (Alargado)
-/// - Single prominent Kloe "K" logo (KloeMascotPink)
-/// - Large non-breaking temperature with properly aligned superscript °
-/// - Displays Today's Outfit image or punchy Duolingo-style short prompt (no subtext)
+/// - When today's outfit is set (small): K + temperature on the left, vertical outfit on the right, NO outfit name
+/// - When empty: Single prominent K logo, large superscript temperature, and Duolingo-style short prompt (no subtext)
 struct KlozetTodayWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var colorScheme
@@ -88,7 +87,6 @@ struct KlozetTodayWidgetView: View {
     }
 
     /// Bulletproof horizontal temperature display: number + superscript ° side-by-side.
-    /// Physically impossible for ° to wrap below the digits on any iPhone screen width.
     @ViewBuilder
     private func temperatureView(numberSize: CGFloat, degreeSize: CGFloat, iconSize: CGFloat) -> some View {
         HStack(alignment: .center, spacing: 4) {
@@ -112,50 +110,74 @@ struct KlozetTodayWidgetView: View {
     }
 
     // MARK: - Square (2x2 systemSmall)
+    @ViewBuilder
     private var smallLayout: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Top: Prominent Single K Logo + Large Single-Line Temp & Weather Icon
-            HStack(alignment: .center, spacing: 4) {
-                Image("KloeMascotPink")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 36, height: 36)
+        if snap.hasOutfitToday {
+            // ACTIVE OUTFIT LAYOUT: Left = K logo + weather/temperature | Right = Vertical outfit image (NO outfit name)
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Image("KloeMascotPink")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 34, height: 34)
 
-                Spacer(minLength: 2)
+                    Spacer(minLength: 6)
 
-                temperatureView(numberSize: 25, degreeSize: 17, iconSize: 17)
-            }
+                    VStack(alignment: .leading, spacing: 3) {
+                        weatherIcon(size: 18)
 
-            // Location
-            HStack(spacing: 3) {
-                Image(systemName: "location.fill")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(klozetPink)
-                Text(snap.city)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-            .padding(.top, 4)
-
-            Spacer(minLength: 6)
-
-            // Content Hero
-            if snap.hasOutfitToday {
-                VStack(alignment: .leading, spacing: 3) {
-                    outfitPreviewBox
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                    Text(snap.outfitName ?? "Look de hoy")
-                        .font(.system(size: 10.5, weight: .bold))
+                        HStack(alignment: .top, spacing: 0) {
+                            Text(tempNumberText)
+                                .font(.system(size: 27, weight: .bold, design: .rounded))
+                                .monospacedDigit()
+                                .lineLimit(1)
+                            Text("°")
+                                .font(.system(size: 18, weight: .bold, design: .rounded))
+                                .lineLimit(1)
+                                .padding(.top, 2)
+                        }
                         .foregroundStyle(.primary)
+                        .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+                .frame(maxHeight: .infinity, alignment: .leading)
+                .layoutPriority(2)
+
+                // Right: Vertical compact outfit preview card (no name text)
+                outfitPreviewBox(cornerRadius: 14, innerPadding: 4)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .padding(12)
+            .widgetBackground(Color(.systemBackground))
+        } else {
+            // EMPTY STATE LAYOUT: Prominent K + big temp + city + short Duolingo prompt
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center, spacing: 4) {
+                    Image("KloeMascotPink")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 36, height: 36)
+
+                    Spacer(minLength: 2)
+
+                    temperatureView(numberSize: 25, degreeSize: 17, iconSize: 17)
+                }
+
+                HStack(spacing: 3) {
+                    Image(systemName: "location.fill")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(klozetPink)
+                    Text(snap.city)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                // Punchy Duolingo-style headline ONLY (zero subtext)
+                .padding(.top, 4)
+
+                Spacer(minLength: 6)
+
                 VStack(alignment: .leading, spacing: 0) {
                     Spacer(minLength: 0)
 
@@ -170,9 +192,9 @@ struct KlozetTodayWidgetView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(13)
+            .widgetBackground(Color(.systemBackground))
         }
-        .padding(13)
-        .widgetBackground(Color(.systemBackground))
     }
 
     // MARK: - Wide / Elongated (4x2 systemMedium)
@@ -207,20 +229,8 @@ struct KlozetTodayWidgetView: View {
 
                 Spacer(minLength: 4)
 
-                // Bottom: Status Text (no subtext on empty state)
-                if snap.hasOutfitToday {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("TU LOOK DE HOY")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(klozetPink)
-                            .lineLimit(1)
-                        Text(snap.outfitName ?? "Look de hoy")
-                            .font(.system(size: 13.5, weight: .bold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                } else {
+                // Bottom: Only show prompt when no outfit (clean look without outfit name)
+                if !snap.hasOutfitToday {
                     Text(duolingoPrompt)
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
@@ -230,35 +240,29 @@ struct KlozetTodayWidgetView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Right side: Outfit Preview or Clean Empty Card (no second logo)
+            // Right side: Vertical Outfit Preview or Clean Empty Card
             Group {
                 if snap.hasOutfitToday {
-                    outfitPreviewBox
+                    outfitPreviewBox(cornerRadius: 16, innerPadding: 5)
                 } else {
                     emptyStateBox
                 }
             }
-            .frame(width: 122, height: 122)
+            .frame(width: 108, height: 126)
         }
         .padding(14)
         .widgetBackground(Color(.systemBackground))
     }
 
-    // MARK: - Outfit Preview Box
+    // MARK: - Outfit Preview Box (uses pre-downsampled <=320px UIImage to prevent WidgetKit stalls)
     @ViewBuilder
-    private var outfitPreviewBox: some View {
-        let resolvedImage: UIImage? = entry.outfitImage ?? {
-            if let fileURL = KlozetWidgetSnapshot.widgetImageURL,
-               let img = UIImage(contentsOfFile: fileURL.path) {
-                return img
-            }
-            return nil
-        }()
+    private func outfitPreviewBox(cornerRadius: CGFloat = 16, innerPadding: CGFloat = 6) -> some View {
+        let resolvedImage: UIImage? = entry.outfitImage ?? KlozetWidgetSnapshot.loadCachedImage()
 
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(Color.white)
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
             )
             .overlay(
@@ -267,22 +271,15 @@ struct KlozetTodayWidgetView: View {
                         Image(uiImage: uiImage)
                             .resizable()
                             .scaledToFit()
-                            .padding(6)
+                            .padding(innerPadding)
                     } else {
-                        VStack(spacing: 4) {
-                            Image(systemName: "tshirt.fill")
-                                .font(.system(size: 26))
-                                .foregroundStyle(klozetPink)
-                            Text(snap.outfitName ?? "Look de hoy")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.black)
-                                .lineLimit(1)
-                        }
-                        .padding(6)
+                        Image(systemName: "tshirt.fill")
+                            .font(.system(size: 26))
+                            .foregroundStyle(klozetPink)
                     }
                 }
             )
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 
     // MARK: - Empty State Box (Clean Apple card without duplicate logo)
