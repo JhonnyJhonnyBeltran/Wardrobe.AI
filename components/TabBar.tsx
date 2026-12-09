@@ -3,10 +3,9 @@
 /**
  * TabBar - Floating Apple-Style Mobile Navigation
  * Barra de navegación móvil flotante estilo cápsula de vidrio Apple (.apple-glass-bar).
+ * - Sin brillo ni borde de burbuja; iconos centrados y más grandes (excepto logo central Klozet/Kloe).
  * - Iconos Apple outline en reposo; al pasar a activo se rellenan suavemente en rosa de marca (#FF66C4).
- * - Brillo sutil de vidrio neutro deslizante entre pestañas (sin borde rosa ni burbuja).
- * - Física spring interrumpible + squash & stretch táctil (ux-motion) y soporte prefers-reduced-motion.
- * - Logo central interactivo con ciclo klzt -> k -> klozet cada 15s (NavbarKlozetLogo).
+ * - Física spring + squash & stretch táctil (ux-motion) y soporte prefers-reduced-motion.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -41,11 +40,11 @@ export default function TabBar() {
   const notificationUnreadCount = useRealtimeStore(selectUnreadCount);
 
   const tabs: TabItem[] = [
-    { href: '/feed', labelKey: 'home', renderIcon: (active) => <NavHomeIcon active={active} /> },
-    { href: '/search', labelKey: 'search', renderIcon: (active) => <NavSearchIcon active={active} /> },
+    { href: '/feed', labelKey: 'home', renderIcon: (active) => <NavHomeIcon active={active} className="w-[26px] h-[26px]" /> },
+    { href: '/search', labelKey: 'search', renderIcon: (active) => <NavSearchIcon active={active} className="w-[26px] h-[26px]" /> },
     { href: '/closet', labelKey: 'closet', isLogoMark: true },
-    { href: '/notifications', labelKey: 'notifications', renderIcon: (active) => <NavHeartIcon active={active} /> },
-    { href: '/profile', labelKey: 'profile', renderIcon: (active) => <NavProfileIcon active={active} /> },
+    { href: '/notifications', labelKey: 'notifications', renderIcon: (active) => <NavHeartIcon active={active} className="w-[26px] h-[26px]" /> },
+    { href: '/profile', labelKey: 'profile', renderIcon: (active) => <NavProfileIcon active={active} className="w-[26px] h-[26px]" /> },
   ];
 
   // Hide TabBar on deep flows: Outfit Canvas, Kloe Chat, Profile Settings, Full-Screen Paywall
@@ -99,7 +98,7 @@ export default function TabBar() {
       >
         {/* Floating Apple Glass Capsule */}
         <div
-          className="relative flex justify-between items-center h-[58px] px-1.5 rounded-full bg-white/85 dark:bg-[#111113]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.55)] overflow-hidden pointer-events-auto select-none"
+          className="relative grid grid-cols-5 items-center h-[58px] px-2 rounded-full bg-white/85 dark:bg-[#111113]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.55)] pointer-events-auto select-none"
         >
           {tabs.map((tab) => {
             const isActive =
@@ -114,64 +113,34 @@ export default function TabBar() {
                 onClick={(e) => handleTabClick(e, tab.href)}
                 aria-label={t.nav[tab.labelKey]}
                 aria-current={isActive ? 'page' : undefined}
-                className="relative flex-1 flex justify-center items-center h-full min-w-[44px] group touch-manipulation z-10 cursor-pointer"
+                className="relative flex justify-center items-center h-full min-w-[44px] group touch-manipulation z-10 cursor-pointer"
               >
-                {/* Subtle Neutral Liquid-Glass Sheen with Smooth Appear/Disappear (NO pink border, NO bubble ring) */}
-                <AnimatePresence>
-                  {isActive && (
-                    <motion.div
-                      key={`tab-glow-${tab.href}`}
-                      aria-hidden="true"
-                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={
-                        prefersReducedMotion
-                          ? { opacity: 0, transition: { duration: 0.1 } }
-                          : { opacity: 0, scale: 0.86, transition: { duration: 0.13, ease: [0.7, 0, 0.84, 0] } }
-                      }
-                      transition={
-                        prefersReducedMotion
-                          ? { duration: 0.12 }
-                          : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
-                      }
-                      className="pointer-events-none absolute inset-y-0.5 inset-x-0.5 rounded-full overflow-hidden"
-                    >
-                      {/* Soft radial luminous glass sheen (subtle frosted light, zero pink circle) */}
-                      <div className="absolute inset-0 bg-[radial-gradient(ellipse_78%_76%_at_50%_42%,rgba(255,255,255,0.92)_0%,rgba(0,0,0,0.045)_52%,transparent_82%)] dark:bg-[radial-gradient(ellipse_78%_74%_at_50%_44%,rgba(255,255,255,0.20)_0%,rgba(255,255,255,0.06)_50%,transparent_80%)]" />
-                      {/* Crisp specular top rim glint */}
-                      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[58%] h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-white to-transparent dark:via-white/65" />
-                      {/* Subtle neutral depth halo underneath the active icon */}
-                      <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-[52%] h-[16px] rounded-full bg-black/[0.055] dark:bg-white/[0.12] blur-[8px]" />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
                 <motion.div
                   whileTap={prefersReducedMotion ? undefined : { scaleX: 1.09, scaleY: 0.91 }}
                   transition={{ duration: 0.09, ease: [0.32, 0.72, 0, 1] }}
-                  className="relative flex flex-col items-center justify-center p-2 rounded-full"
+                  className="relative flex items-center justify-center w-full h-full"
                 >
                   {tab.isLogoMark ? (
-                    // Center Klozet Brand Icon - klzt -> k -> klozet
+                    // Center Klozet Brand Icon - exact size preserved
                     <div className="relative z-10 w-[48px] h-[28px] flex items-center justify-center">
                       <NavbarKlozetLogo isActive={isActive} />
                     </div>
                   ) : (
-                    // Apple Outline -> Filled Icons with Interruptible Spring Settle
+                    // Larger Centered Apple Outline -> Filled Icons
                     <motion.div
                       animate={
                         prefersReducedMotion
-                          ? { scale: 1, y: 0 }
+                          ? { scale: 1 }
                           : isActive
-                            ? { scale: 1.06, y: -0.5 }
-                            : { scale: 1, y: 0 }
+                            ? { scale: 1.05 }
+                            : { scale: 1 }
                       }
                       transition={
                         prefersReducedMotion
                           ? { duration: 0.1 }
                           : { type: 'spring', stiffness: 460, damping: 24, mass: 0.65 }
                       }
-                      className={`relative z-10 transition-colors duration-150 ${
+                      className={`relative z-10 flex items-center justify-center transition-colors duration-150 ${
                         isActive
                           ? 'text-[var(--brand-pink,#FF66C4)]'
                           : 'text-zinc-500 dark:text-zinc-400 group-hover:text-black dark:group-hover:text-white'

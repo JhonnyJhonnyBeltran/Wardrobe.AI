@@ -714,16 +714,6 @@ export default function OutfitCalendar({
                 <h3 className="font-bold text-[var(--foreground)] text-xl">
                   Outfit de Hoy
                 </h3>
-                <div className="flex items-center gap-2">
-                  <Button
-                    onClick={() => setSelectedDate(new Date())}
-                    size="sm"
-                    className="rounded-full !bg-[var(--brand-pink,#FF66C4)] hover:!bg-[#ED4C9E] !border-transparent !text-white font-semibold shadow-xs transition-colors"
-                  >
-                    <Edit2 className="w-4 h-4 mr-1 text-white" />
-                    Modificar
-                  </Button>
-                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
                 {todayOutfits.map((outfit) => renderAssignedOutfitCard(outfit))}

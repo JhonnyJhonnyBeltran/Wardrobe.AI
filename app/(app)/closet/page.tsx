@@ -874,7 +874,7 @@ export default function ClosetPage() {
             />
           </div>
 
-          {/* Clear Section Tabs Divider */}
+          {/* Clear Icon-Only Section Tabs Divider */}
           <div className="flex items-center border-b border-[var(--border-color)]/60 pt-1">
             {([
               { id: 'items', label: 'Prendas', Icon: Shirt },
@@ -889,14 +889,18 @@ export default function ClosetPage() {
                     try { haptics.selection(); } catch {}
                     setActiveTab(id);
                   }}
-                  className={`relative flex-1 flex items-center justify-center py-3 px-3 gap-1.5 transition-colors cursor-pointer ${
+                  aria-label={label}
+                  title={label}
+                  className={`relative flex-1 flex items-center justify-center py-3 min-h-[48px] transition-colors cursor-pointer ${
                     isTabActive
-                      ? 'text-[var(--brand-pink)] font-semibold'
-                      : 'text-[var(--foreground-tertiary)] hover:text-[var(--foreground-secondary)] font-medium'
+                      ? 'text-[var(--brand-pink)]'
+                      : 'text-[var(--foreground-tertiary)] hover:text-[var(--foreground-secondary)]'
                   }`}
                 >
-                  <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
-                  <span className="text-[13px] sm:text-sm">{label}</span>
+                  <Icon
+                    className="w-6 h-6 sm:w-[26px] sm:h-[26px]"
+                    strokeWidth={isTabActive ? 2.3 : 1.85}
+                  />
                   {isTabActive && (
                     <motion.span
                       layoutId="closet-section-tab-indicator"

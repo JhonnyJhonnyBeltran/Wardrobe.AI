@@ -4825,3 +4825,22 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - **Con outfit hoy:** outfit más grande sin borde ni margen interno, icono del tiempo siempre compacto a la izquierda de la temperatura, y llama con número de racha superpuesta en la esquina inferior izquierda encima del outfit.
 
 - **Retirada completa de `ProfileProgressBar` en `/profile` (`app/(app)/profile/page.tsx`):** eliminada también la barra de contadores `Prendas` / `Outfits` del perfil para dejar la cabecera totalmente limpia.
+
+---
+
+## 126. Recuperación de Racha 1 Día + Notificaciones de Protección, Closet Icon-Only, Navbar Limpio y Llama Bicolor en Widget (Diciembre 2026)
+
+### 1. Recuperación de Racha por 1 Día y Flujo de Notificaciones (`lib/streak.ts`, `lib/notifications/notificationCopy.ts`, `lib/notifications/nativeSchedule.ts`, `app/api/widgets/today/route.ts`)
+- **Recuperación automática de 1 día de hueco:** si solo faltó ayer (`today-1`) y anteayer (`today-2`) tenía outfit, añadir un outfit hoy rescata la racha completa del tirón y persiste el puente en `profiles.notification_preferences.streak_recovered_dates`.
+- **Notificaciones dinámicas de racha (6 idiomas):** `scheduleStreakProtectionNotifications` programa avisos de protección (18:30 y 21:45) cuando la racha peligra y avisos de recuperación de 1 día (10:30 y 19:30) cuando solo ha pasado un día sin outfit; al tocar abren `/closet?tab=calendar&day=today`.
+
+### 2. Pulido de Closet, Fuente Inflada de Racha y Calendario (`app/layout.tsx`, `components/StreakFlameButton.tsx`, `app/(app)/closet/page.tsx`, `components/OutfitCalendar.tsx`)
+- Cargada fuente redondeada inflada `Fredoka` (`--font-bubble`) en `app/layout.tsx` y aplicada al contador de `StreakFlameButton.tsx` con menor separación (`gap-0.5`, `-ml-0.5`) y llama bicolor.
+- Tabs de `/closet` (`Prendas`, `Outfits`, `Calendario`) convertidos en iconos centrados más grandes (`w-6 h-6 sm:w-[26px] sm:h-[26px]`) sin texto.
+- Eliminado el botón *"Modificar"* en la cabecera *"Outfit de Hoy"* de `OutfitCalendar.tsx`.
+
+### 3. Navbar Sin Brillo, Centrado e Iconos Más Grandes (`components/TabBar.tsx`, `components/Sidebar.tsx`)
+- Eliminado el brillo de fondo en pestaña activa en ambos navbars; iconos perfectamente centrados (`grid-cols-5` en móvil y flex centrado en escritorio) y aumentados (`26px` móvil, `28px` escritorio) manteniendo intacto el tamaño del logo central Klozet/Kloe.
+
+### 4. Llama Bicolor de Alto Contraste en Widget iOS (`ios/App/KlozetWidgets/KlozetTodayWidget.swift`)
+- `KlozetOuterFlameShape` + `KlozetInnerFlameShape` con dos tonos de rosa (`#FF66C4` exterior + `#D9328A` núcleo interior, y parejas bicolor en los 6 niveles) y número en `weight: .black, design: .rounded` blanco de alto contraste (blanco/negro adaptativo en gris disabled) perfectamente legible.

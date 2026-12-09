@@ -3,17 +3,90 @@ import WidgetKit
 import UIKit
 
 private let klozetPink = Color(red: 1.0, green: 102.0 / 255.0, blue: 196.0 / 255.0)
-private let streakRed = Color(red: 1.0, green: 59.0 / 255.0, blue: 48.0 / 255.0)
-private let streakGreen = Color(red: 34.0 / 255.0, green: 197.0 / 255.0, blue: 94.0 / 255.0)
-private let streakBlue = Color(red: 0.0, green: 122.0 / 255.0, blue: 1.0)
-private let streakGold = Color(red: 245.0 / 255.0, green: 158.0 / 255.0, blue: 11.0 / 255.0)
+private let klozetPinkDeep = Color(red: 217.0 / 255.0, green: 50.0 / 255.0, blue: 138.0 / 255.0)
+
+private let streakRedOuter = Color(red: 229.0 / 255.0, green: 57.0 / 255.0, blue: 53.0 / 255.0)
+private let streakRedInner = Color(red: 1.0, green: 138.0 / 255.0, blue: 128.0 / 255.0)
+
+private let streakGreenOuter = Color(red: 22.0 / 255.0, green: 163.0 / 255.0, blue: 74.0 / 255.0)
+private let streakGreenInner = Color(red: 134.0 / 255.0, green: 239.0 / 255.0, blue: 172.0 / 255.0)
+
+private let streakBlueOuter = Color(red: 0.0, green: 102.0 / 255.0, blue: 230.0 / 255.0)
+private let streakBlueInner = Color(red: 124.0 / 255.0, green: 196.0 / 255.0, blue: 1.0)
+
+private let streakGoldOuter = Color(red: 217.0 / 255.0, green: 119.0 / 255.0, blue: 6.0 / 255.0)
+private let streakGoldInner = Color(red: 253.0 / 255.0, green: 214.0 / 255.0, blue: 102.0 / 255.0)
+
+/// Custom two-tone flame silhouette matching the app's StreakFlameButton SVG 1:1
+struct KlozetOuterFlameShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        var p = Path()
+        p.move(to: CGPoint(x: w * 0.52, y: h * 0.04))
+        p.addCurve(
+            to: CGPoint(x: w * 0.14, y: h * 0.62),
+            control1: CGPoint(x: w * 0.36, y: h * 0.25),
+            control2: CGPoint(x: w * 0.14, y: h * 0.40)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.50, y: h * 0.96),
+            control1: CGPoint(x: w * 0.14, y: h * 0.82),
+            control2: CGPoint(x: w * 0.30, y: h * 0.96)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.86, y: h * 0.62),
+            control1: CGPoint(x: w * 0.70, y: h * 0.96),
+            control2: CGPoint(x: w * 0.86, y: h * 0.82)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.52, y: h * 0.04),
+            control1: CGPoint(x: w * 0.86, y: h * 0.38),
+            control2: CGPoint(x: w * 0.68, y: h * 0.20)
+        )
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct KlozetInnerFlameShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        var p = Path()
+        p.move(to: CGPoint(x: w * 0.51, y: h * 0.34))
+        p.addCurve(
+            to: CGPoint(x: w * 0.28, y: h * 0.68),
+            control1: CGPoint(x: w * 0.42, y: h * 0.46),
+            control2: CGPoint(x: w * 0.28, y: h * 0.56)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.50, y: h * 0.88),
+            control1: CGPoint(x: w * 0.28, y: h * 0.80),
+            control2: CGPoint(x: w * 0.38, y: h * 0.88)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.72, y: h * 0.68),
+            control1: CGPoint(x: w * 0.62, y: h * 0.88),
+            control2: CGPoint(x: w * 0.72, y: h * 0.80)
+        )
+        p.addCurve(
+            to: CGPoint(x: w * 0.51, y: h * 0.34),
+            control1: CGPoint(x: w * 0.72, y: h * 0.54),
+            control2: CGPoint(x: w * 0.60, y: h * 0.44)
+        )
+        p.closeSubpath()
+        return p
+    }
+}
 
 /// Apple WidgetKit Widget styled per Apple HIG & Klozet Brand Kit:
 /// - Full-bleed layout (.contentMarginsDisabled)
-/// - Empty state: top-left K, top-right horizontal [weather icon + temp] with location right underneath,
-///   large centered streak flame with number inside, and crisp centered prompt respecting margins.
+/// - Two-tone custom FlameShape matching the app (pink + second pink, or tier colors) with crisp high-contrast streak number
+/// - Empty state: top-left K, top-right horizontal [weather icon + temp] + location right below,
+///   centered two-tone flame with readable number inside, and centered crisp prompt respecting margins.
 /// - Active outfit state: top-left K, bottom-left compact horizontal [weather icon + temp] (icon always left of temp),
-///   large borderless vertical outfit on the right with streak flame + number overlaid in its bottom-left corner.
+///   large borderless vertical outfit on the right with two-tone flame + readable number overlaid at bottom-left corner.
 struct KlozetTodayWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var colorScheme
@@ -37,25 +110,37 @@ struct KlozetTodayWidgetView: View {
         return active && streakDays > 0
     }
 
-    /// 6-tier progressive streak colors matching web app 1:1:
-    /// 0/inactive = gray disabled, 1+ pink, 7+ red, 30+ green (glow), 50+ blue (glow), 100+ gold (glow)
-    private var streakStyle: (color: Color, hasGlow: Bool) {
+    /// 6-tier two-tone progressive streak colors matching the web app 1:1:
+    /// 0/inactive = two-tone gray disabled, 1+ two-tone pink, 7+ red, 30+ green (glow), 50+ blue (glow), 100+ gold (glow)
+    private var streakStyle: (outer: Color, inner: Color, hasGlow: Bool) {
         guard isStreakLit else {
-            let disabledGray = colorScheme == .dark
-                ? Color(white: 0.44)
-                : Color(white: 0.66)
-            return (disabledGray, false)
+            if colorScheme == .dark {
+                return (Color(white: 0.40), Color(white: 0.56), false)
+            } else {
+                return (Color(white: 0.62), Color(white: 0.78), false)
+            }
         }
-        if streakDays >= 100 { return (streakGold, true) }
-        if streakDays >= 50 { return (streakBlue, true) }
-        if streakDays >= 30 { return (streakGreen, true) }
-        if streakDays >= 7 { return (streakRed, false) }
-        return (klozetPink, false)
+        if streakDays >= 100 { return (streakGoldOuter, streakGoldInner, true) }
+        if streakDays >= 50 { return (streakBlueOuter, streakBlueInner, true) }
+        if streakDays >= 30 { return (streakGreenOuter, streakGreenInner, true) }
+        if streakDays >= 7 { return (streakRedOuter, streakRedInner, false) }
+        // 1-6 days: Klozet two-tone pink (signature pink outer + deep rose inner core for crisp number contrast)
+        return (klozetPink, klozetPinkDeep, false)
     }
 
-    /// Adaptive high-contrast number inside the flame (white in light mode, black in dark mode)
+    /// High-contrast number inside the flame (crisp white on rich colored core; white/black adaptive when disabled)
     private var flameNumberColor: Color {
-        colorScheme == .dark ? Color.black : Color.white
+        if !isStreakLit {
+            return colorScheme == .dark ? Color.black : Color.white
+        }
+        return Color.white
+    }
+
+    private var flameNumberShadow: Color {
+        if !isStreakLit && colorScheme == .dark {
+            return Color.white.opacity(0.25)
+        }
+        return Color.black.opacity(isStreakLit ? 0.38 : 0.22)
     }
 
     /// Sharp, punchy, localized short prompts (zero weak clichés, always centered cleanly)
@@ -151,35 +236,43 @@ struct KlozetTodayWidgetView: View {
         .layoutPriority(10)
     }
 
-    /// Reusable Streak Flame with plain number centered inside the flame belly (zero "d")
+    /// Two-tone custom Flame matching the app with clearly visible centered streak number (zero "d")
     @ViewBuilder
     private func streakFlameView(flameSize: CGFloat, numberSize: CGFloat) -> some View {
         let style = streakStyle
         let digitsCount = "\(streakDays)".count
-        let adaptiveNumberSize: CGFloat = digitsCount >= 3 ? numberSize * 0.78 : (digitsCount == 2 ? numberSize * 0.88 : numberSize)
+        let adaptiveNumberSize: CGFloat = digitsCount >= 3 ? numberSize * 0.76 : (digitsCount == 2 ? numberSize * 0.88 : numberSize)
 
         ZStack {
             if style.hasGlow {
-                Image(systemName: "flame.fill")
-                    .font(.system(size: flameSize, weight: .bold))
-                    .foregroundStyle(style.color.opacity(0.45))
+                KlozetOuterFlameShape()
+                    .fill(style.outer.opacity(0.5))
+                    .frame(width: flameSize * 1.08, height: flameSize * 1.16)
                     .blur(radius: flameSize * 0.16)
             }
 
-            Image(systemName: "flame.fill")
-                .font(.system(size: flameSize, weight: .bold))
-                .foregroundStyle(style.color)
-                .shadow(color: style.hasGlow ? style.color.opacity(0.65) : .clear, radius: style.hasGlow ? 6 : 0, x: 0, y: 0)
+            // Outer flame (solid brand/tier tone)
+            KlozetOuterFlameShape()
+                .fill(style.outer)
+                .frame(width: flameSize, height: flameSize * 1.08)
+                .shadow(color: style.hasGlow ? style.outer.opacity(0.6) : .clear, radius: style.hasGlow ? 6 : 0, x: 0, y: 0)
 
+            // Inner two-tone flame core (matching app SVG)
+            KlozetInnerFlameShape()
+                .fill(style.inner)
+                .frame(width: flameSize, height: flameSize * 1.08)
+
+            // Crisp, unmistakably readable streak number centered in the flame belly
             Text("\(streakDays)")
-                .font(.system(size: adaptiveNumberSize, weight: .heavy, design: .rounded))
+                .font(.system(size: adaptiveNumberSize, weight: .black, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(flameNumberColor)
+                .shadow(color: flameNumberShadow, radius: 1.8, x: 0, y: 0.8)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .offset(y: flameSize * 0.12)
+                .offset(y: flameSize * 0.14)
         }
-        .fixedSize()
+        .frame(width: flameSize, height: flameSize * 1.08)
     }
 
     // MARK: - Square (2x2 systemSmall) — Full-bleed expanded layout
@@ -188,7 +281,7 @@ struct KlozetTodayWidgetView: View {
         if snap.hasOutfitToday {
             // ACTIVE OUTFIT:
             // Left = K top-left + compact horizontal [icon + temp] bottom-left
-            // Right = Large borderless vertical outfit with streak flame + number overlaid at bottom-left corner
+            // Right = Large borderless vertical outfit with two-tone streak flame + readable number overlaid at bottom-left corner
             HStack(alignment: .center, spacing: 4) {
                 VStack(alignment: .leading, spacing: 0) {
                     Image("KloeMascotPink")
@@ -203,11 +296,11 @@ struct KlozetTodayWidgetView: View {
                 .frame(maxHeight: .infinity, alignment: .leading)
                 .layoutPriority(2)
 
-                // Right: Large borderless outfit + streak flame overlaid in bottom-left corner
+                // Right: Large borderless outfit + two-tone streak flame overlaid in bottom-left corner
                 outfitPreviewBox(cornerRadius: 16, innerPadding: 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottomLeading) {
-                        streakFlameView(flameSize: 32, numberSize: 11.5)
+                        streakFlameView(flameSize: 36, numberSize: 14.5)
                             .padding(.leading, 3)
                             .padding(.bottom, 3)
                     }
@@ -221,7 +314,7 @@ struct KlozetTodayWidgetView: View {
         } else {
             // EMPTY STATE:
             // Top-left K | Top-right horizontal [icon + temp] + location right underneath
-            // Middle: centered big flame with streak number inside
+            // Middle: centered big two-tone flame with readable streak number inside
             // Bottom: centered crisp prompt respecting margins
             VStack(alignment: .center, spacing: 0) {
                 HStack(alignment: .top, spacing: 4) {
@@ -250,7 +343,7 @@ struct KlozetTodayWidgetView: View {
 
                 Spacer(minLength: 2)
 
-                streakFlameView(flameSize: 48, numberSize: 16)
+                streakFlameView(flameSize: 52, numberSize: 19)
 
                 Spacer(minLength: 2)
 
@@ -318,7 +411,7 @@ struct KlozetTodayWidgetView: View {
                 if snap.hasOutfitToday {
                     outfitPreviewBox(cornerRadius: 16, innerPadding: 0)
                         .overlay(alignment: .bottomLeading) {
-                            streakFlameView(flameSize: 36, numberSize: 13)
+                            streakFlameView(flameSize: 40, numberSize: 16)
                                 .padding(.leading, 4)
                                 .padding(.bottom, 4)
                         }
@@ -326,7 +419,7 @@ struct KlozetTodayWidgetView: View {
                     ZStack {
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .fill(Color(.secondarySystemBackground))
-                        streakFlameView(flameSize: 58, numberSize: 20)
+                        streakFlameView(flameSize: 60, numberSize: 22)
                     }
                 }
             }

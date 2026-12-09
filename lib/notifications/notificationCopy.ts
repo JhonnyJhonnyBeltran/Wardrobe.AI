@@ -314,6 +314,139 @@ export function getScheduledRemindersForLanguage(lang?: string | null): Schedule
   return SCHEDULED_REMINDERS_BY_LANG[code] || SCHEDULED_REMINDERS_BY_LANG.es;
 }
 
+export interface StreakNotificationCopy {
+  protectEvening: { title: string; body: string };
+  protectUrgent: { title: string; body: string };
+  recoverMorning: { title: string; body: string };
+  recoverEvening: { title: string; body: string };
+}
+
+export function getStreakNotificationCopy(
+  lang: string | null | undefined,
+  streakCount: number
+): StreakNotificationCopy {
+  const safeCount = Math.max(1, Math.floor(streakCount));
+  const resolved = resolveNotificationLanguage(lang);
+
+  switch (resolved) {
+    case 'en':
+      return {
+        protectEvening: {
+          title: `Keep your ${safeCount}-day streak alive`,
+          body: 'Add today’s outfit in the calendar before midnight so you don’t lose it.',
+        },
+        protectUrgent: {
+          title: 'Last call for your streak',
+          body: `Only a few hours left. Add today’s look to save your ${safeCount}-day streak.`,
+        },
+        recoverMorning: {
+          title: 'You can still recover your streak!',
+          body: `Only one day passed. Add an outfit today and get your ${safeCount}-day streak right back.`,
+        },
+        recoverEvening: {
+          title: 'Final chance to rescue your streak',
+          body: `Add today’s outfit before midnight to recover your ${safeCount} days instantly.`,
+        },
+      };
+    case 'fr':
+      return {
+        protectEvening: {
+          title: `Protège ta série de ${safeCount} jours`,
+          body: 'Ajoute ta tenue du jour au calendrier avant minuit pour la garder active.',
+        },
+        protectUrgent: {
+          title: 'Dernier rappel pour ta série',
+          body: `Plus que quelques heures. Ajoute ton look du jour pour sauver tes ${safeCount} jours.`,
+        },
+        recoverMorning: {
+          title: 'Tu peux encore récupérer ta série !',
+          body: `Un seul jour s’est écoulé. Ajoute une tenue aujourd’hui et récupère tes ${safeCount} jours d’un coup.`,
+        },
+        recoverEvening: {
+          title: 'Dernière chance de sauver ta série',
+          body: `Ajoute ton outfit aujourd’hui avant minuit pour récupérer tes ${safeCount} jours.`,
+        },
+      };
+    case 'de':
+      return {
+        protectEvening: {
+          title: `Halte deine ${safeCount}-Tage-Serie aktiv`,
+          body: 'Füge heute dein Outfit im Kalender hinzu, bevor Mitternacht kommt.',
+        },
+        protectUrgent: {
+          title: 'Letzte Chance für deine Serie',
+          body: `Nur noch wenige Stunden. Trag dein heutiges Outfit ein und rette ${safeCount} Tage.`,
+        },
+        recoverMorning: {
+          title: 'Du kannst deine Serie noch retten!',
+          body: `Es ist nur ein Tag vergangen. Füge heute ein Outfit hinzu und hol dir deine ${safeCount} Tage direkt zurück.`,
+        },
+        recoverEvening: {
+          title: 'Letzter Aufruf zur Serien-Rettung',
+          body: `Trag heute noch dein Outfit ein, um deine ${safeCount} Tage sofort zurückzubekommen.`,
+        },
+      };
+    case 'it':
+      return {
+        protectEvening: {
+          title: `Non perdere la serie di ${safeCount} giorni`,
+          body: 'Aggiungi il tuo outfit di oggi nel calendario prima di mezzanotte.',
+        },
+        protectUrgent: {
+          title: 'Ultima chiamata per la tua serie',
+          body: `Mancano poche ore. Aggiungi il look di oggi e salva i tuoi ${safeCount} giorni.`,
+        },
+        recoverMorning: {
+          title: 'Puoi ancora recuperare la tua serie!',
+          body: `È passato solo un giorno. Aggiungi un outfit oggi e recupera subito i tuoi ${safeCount} giorni.`,
+        },
+        recoverEvening: {
+          title: 'Ultima occasione per salvare la serie',
+          body: `Aggiungi il tuo outfit di oggi prima di mezzanotte e recupera ${safeCount} giorni.`,
+        },
+      };
+    case 'pt':
+      return {
+        protectEvening: {
+          title: `Mantém a tua série de ${safeCount} dias`,
+          body: 'Adiciona o teu outfit de hoje no calendário antes da meia-noite.',
+        },
+        protectUrgent: {
+          title: 'Última chamada para a tua série',
+          body: `Faltam poucas horas. Adiciona o look de hoje e salva os teus ${safeCount} dias.`,
+        },
+        recoverMorning: {
+          title: 'Ainda podes recuperar a tua série!',
+          body: `Passou apenas um dia. Adiciona um outfit hoje e recupera os teus ${safeCount} dias de imediato.`,
+        },
+        recoverEvening: {
+          title: 'Última oportunidade para recuperar a série',
+          body: `Adiciona o teu outfit hoje antes da meia-noite e recupera ${safeCount} dias.`,
+        },
+      };
+    case 'es':
+    default:
+      return {
+        protectEvening: {
+          title: `Tu racha de ${safeCount} ${safeCount === 1 ? 'día' : 'días'} corre peligro`,
+          body: 'Añade tu outfit de hoy en el calendario antes de medianoche para mantenerla viva.',
+        },
+        protectUrgent: {
+          title: 'Última llamada para tu racha',
+          body: `Quedan pocas horas. Añade tu look de hoy y no pierdas tus ${safeCount} ${safeCount === 1 ? 'día' : 'días'}.`,
+        },
+        recoverMorning: {
+          title: '¡Recupera tu racha hoy!',
+          body: `Solo ha pasado un día. Añade un outfit hoy y recupera tus ${safeCount} ${safeCount === 1 ? 'día' : 'días'} del tirón.`,
+        },
+        recoverEvening: {
+          title: 'Última oportunidad para recuperar tu racha',
+          body: `Añade tu outfit de hoy antes de medianoche y rescata tus ${safeCount} ${safeCount === 1 ? 'día' : 'días'} al instante.`,
+        },
+      };
+  }
+}
+
 export type ActivityNotificationKind =
   | 'like'
   | 'comment'

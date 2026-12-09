@@ -550,18 +550,25 @@ export async function GET(req: NextRequest) {
       console.warn('[WidgetTodayAPI] Live weather fetch fallback:', weatherErr);
     }
 
-    // 3b. Compute real calendar streak directly from calendar_outfits for the widget flame
+    // 3b. Compute real calendar streak (including 1-day gap recovery dates) for the widget flame
     let streakCount = 0;
     let streakActiveToday = Boolean(todayOutfit);
     try {
       const streakUserId = resolvedUserIdForStreak || targetUserId;
       if (streakUserId) {
-        const { data: streakRows } = await dbClient
-          .from('calendar_outfits')
-          .select('date')
-          .eq('user_id', streakUserId)
-          .order('date', { ascending: false })
-          .limit(365);
+        const [{ data: streakRows }, { data: streakProf }] = await Promise.all([
+          dbClient
+            .from('calendar_outfits')
+            .select('date')
+            .eq('user_id', streakUserId)
+            .order('date', { ascending: false })
+            .limit(365),
+          dbClient
+            .from('profiles')
+            .select('notification_preferences')
+            .eq('id', streakUserId)
+            .maybeSingle(),
+        ]);
 
         const rawDates: string[] = Array.isArray(streakRows)
           ? streakRows.map((r: any) => r?.date).filter(Boolean)
@@ -569,7 +576,16 @@ export async function GET(req: NextRequest) {
         if (todayOutfit && !rawDates.includes(todayDate)) {
           rawDates.push(todayDate);
         }
-        const computed = calculateStreakFromDates(rawDates, todayDate);
+        const prefsObj =
+          (streakProf as any)?.notification_preferences &&
+          typeof (streakProf as any).notification_preferences === 'object'
+            ? (streakProf as any).notification_preferences
+            : {};
+        const recoveredDates: string[] = Array.isArray(prefsObj.streak_recovered_dates)
+          ? prefsObj.streak_recovered_dates
+          : [];
+
+        const computed = calculateStreakFromDates(rawDates, todayDate, recoveredDates);
         streakCount = computed.streak;
         streakActiveToday = computed.activeToday;
       } else if (typeof savedLocationRecord?.streak === 'number') {

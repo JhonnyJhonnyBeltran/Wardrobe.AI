@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 
 import NavbarKlozetLogo from './NavbarKlozetLogo';
 import { NavHomeIcon, NavSearchIcon, NavHeartIcon, NavProfileIcon } from './NavIcons';
@@ -24,7 +24,7 @@ export default function Sidebar() {
   const prefersReducedMotion = useReducedMotion();
   const { t } = useTranslation();
 
-  // Optimistic active path so the appear animation runs instantaneously on click (0ms Doherty threshold)
+  // Optimistic active path so icon fill appear animation runs instantaneously on click
   const [activePath, setActivePath] = useState(pathname);
   const [showNotifications, setShowNotifications] = useState(false);
 
@@ -36,13 +36,13 @@ export default function Sidebar() {
   const notificationUnreadCount = useRealtimeStore(selectUnreadCount);
 
   const navItems: NavItem[] = [
-    { href: '/feed', labelKey: 'home', renderIcon: (active) => <NavHomeIcon active={active} className="w-[26px] h-[26px]" /> },
-    { href: '/search', labelKey: 'search', renderIcon: (active) => <NavSearchIcon active={active} className="w-[26px] h-[26px]" /> },
+    { href: '/feed', labelKey: 'home', renderIcon: (active) => <NavHomeIcon active={active} className="w-[28px] h-[28px]" /> },
+    { href: '/search', labelKey: 'search', renderIcon: (active) => <NavSearchIcon active={active} className="w-[28px] h-[28px]" /> },
     { href: '/closet', labelKey: 'closet', isLogoMark: true },
     {
       href: '#',
       labelKey: 'notifications',
-      renderIcon: (active) => <NavHeartIcon active={active} className="w-[26px] h-[26px]" />,
+      renderIcon: (active) => <NavHeartIcon active={active} className="w-[28px] h-[28px]" />,
       action: (e) => {
         e?.preventDefault();
         setShowNotifications(prev => {
@@ -54,7 +54,7 @@ export default function Sidebar() {
         });
       }
     },
-    { href: '/profile', labelKey: 'profile', renderIcon: (active) => <NavProfileIcon active={active} className="w-[26px] h-[26px]" /> },
+    { href: '/profile', labelKey: 'profile', renderIcon: (active) => <NavProfileIcon active={active} className="w-[28px] h-[28px]" /> },
   ];
 
   // Helper to get badge count for each nav item
@@ -65,38 +65,11 @@ export default function Sidebar() {
 
   const { isTabBarHidden: storeTabBarHidden } = useUiStore();
 
-  const renderAppearGlow = (isActive: boolean, key: string) => (
-    <AnimatePresence>
-      {isActive && (
-        <motion.div
-          key={`sidebar-glow-${key}`}
-          aria-hidden="true"
-          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={
-            prefersReducedMotion
-              ? { opacity: 0, transition: { duration: 0.1 } }
-              : { opacity: 0, scale: 0.86, transition: { duration: 0.13, ease: [0.7, 0, 0.84, 0] } }
-          }
-          transition={
-            prefersReducedMotion
-              ? { duration: 0.12 }
-              : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }
-          }
-          className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden"
-        >
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_78%_78%_at_50%_46%,rgba(255,255,255,0.9)_0%,rgba(0,0,0,0.055)_54%,transparent_82%)] dark:bg-[radial-gradient(ellipse_78%_78%_at_50%_46%,rgba(255,255,255,0.18)_0%,rgba(255,255,255,0.06)_52%,transparent_82%)]" />
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[56%] h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-white/95 to-transparent dark:via-white/60" />
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-
   return (
     <>
-      <aside className={`${(storeTabBarHidden || pathname === '/create') ? 'hidden' : 'hidden md:flex flex-col w-[72px] min-w-[72px] max-w-[72px] shrink-0 h-screen sticky top-0 bg-[var(--background)]/90 backdrop-blur-md border-r border-[var(--border-color)] dark:border-white/[0.08] z-[5001] items-center py-6 will-change-transform isolate transition-all duration-300'}`}>
-        {/* Nav Items */}
-        <nav className="flex-1 flex flex-col gap-5 w-full items-center">
+      <aside className={`${(storeTabBarHidden || pathname === '/create') ? 'hidden' : 'hidden md:flex flex-col w-[72px] min-w-[72px] max-w-[72px] shrink-0 h-screen sticky top-0 bg-[var(--background)]/90 backdrop-blur-md border-r border-[var(--border-color)] dark:border-white/[0.08] z-[5001] items-center justify-center py-6 will-change-transform isolate transition-all duration-300'}`}>
+        {/* Centered Nav Items (no background glow, slightly larger icons except Klozet logo) */}
+        <nav className="flex flex-col gap-5 w-full items-center justify-center">
           {navItems.map((item) => {
             const isRouteActive =
               activePath === item.href ||
@@ -108,7 +81,7 @@ export default function Sidebar() {
             const badgeCount = getBadgeCount(item.labelKey);
 
             return (
-              <div key={item.labelKey} className="relative group">
+              <div key={item.labelKey} className="relative group flex items-center justify-center">
                 {item.action ? (
                   <button
                     id={item.labelKey === 'notifications' ? 'notifications-nav-btn' : undefined}
@@ -120,7 +93,6 @@ export default function Sidebar() {
                         : 'text-zinc-600 dark:text-zinc-400 hover:text-black dark:hover:text-white'
                       }`}
                   >
-                    {renderAppearGlow(isActive, item.labelKey)}
                     <motion.div
                       whileTap={prefersReducedMotion ? undefined : { scaleX: 1.08, scaleY: 0.92 }}
                       transition={{ duration: 0.09 }}
@@ -155,7 +127,6 @@ export default function Sidebar() {
                         : 'text-zinc-600 dark:text-zinc-400 hover:text-black dark:hover:text-white'
                       }`}
                   >
-                    {renderAppearGlow(isActive, item.labelKey)}
                     <motion.div
                       whileTap={prefersReducedMotion ? undefined : { scaleX: 1.08, scaleY: 0.92 }}
                       transition={{ duration: 0.09 }}
