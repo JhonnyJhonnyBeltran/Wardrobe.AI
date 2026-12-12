@@ -284,6 +284,19 @@ export default function OutfitCalendar({
     setShowPicker(true);
   }, [loadUserOutfits, isPremium, openPremiumModal]);
 
+  const handleAddTomorrow = useCallback(() => {
+    if (!isPremium()) {
+      openPremiumModal('yearly');
+      return;
+    }
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    setCurrentDate(tomorrow);
+    setSelectedDate(tomorrow);
+    loadUserOutfits();
+    setShowPicker(true);
+  }, [loadUserOutfits, isPremium, openPremiumModal]);
+
   useEffect(() => {
     const onAddToday = () => {
       handleAddToday();
@@ -294,13 +307,18 @@ export default function OutfitCalendar({
       setSelectedDate(now);
       onTodayAutoSelected?.();
     };
+    const onOpenTomorrow = () => {
+      handleAddTomorrow();
+    };
     window.addEventListener('klozet:calendar_add_today', onAddToday);
     window.addEventListener('klozet:open_calendar_today', onOpenToday);
+    window.addEventListener('klozet:open_calendar_tomorrow', onOpenTomorrow);
     return () => {
       window.removeEventListener('klozet:calendar_add_today', onAddToday);
       window.removeEventListener('klozet:open_calendar_today', onOpenToday);
+      window.removeEventListener('klozet:open_calendar_tomorrow', onOpenTomorrow);
     };
-  }, [handleAddToday, onTodayAutoSelected]);
+  }, [handleAddToday, handleAddTomorrow, onTodayAutoSelected]);
 
   useEffect(() => {
     if (!autoSelectToday) return;
@@ -534,6 +552,14 @@ export default function OutfitCalendar({
       return;
     }
     const dateStr = formatDateToSQL(selectedDate);
+    const todaySql = formatDateToSQL(new Date());
+
+    // Anti-cheat: block assigning/backfilling outfits on past dates (yesterday or earlier)
+    if (dateStr < todaySql) {
+      setShowPicker(false);
+      setOutfitToSwap(null);
+      return;
+    }
     
     try {
       // Check if already assigned on this date
@@ -768,6 +794,23 @@ export default function OutfitCalendar({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
                 {todayOutfits.map((outfit) => renderAssignedOutfitCard(outfit))}
               </div>
+              {(() => {
+                const tomorrowDate = new Date();
+                tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+                const tomorrowStr = formatDateToSQL(tomorrowDate);
+                const hasTomorrowOutfit = (calendarData[tomorrowStr] || []).length > 0;
+                if (hasTomorrowOutfit) return null;
+                return (
+                  <button
+                    type="button"
+                    onClick={handleAddTomorrow}
+                    className="mt-3.5 w-full py-3 px-4 rounded-2xl bg-[var(--brand-pink)]/10 hover:bg-[var(--brand-pink)]/16 border border-[var(--brand-pink)]/25 text-[var(--brand-pink)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5] shrink-0" />
+                    <span>{tr('Asegura tu racha · Añade tu outfit para mañana')}</span>
+                  </button>
+                );
+              })()}
             </div>
           )}
 
@@ -1041,38 +1084,40 @@ export default function OutfitCalendar({
                 </div>
               </div>
 
-              <div className="p-6 border-t border-[var(--border-color)] bg-[var(--background)]">
-                {isPro ? (
-                  <Button 
-                    onClick={() => {
-                      loadUserOutfits();
-                      setShowPicker(true);
-                    }} 
-                    className="w-full py-4 text-lg rounded-2xl flex items-center justify-center gap-2 shadow-[var(--brand-pink)]/35 hover:shadow-[0_0_22px_rgba(255,102,196,0.5)]"
-                  >
-                    {selectedDayOutfits.length > 0 ? (
-                      <>
-                        <Plus className="w-5 h-5" />
-                        {tr('Añadir otro Outfit')}
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-5 h-5" />
-                        Asignar un Outfit
-                      </>
-                    )}
-                  </Button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => openPremiumModal('yearly')}
-                    className="w-full py-4 px-4 rounded-2xl bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700/60 text-zinc-400 dark:text-zinc-500 font-bold text-sm flex items-center justify-center gap-2 hover:border-[var(--brand-pink)]/50 hover:text-[var(--brand-pink)] transition-all cursor-pointer shadow-xs"
-                  >
-                    <Lock className="w-4 h-4 text-zinc-400 dark:text-zinc-500" />
-                    <span>Asignar Outfit (Klozet Pro)</span>
-                  </button>
-                )}
-              </div>
+              {selectedDate && formatDateToSQL(selectedDate) >= formatDateToSQL(new Date()) && (
+                <div className="p-6 border-t border-[var(--border-color)] bg-[var(--background)]">
+                  {isPro ? (
+                    <Button 
+                      onClick={() => {
+                        loadUserOutfits();
+                        setShowPicker(true);
+                      }} 
+                      className="w-full py-4 text-lg rounded-2xl flex items-center justify-center gap-2 shadow-[var(--brand-pink)]/35 hover:shadow-[0_0_22px_rgba(255,102,196,0.5)]"
+                    >
+                      {selectedDayOutfits.length > 0 ? (
+                        <>
+                          <Plus className="w-5 h-5" />
+                          {tr('Añadir otro Outfit')}
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-5 h-5" />
+                          {tr('Asignar un Outfit')}
+                        </>
+                      )}
+                    </Button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openPremiumModal('yearly')}
+                      className="w-full py-4 px-4 rounded-2xl bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700/60 text-zinc-400 dark:text-zinc-500 font-bold text-sm flex items-center justify-center gap-2 hover:border-[var(--brand-pink)]/50 hover:text-[var(--brand-pink)] transition-all cursor-pointer shadow-xs"
+                    >
+                      <Lock className="w-4 h-4 text-zinc-400 dark:text-zinc-500" />
+                      <span>{tr('Asignar Outfit')} (Klozet Pro)</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </motion.div>
           </motion.div>
         )}

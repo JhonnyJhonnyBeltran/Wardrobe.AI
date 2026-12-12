@@ -51,19 +51,19 @@ function getStreakModalCopy(
             ? 'Adicionar outfit para hoje'
             : 'Añadir outfit para hoy';
 
-  const ctaView = isEn
-    ? 'View today’s calendar'
+  const ctaTomorrow = isEn
+    ? 'Lock in tomorrow’s streak'
     : isFr
-      ? 'Voir le calendrier d’aujourd’hui'
+      ? 'Assure ta série pour demain'
       : isDe
-        ? 'Heutigen Kalender ansehen'
+        ? 'Sichere deine Serie für morgen'
         : isIt
-          ? 'Vedi il calendario di oggi'
+          ? 'Assicura la serie per domani'
           : isPt
-            ? 'Ver calendário de hoje'
-            : 'Ver calendario de hoy';
+            ? 'Garante a tua série para amanhã'
+            : 'Asegura tu racha para mañana';
 
-  const ctaLabel = activeToday ? ctaView : ctaAdd;
+  const ctaLabel = activeToday ? ctaTomorrow : ctaAdd;
 
   // 24h extra grace window recovery available
   if (canRecover && recoverableStreak > 0) {
@@ -428,7 +428,7 @@ export default function StreakModal({
               {copy.subtitle}
             </p>
 
-            {/* Primary CTA -> Opens Calendar with Today Selected */}
+            {/* Primary CTA -> Opens Calendar with Today (or Tomorrow to lock in streak if today is done) */}
             <motion.button
               type="button"
               whileTap={prefersReducedMotion ? undefined : { scaleX: 1.03, scaleY: 0.96 }}
@@ -438,7 +438,14 @@ export default function StreakModal({
                   triggerHaptic('medium');
                 } catch {}
                 onClose();
-                onAddTodayOutfit();
+                if (activeToday) {
+                  onAddTodayOutfit();
+                  window.setTimeout(() => {
+                    window.dispatchEvent(new CustomEvent('klozet:open_calendar_tomorrow'));
+                  }, 120);
+                } else {
+                  onAddTodayOutfit();
+                }
               }}
               className="mt-6 w-full h-12 rounded-full bg-[#FF66C4] hover:bg-[#ED4C9E] text-white font-semibold text-[15px] tracking-[-0.01em] shadow-[0_8px_20px_-6px_rgba(255,102,196,0.55)] transition-colors cursor-pointer touch-manipulation"
             >

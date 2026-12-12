@@ -1160,6 +1160,8 @@ export const EXACT_UI_TRANSLATIONS: Record<string, TranslationTuple> = {
   '¿Te ayudo con el look?': ['Need help with your look?', 'Besoin d’aide pour ton look ?', 'Hilfe beim Outfit?', 'Ti aiuto con il look?', 'Ajudo-te com o look?'],
   'Armamos tu outfit': ['Let’s build your outfit', 'On prépare ta tenue', 'Lass uns dein Outfit bauen', 'Creiamo il tuo outfit', 'Vamos montar o teu look'],
   'Dime qué plan tienes': ['Tell me your plans', 'Dis-moi ton programme', 'Sag mir, was du vorhast', 'Dimmi che programmi hai', 'Diz-me o teu plano'],
+  'Asegura tu racha · Añade tu outfit para mañana': ['Lock in your streak · Add tomorrow’s outfit', 'Assure ta série · Ajoute ton look de demain', 'Sichere deine Serie · Outfit für morgen wählen', 'Assicura la serie · Aggiungi il look di domani', 'Garante a tua série · Adiciona o look de amanhã'],
+  'Asignar Outfit': ['Assign Outfit', 'Attribuer une tenue', 'Outfit zuweisen', 'Assegna Outfit', 'Atribuir Look'],
 };
 
 // Build a lowercase lookup map once so case variations ("prendas", "PRENDAS", "Usuario", etc.) match automatically
