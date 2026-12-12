@@ -273,7 +273,7 @@ struct KlozetTodayWidgetView: View {
                 .padding(.leading, 9)
                 .frame(width: w * 0.54, height: h, alignment: .topLeading)
 
-                // Right half: Full-height borderless transparent composed outfit (+15% larger)
+                // Right side: Oversized full-height borderless transparent composed outfit
                 Group {
                     if let uiImage = resolvedImage {
                         Image(uiImage: uiImage)
@@ -281,13 +281,13 @@ struct KlozetTodayWidgetView: View {
                             .scaledToFit()
                     } else {
                         Image(systemName: "tshirt.fill")
-                            .font(.system(size: 34))
+                            .font(.system(size: 36))
                             .foregroundStyle(klozetPink)
                     }
                 }
-                .frame(width: w * 0.53, height: h - 4, alignment: .center)
+                .frame(width: w * 0.62, height: h + 2, alignment: .center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                .padding(.trailing, 2)
+                .padding(.trailing, 0)
             }
             .frame(width: w, height: h)
             .clipped()

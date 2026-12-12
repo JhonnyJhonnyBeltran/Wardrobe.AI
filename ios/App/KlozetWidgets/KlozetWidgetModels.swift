@@ -195,7 +195,7 @@ struct KlozetWidgetSnapshot: Codable {
                         let scale = max(0.35, min(2.4, CGFloat(entry.item.scale ?? 1.0)))
                         let rotDeg = CGFloat(entry.item.rotation ?? 0.0)
 
-                        let targetBoxW = canvasSize.width * 0.46 * scale
+                        let targetBoxW = canvasSize.width * 0.56 * scale
                         let targetBoxH = targetBoxW * (4.0 / 3.0)
                         let imgSize = entry.image.size
                         let aspect = imgSize.width / max(1.0, imgSize.height)
@@ -256,15 +256,72 @@ struct KlozetWidgetSnapshot: Codable {
                 }
             }
 
-            completion(composed)
+            completion(trimTransparentMargins(composed))
         }
+    }
+
+    private static func trimTransparentMargins(_ image: UIImage) -> UIImage {
+        guard let cgImage = image.cgImage else { return image }
+        let width = cgImage.width
+        let height = cgImage.height
+        guard width > 0, height > 0 else { return image }
+
+        let bytesPerPixel = 4
+        let bytesPerRow = bytesPerPixel * width
+        var rawData = [UInt8](repeating: 0, count: height * bytesPerRow)
+        guard let ctx = CGContext(
+            data: &rawData,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return image
+        }
+
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        var minX = width
+        var minY = height
+        var maxX = 0
+        var maxY = 0
+        var found = false
+
+        for y in 0..<height {
+            let rowOffset = y * bytesPerRow
+            for x in 0..<width {
+                let alpha = rawData[rowOffset + x * bytesPerPixel + 3]
+                if alpha > 8 {
+                    found = true
+                    if x < minX { minX = x }
+                    if x > maxX { maxX = x }
+                    if y < minY { minY = y }
+                    if y > maxY { maxY = y }
+                }
+            }
+        }
+
+        guard found, maxX > minX, maxY > minY else { return image }
+
+        let pad = 2
+        let cropX = max(0, minX - pad)
+        let cropY = max(0, minY - pad)
+        let cropW = min(width - cropX, (maxX - minX + 1) + pad * 2)
+        let cropH = min(height - cropY, (maxY - minY + 1) + pad * 2)
+        let cropRect = CGRect(x: cropX, y: cropY, width: cropW, height: cropH)
+
+        guard let cropped = cgImage.cropping(to: cropRect) else { return image }
+        return UIImage(cgImage: cropped, scale: image.scale, orientation: image.imageOrientation)
     }
 
     static func loadCachedImage() -> UIImage? {
         guard let fileURL = widgetImageURL,
               let data = try? Data(contentsOf: fileURL),
-              data.count > 64 else { return nil }
-        return downsampleImage(data: data, maxPixelSize: 380)
+              data.count > 64,
+              let img = downsampleImage(data: data, maxPixelSize: 380) else { return nil }
+        return trimTransparentMargins(img)
     }
 
     static func clearCachedImage() {
