@@ -315,10 +315,12 @@ export function getScheduledRemindersForLanguage(lang?: string | null): Schedule
 }
 
 export interface StreakNotificationCopy {
+  protectAfternoon: { title: string; body: string };
   protectEvening: { title: string; body: string };
-  protectUrgent: { title: string; body: string };
+  protectLastCall: { title: string; body: string };
   recoverMorning: { title: string; body: string };
-  recoverEvening: { title: string; body: string };
+  recoverAfternoon: { title: string; body: string };
+  recoverLastCall: { title: string; body: string };
 }
 
 export function getStreakNotificationCopy(
@@ -331,117 +333,165 @@ export function getStreakNotificationCopy(
   switch (resolved) {
     case 'en':
       return {
-        protectEvening: {
-          title: `Keep your ${safeCount}-day streak alive`,
-          body: 'Add today’s outfit in the calendar before midnight so you don’t lose it.',
+        protectAfternoon: {
+          title: '💔 Don’t leave Kloe hanging…',
+          body: `Your ${safeCount}-day streak is shaking 🥺 Please add today’s outfit, even if you stayed home!`,
         },
-        protectUrgent: {
-          title: 'Last call for your streak',
-          body: `Only a few hours left. Add today’s look to save your ${safeCount}-day streak.`,
+        protectEvening: {
+          title: '😭 Kloe’s heart is breaking',
+          body: `Please don’t let your ${safeCount}-day streak die 💔 Add today’s look in 5 seconds!`,
+        },
+        protectLastCall: {
+          title: '🚨 Please save your streak before midnight! 💔',
+          body: `Your ${safeCount}-day flame is about to go out 😭 Open Klozet and add today’s outfit!`,
         },
         recoverMorning: {
-          title: 'You can still recover your streak!',
-          body: `Only one day passed. Add an outfit today and get your ${safeCount}-day streak right back.`,
+          title: '💔 I’ll give you your streak back if you add an outfit today',
+          body: `We missed you yesterday 🥺 You have 24 extra hours — add today’s outfit to recover your ${safeCount} days!`,
         },
-        recoverEvening: {
-          title: 'Final chance to rescue your streak',
-          body: `Add today’s outfit before midnight to recover your ${safeCount} days instantly.`,
+        recoverAfternoon: {
+          title: '🥺 Kloe kept your flame alive 24h longer!',
+          body: `I’ll return your ${safeCount}-day streak if you add an outfit today 💔 Don’t let it fade!`,
+        },
+        recoverLastCall: {
+          title: '😭 Final hours of extra life! 💔',
+          body: `Please add today’s outfit before midnight and I’ll restore your ${safeCount}-day streak right away!`,
         },
       };
     case 'fr':
       return {
-        protectEvening: {
-          title: `Protège ta série de ${safeCount} jours`,
-          body: 'Ajoute ta tenue du jour au calendrier avant minuit pour la garder active.',
+        protectAfternoon: {
+          title: '💔 Ne laisse pas Kloe comme ça…',
+          body: `Ta série de ${safeCount} jours tremble 🥺 S’il te plaît, ajoute ta tenue du jour même si tu restes chez toi !`,
         },
-        protectUrgent: {
-          title: 'Dernier rappel pour ta série',
-          body: `Plus que quelques heures. Ajoute ton look du jour pour sauver tes ${safeCount} jours.`,
+        protectEvening: {
+          title: '😭 Kloe a le cœur brisé',
+          body: `Tu ne vas quand même pas laisser mourir tes ${safeCount} jours ? 💔 Ajoute un outfit aujourd’hui !`,
+        },
+        protectLastCall: {
+          title: '🚨 S’il te plaît, sauve ta série ! 💔',
+          body: `Ta flamme de ${safeCount} jours s’éteint à minuit 😭 Ajoute ton look du jour vite !`,
         },
         recoverMorning: {
-          title: 'Tu peux encore récupérer ta série !',
-          body: `Un seul jour s’est écoulé. Ajoute une tenue aujourd’hui et récupère tes ${safeCount} jours d’un coup.`,
+          title: '💔 Je te rends ta série si tu ajoutes un outfit aujourd’hui',
+          body: `Tu nous as manqué hier 🥺 Tu as 24h en plus : ajoute un outfit aujourd’hui et récupère tes ${safeCount} jours !`,
         },
-        recoverEvening: {
-          title: 'Dernière chance de sauver ta série',
-          body: `Ajoute ton outfit aujourd’hui avant minuit pour récupérer tes ${safeCount} jours.`,
+        recoverAfternoon: {
+          title: '🥺 Kloe garde ta flamme en vie 24h de plus !',
+          body: `Je te redonnerai ta série de ${safeCount} jours si tu ajoutes une tenue aujourd’hui 💔`,
+        },
+        recoverLastCall: {
+          title: '😭 Dernières heures de vie bonus ! 💔',
+          body: `S’il te plaît, ajoute ton outfit avant minuit et je te rends tes ${safeCount} jours tout de suite !`,
         },
       };
     case 'de':
       return {
-        protectEvening: {
-          title: `Halte deine ${safeCount}-Tage-Serie aktiv`,
-          body: 'Füge heute dein Outfit im Kalender hinzu, bevor Mitternacht kommt.',
+        protectAfternoon: {
+          title: '💔 Lass Kloe nicht allein…',
+          body: `Deine ${safeCount}-Tage-Serie wackelt 🥺 Bitte füge heute ein Outfit hinzu, auch wenn du zuhause bleibst!`,
         },
-        protectUrgent: {
-          title: 'Letzte Chance für deine Serie',
-          body: `Nur noch wenige Stunden. Trag dein heutiges Outfit ein und rette ${safeCount} Tage.`,
+        protectEvening: {
+          title: '😭 Kloes Herz zerbricht',
+          body: `Willst du deine ${safeCount} Tage wirklich aufgeben? 💔 Trag dein heutiges Outfit in 5 Sekunden ein!`,
+        },
+        protectLastCall: {
+          title: '🚨 Bitte rette deine Serie vor Mitternacht! 💔',
+          body: `Deine ${safeCount}-Tage-Flamme erlischt bald 😭 Füge jetzt schnell dein Outfit hinzu!`,
         },
         recoverMorning: {
-          title: 'Du kannst deine Serie noch retten!',
-          body: `Es ist nur ein Tag vergangen. Füge heute ein Outfit hinzu und hol dir deine ${safeCount} Tage direkt zurück.`,
+          title: '💔 Ich gebe dir deine Serie zurück, wenn du heute ein Outfit einträgst',
+          body: `Wir haben dich gestern vermisst 🥺 Du hast 24 Stunden extra: füge heute ein Outfit hinzu und rette ${safeCount} Tage!`,
         },
-        recoverEvening: {
-          title: 'Letzter Aufruf zur Serien-Rettung',
-          body: `Trag heute noch dein Outfit ein, um deine ${safeCount} Tage sofort zurückzubekommen.`,
+        recoverAfternoon: {
+          title: '🥺 Kloe hält deine Flamme 24h extra am Leben!',
+          body: `Trag heute ein Outfit ein und ich gebe dir deine ${safeCount}-Tage-Serie sofort zurück 💔`,
+        },
+        recoverLastCall: {
+          title: '😭 Letzte Stunden Extrazeit! 💔',
+          body: `Bitte füge dein Outfit vor Mitternacht hinzu und bekomm deine ${safeCount} Tage direkt zurück!`,
         },
       };
     case 'it':
       return {
-        protectEvening: {
-          title: `Non perdere la serie di ${safeCount} giorni`,
-          body: 'Aggiungi il tuo outfit di oggi nel calendario prima di mezzanotte.',
+        protectAfternoon: {
+          title: '💔 Non lasciare Kloe così…',
+          body: `La tua serie di ${safeCount} giorni trema 🥺 Ti prego, aggiungi l’outfit di oggi anche se resti a casa!`,
         },
-        protectUrgent: {
-          title: 'Ultima chiamata per la tua serie',
-          body: `Mancano poche ore. Aggiungi il look di oggi e salva i tuoi ${safeCount} giorni.`,
+        protectEvening: {
+          title: '😭 Kloe ha il cuore spezzato',
+          body: `Davvero lascerai morire i tuoi ${safeCount} giorni? 💔 Aggiungi un look oggi in 5 secondi!`,
+        },
+        protectLastCall: {
+          title: '🚨 Ti prego, salva la tua serie! 💔',
+          body: `A mezzanotte la tua fiamma di ${safeCount} giorni si spegne 😭 Aggiungi il tuo outfit ora!`,
         },
         recoverMorning: {
-          title: 'Puoi ancora recuperare la tua serie!',
-          body: `È passato solo un giorno. Aggiungi un outfit oggi e recupera subito i tuoi ${safeCount} giorni.`,
+          title: '💔 Ti ridò la tua serie se aggiungi un outfit oggi',
+          body: `Ieri ci sei mancato 🥺 Hai 24 ore extra: aggiungi un outfit oggi e recupera i tuoi ${safeCount} giorni!`,
         },
-        recoverEvening: {
-          title: 'Ultima occasione per salvare la serie',
-          body: `Aggiungi il tuo outfit di oggi prima di mezzanotte e recupera ${safeCount} giorni.`,
+        recoverAfternoon: {
+          title: '🥺 Kloe tiene viva la tua fiamma per 24h extra!',
+          body: `Ti restituirò la tua serie di ${safeCount} giorni se aggiungi un outfit oggi 💔`,
+        },
+        recoverLastCall: {
+          title: '😭 Ultime ore di vita extra! 💔',
+          body: `Ti prego, aggiungi l’outfit di oggi prima di mezzanotte e riavrai subito i tuoi ${safeCount} giorni!`,
         },
       };
     case 'pt':
       return {
-        protectEvening: {
-          title: `Mantém a tua série de ${safeCount} dias`,
-          body: 'Adiciona o teu outfit de hoje no calendário antes da meia-noite.',
+        protectAfternoon: {
+          title: '💔 Não deixes a Kloe assim…',
+          body: `A tua série de ${safeCount} dias está por um fio 🥺 Por favor, adiciona o outfit de hoje mesmo em casa!`,
         },
-        protectUrgent: {
-          title: 'Última chamada para a tua série',
-          body: `Faltam poucas horas. Adiciona o look de hoje e salva os teus ${safeCount} dias.`,
+        protectEvening: {
+          title: '😭 A Kloe está de coração partido',
+          body: `Vais mesmo deixar morrer os teus ${safeCount} dias? 💔 Adiciona o teu look hoje em 5 segundos!`,
+        },
+        protectLastCall: {
+          title: '🚨 Por favor, salva a tua série! 💔',
+          body: `À meia-noite apaga-se a tua chama de ${safeCount} dias 😭 Entra já e adiciona o outfit de hoje!`,
         },
         recoverMorning: {
-          title: 'Ainda podes recuperar a tua série!',
-          body: `Passou apenas um dia. Adiciona um outfit hoje e recupera os teus ${safeCount} dias de imediato.`,
+          title: '💔 Devolvo-te a tua série se adicionares um outfit hoje',
+          body: `Sentimos a tua falta ontem 🥺 Tens 24h extra: adiciona um outfit hoje e recupera os teus ${safeCount} dias!`,
         },
-        recoverEvening: {
-          title: 'Última oportunidade para recuperar a série',
-          body: `Adiciona o teu outfit hoje antes da meia-noite e recupera ${safeCount} dias.`,
+        recoverAfternoon: {
+          title: '🥺 A Kloe guardou a tua chama por mais 24h!',
+          body: `Vou devolver-te a tua série de ${safeCount} dias se adicionares um outfit hoje 💔`,
+        },
+        recoverLastCall: {
+          title: '😭 Últimas horas de vida extra! 💔',
+          body: `Por favor, adiciona o outfit de hoje antes da meia-noite e devolvo-te os teus ${safeCount} dias!`,
         },
       };
     case 'es':
     default:
       return {
-        protectEvening: {
-          title: `Tu racha de ${safeCount} ${safeCount === 1 ? 'día' : 'días'} corre peligro`,
-          body: 'Añade tu outfit de hoy en el calendario antes de medianoche para mantenerla viva.',
+        protectAfternoon: {
+          title: '💔 ¡No dejes a Kloe así…!',
+          body: `Tu racha de ${safeCount} ${safeCount === 1 ? 'día' : 'días'} está temblando 🥺 Por dios, añade tu outfit de hoy aunque no hayas salido`,
         },
-        protectUrgent: {
-          title: 'Última llamada para tu racha',
-          body: `Quedan pocas horas. Añade tu look de hoy y no pierdas tus ${safeCount} ${safeCount === 1 ? 'día' : 'días'}.`,
+        protectEvening: {
+          title: '😭 Kloe tiene el corazón roto',
+          body: `¿De verdad vas a dejar morir tus ${safeCount} ${safeCount === 1 ? 'día' : 'días'} de racha? 💔 Por dios, añade tu outfit de hoy, solo son 5 segundos`,
+        },
+        protectLastCall: {
+          title: '🚨 ¡Por dios, no pierdas tu racha! 💔',
+          body: `A medianoche se apaga tu llama de ${safeCount} ${safeCount === 1 ? 'día' : 'días'} 😭 Entra ya y añade tu outfit de hoy`,
         },
         recoverMorning: {
-          title: '¡Recupera tu racha hoy!',
-          body: `Solo ha pasado un día. Añade un outfit hoy y recupera tus ${safeCount} ${safeCount === 1 ? 'día' : 'días'} del tirón.`,
+          title: '💔 Te devolveré tu racha si añades un outfit hoy',
+          body: `Ayer te echamos de menos 🥺 Tienes 24 horas extra: añade un outfit hoy y recupera tus ${safeCount} ${safeCount === 1 ? 'día' : 'días'} del tirón`,
         },
-        recoverEvening: {
-          title: 'Última oportunidad para recuperar tu racha',
-          body: `Añade tu outfit de hoy antes de medianoche y rescata tus ${safeCount} ${safeCount === 1 ? 'día' : 'días'} al instante.`,
+        recoverAfternoon: {
+          title: '🥺 ¡Kloe te aguanta la llama 24h extra!',
+          body: `Te devolveré tu racha de ${safeCount} ${safeCount === 1 ? 'día' : 'días'} si añades tu outfit hoy 💔 No la dejes morir del todo`,
+        },
+        recoverLastCall: {
+          title: '😭 ¡Últimas horas de vida extra! 💔',
+          body: `Por dios, añade tu outfit de hoy antes de medianoche y te devuelvo tus ${safeCount} ${safeCount === 1 ? 'día' : 'días'} de racha`,
         },
       };
   }

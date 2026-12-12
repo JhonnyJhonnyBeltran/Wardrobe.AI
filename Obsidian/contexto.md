@@ -4874,3 +4874,16 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 
 ### 3. Ajuste Widget iOS con Prendas (`ios/App/KlozetWidgets/KlozetTodayWidget.swift`)
 - En `activeOutfitLayout` (widget con outfit), desplazado el logo de Kloe ligeramente más abajo y a la derecha (`.offset(x: -w * 0.08, y: h * 0.21)`), manteniendo intacto el widget vacío.
+
+---
+
+## 129. Gracia Extra de 24h en Racha y Notificaciones Emocionales de Protección / Rescate (Diciembre 2026)
+
+### 1. Ventana de Gracia de 24h Extra (`lib/streak.ts`)
+- Si el usuario no añade outfit hoy (Día 1), al día siguiente (Día 2) su contador de racha **se mantiene vivo durante 24 horas extra** (`inGraceWindow: true`, `canRecover: true`, `streak = preservedStreak` en gris/disabled tanto en `/closet` como en el Widget iOS).
+- Al añadir un outfit durante esas 24h extra, el puente de ayer (`streak_recovered_dates`) se guarda sin regalar días fantasma (`5 → 6`), la llama se reaviva de gris a su color con transformación + hápticos y se reinicia el ciclo normal.
+
+### 2. Notificaciones Emocionales Estilo Duolingo (6 Idiomas) (`lib/notifications/notificationCopy.ts`, `lib/notifications/nativeSchedule.ts`, `components/StreakModal.tsx`)
+- **Protección en el día (3 alertas — 17:30, 20:30 y 22:30):** mensajes suplicantes con corazones rotos (`💔`, `🥺`, `😭`) pidiendo añadir el outfit de hoy aunque el usuario no haya salido de casa.
+- **Rescate en las 24h extra (3 alertas — 10:00, 16:00 y 21:00):** *"💔 Te devolveré tu racha si añades un outfit hoy"* con 24 horas extra de vida, abriendo directo `/closet?tab=calendar&day=today`.
+- `StreakModal.tsx` refleja el aviso de 24h extra y `StreakFlameButton.tsx` dispara la celebración de rescate con transformación visual al completar el outfit hoy.

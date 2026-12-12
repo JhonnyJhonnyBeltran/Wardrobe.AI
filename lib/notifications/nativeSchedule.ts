@@ -8,7 +8,7 @@ import {
 } from './notificationCopy';
 
 const SCHEDULED_LANG_KEY = 'klozet_native_reminders_lang_v5';
-const STREAK_NOTIF_IDS = [2001, 2002, 2003, 2004];
+const STREAK_NOTIF_IDS = [2001, 2002, 2003, 2004, 2005, 2006];
 
 /**
  * Schedules recurring iOS system-level notifications into UNUserNotificationCenter
@@ -143,25 +143,30 @@ export async function scheduleStreakProtectionNotifications(
 
     if (state.activeToday && state.streak > 0) {
       const copy = getStreakNotificationCopy(activeLang, state.streak);
-      // Tomorrow protection (if user forgets to add tomorrow's outfit)
-      pushIfFuture(2001, buildLocalDateAt(1, 18, 30), copy.protectEvening.title, copy.protectEvening.body);
-      pushIfFuture(2002, buildLocalDateAt(1, 21, 45), copy.protectUrgent.title, copy.protectUrgent.body);
-      // Day-after 1-day recovery window (if user misses tomorrow completely)
-      pushIfFuture(2003, buildLocalDateAt(2, 10, 30), copy.recoverMorning.title, copy.recoverMorning.body);
-      pushIfFuture(2004, buildLocalDateAt(2, 19, 30), copy.recoverEvening.title, copy.recoverEvening.body);
-    } else if (!state.activeToday && state.streak > 0) {
+      // Tomorrow: 3 emotional protection alerts (17:30, 20:30, 22:30)
+      pushIfFuture(2001, buildLocalDateAt(1, 17, 30), copy.protectAfternoon.title, copy.protectAfternoon.body);
+      pushIfFuture(2002, buildLocalDateAt(1, 20, 30), copy.protectEvening.title, copy.protectEvening.body);
+      pushIfFuture(2003, buildLocalDateAt(1, 22, 30), copy.protectLastCall.title, copy.protectLastCall.body);
+      // Day-after: 24h extra grace window revival alerts (10:00, 16:00, 21:00)
+      pushIfFuture(2004, buildLocalDateAt(2, 10, 0), copy.recoverMorning.title, copy.recoverMorning.body);
+      pushIfFuture(2005, buildLocalDateAt(2, 16, 0), copy.recoverAfternoon.title, copy.recoverAfternoon.body);
+      pushIfFuture(2006, buildLocalDateAt(2, 21, 0), copy.recoverLastCall.title, copy.recoverLastCall.body);
+    } else if (!state.activeToday && !state.canRecover && state.streak > 0) {
       const copy = getStreakNotificationCopy(activeLang, state.streak);
-      // Today protection
-      pushIfFuture(2001, buildLocalDateAt(0, 18, 30), copy.protectEvening.title, copy.protectEvening.body);
-      pushIfFuture(2002, buildLocalDateAt(0, 21, 45), copy.protectUrgent.title, copy.protectUrgent.body);
-      // Tomorrow 1-day recovery window
-      pushIfFuture(2003, buildLocalDateAt(1, 10, 30), copy.recoverMorning.title, copy.recoverMorning.body);
-      pushIfFuture(2004, buildLocalDateAt(1, 19, 30), copy.recoverEvening.title, copy.recoverEvening.body);
+      // Today: emotional protection alerts
+      pushIfFuture(2001, buildLocalDateAt(0, 17, 30), copy.protectAfternoon.title, copy.protectAfternoon.body);
+      pushIfFuture(2002, buildLocalDateAt(0, 20, 30), copy.protectEvening.title, copy.protectEvening.body);
+      pushIfFuture(2003, buildLocalDateAt(0, 22, 30), copy.protectLastCall.title, copy.protectLastCall.body);
+      // Tomorrow: 24h extra grace window revival alerts
+      pushIfFuture(2004, buildLocalDateAt(1, 10, 0), copy.recoverMorning.title, copy.recoverMorning.body);
+      pushIfFuture(2005, buildLocalDateAt(1, 16, 0), copy.recoverAfternoon.title, copy.recoverAfternoon.body);
+      pushIfFuture(2006, buildLocalDateAt(1, 21, 0), copy.recoverLastCall.title, copy.recoverLastCall.body);
     } else if (state.canRecover && state.recoverableStreak > 0) {
       const copy = getStreakNotificationCopy(activeLang, state.recoverableStreak);
-      // Today 1-day recovery window
-      pushIfFuture(2003, buildLocalDateAt(0, 10, 30), copy.recoverMorning.title, copy.recoverMorning.body);
-      pushIfFuture(2004, buildLocalDateAt(0, 19, 30), copy.recoverEvening.title, copy.recoverEvening.body);
+      // Today IS the 24h extra grace window: 3 emotional revival alerts
+      pushIfFuture(2004, buildLocalDateAt(0, 10, 0), copy.recoverMorning.title, copy.recoverMorning.body);
+      pushIfFuture(2005, buildLocalDateAt(0, 16, 0), copy.recoverAfternoon.title, copy.recoverAfternoon.body);
+      pushIfFuture(2006, buildLocalDateAt(0, 21, 0), copy.recoverLastCall.title, copy.recoverLastCall.body);
     }
 
     if (toSchedule.length > 0) {

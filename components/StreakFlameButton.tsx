@@ -133,18 +133,17 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
           (options?.wasInactiveToday || (prev.loaded && !prev.activeToday));
 
         if (justActivatedToday) {
+          const wasGraceRecovery = computed.recoveredToday || prev.canRecover;
           const prevStreakNum = prev.loaded
-            ? prev.canRecover
-              ? 0
-              : prev.streak
+            ? prev.streak
             : Math.max(0, computed.streak - 1);
           const prevTierVal: StreakTier =
-            prevStreakNum === 0
+            wasGraceRecovery || prevStreakNum === 0
               ? 'disabled'
               : resolveStreakTier(prevStreakNum, true);
           const nextTierVal = computed.tier;
           const isEvolution =
-            prevTierVal !== nextTierVal && computed.streak > 0;
+            wasGraceRecovery || (prevTierVal !== nextTierVal && computed.streak > 0);
 
           const celebrationDetail: StreakCelebrationDetail = {
             prevStreak: prevStreakNum,
@@ -152,7 +151,7 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
             prevTier: prevTierVal,
             nextTier: nextTierVal,
             isEvolution,
-            recovered: computed.recoveredToday || prev.canRecover,
+            recovered: wasGraceRecovery,
           };
 
           window.dispatchEvent(

@@ -3,6 +3,7 @@ export type StreakTier = 'disabled' | 'pink' | 'red' | 'green' | 'blue' | 'gold'
 export interface StreakResult {
   streak: number;
   activeToday: boolean;
+  inGraceWindow: boolean;
   canRecover: boolean;
   recoverableStreak: number;
   recoveredToday: boolean;
@@ -105,12 +106,23 @@ export function getStreakVisual(streak: number, activeToday: boolean): StreakVis
   }
 }
 
-function countConsecutiveBackwards(datesSet: Set<string>, startKey: string): number {
+/**
+ * Counts consecutive active outfit days backwards from `startKey`.
+ * Dates in `bridgeSet` (rescued 24h grace days) preserve continuity without adding phantom days.
+ */
+function countConsecutiveBackwards(
+  outfitSet: Set<string>,
+  bridgeSet: Set<string>,
+  startKey: string
+): number {
   let count = 0;
   let cursor = startKey;
-  for (let i = 0; i < 400; i++) {
-    if (datesSet.has(cursor)) {
+  for (let i = 0; i < 420; i++) {
+    if (outfitSet.has(cursor)) {
       count++;
+      cursor = shiftDateKey(cursor, -1);
+    } else if (bridgeSet.has(cursor)) {
+      // Rescued grace day: bridges continuity without awarding an unearned extra day
       cursor = shiftDateKey(cursor, -1);
     } else {
       break;
@@ -120,50 +132,58 @@ function countConsecutiveBackwards(datesSet: Set<string>, startKey: string): num
 }
 
 /**
- * Calculates consecutive calendar streak with 1-day gap recovery:
- * - Includes any persisted `recoveredDates` (previously rescued 1-day gaps).
- * - If today has an outfit AND yesterday was missed (only 1 day in between) AND 2 days ago had an outfit:
- *   automatically bridges yesterday to rescue the full streak immediately!
- * - If today has NO outfit AND yesterday was missed AND 2 days ago had an outfit:
- *   marks `canRecover = true` and exposes `recoverableStreak` so UI & notifications invite recovery today.
+ * Calculates consecutive calendar streak with a full 24-hour EXTRA GRACE WINDOW:
+ * - Day 1 (today not added yet, yesterday active): streak stays alive (gray/pending), emotional reminders fire.
+ * - Day 2 (yesterday missed completely, 2 days ago active): streak is KEPT ALIVE for 24 extra hours
+ *   (`streak = priorStreak`, `inGraceWindow = true`, `canRecover = true`, gray/frozen until today's outfit is added).
+ * - Adding an outfit on Day 2 immediately bridges yesterday (persisted in `streak_recovered_dates`)
+ *   and revives the streak cleanly (`priorStreak -> priorStreak + 1`).
+ * - Missing 2 consecutive full days expires the grace window (`streak = 0`).
  */
 export function calculateStreakFromDates(
   rawDates: Array<string | null | undefined>,
   todayKey: string,
   recoveredDates: Array<string | null | undefined> = []
 ): StreakResult {
-  const datesSet = new Set<string>();
-  const addClean = (raw?: string | null) => {
-    if (!raw || typeof raw !== 'string') return;
+  const outfitSet = new Set<string>();
+  const bridgeSet = new Set<string>();
+
+  const parseClean = (raw?: string | null): string | null => {
+    if (!raw || typeof raw !== 'string') return null;
     const clean = raw.split('T')[0].trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-      datesSet.add(clean);
-    }
+    return /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean : null;
   };
 
-  for (const raw of rawDates) addClean(raw);
-  for (const rec of recoveredDates) addClean(rec);
+  for (const raw of rawDates) {
+    const clean = parseClean(raw);
+    if (clean) outfitSet.add(clean);
+  }
+  for (const rec of recoveredDates) {
+    const clean = parseClean(rec);
+    if (clean && !outfitSet.has(clean)) bridgeSet.add(clean);
+  }
 
   const yesterdayKey = shiftDateKey(todayKey, -1);
   const twoDaysAgoKey = shiftDateKey(todayKey, -2);
-  const activeToday = datesSet.has(todayKey);
+  const activeToday = outfitSet.has(todayKey);
 
   // Case 1: User already added today's outfit
   if (activeToday) {
     let recoveredToday = false;
     let recoveredDateKey: string | null = null;
 
-    // 1-day gap automatic rescue: today is set, yesterday was empty, 2 days ago was set
-    if (!datesSet.has(yesterdayKey) && datesSet.has(twoDaysAgoKey)) {
-      datesSet.add(yesterdayKey);
+    // 24h extra grace rescue: today is set, yesterday was missed, 2 days ago was active
+    if (!outfitSet.has(yesterdayKey) && !bridgeSet.has(yesterdayKey) && outfitSet.has(twoDaysAgoKey)) {
+      bridgeSet.add(yesterdayKey);
       recoveredToday = true;
       recoveredDateKey = yesterdayKey;
     }
 
-    const streak = countConsecutiveBackwards(datesSet, todayKey);
+    const streak = countConsecutiveBackwards(outfitSet, bridgeSet, todayKey);
     return {
       streak,
       activeToday: true,
+      inGraceWindow: false,
       canRecover: false,
       recoverableStreak: 0,
       recoveredToday,
@@ -173,11 +193,12 @@ export function calculateStreakFromDates(
   }
 
   // Case 2: Today not added yet, yesterday WAS active -> streak alive pending today
-  if (datesSet.has(yesterdayKey)) {
-    const pendingStreak = countConsecutiveBackwards(datesSet, yesterdayKey);
+  if (outfitSet.has(yesterdayKey)) {
+    const pendingStreak = countConsecutiveBackwards(outfitSet, bridgeSet, yesterdayKey);
     return {
       streak: pendingStreak,
       activeToday: false,
+      inGraceWindow: false,
       canRecover: false,
       recoverableStreak: 0,
       recoveredToday: false,
@@ -186,24 +207,27 @@ export function calculateStreakFromDates(
     };
   }
 
-  // Case 3: Only 1 day passed in between (yesterday empty, 2 days ago active) -> RECOVERABLE TODAY!
-  if (datesSet.has(twoDaysAgoKey)) {
-    const priorStreak = countConsecutiveBackwards(datesSet, twoDaysAgoKey);
+  // Case 3: Missed yesterday, 2 days ago WAS active -> 24-HOUR EXTRA GRACE WINDOW!
+  // Keeps streak count alive for 24 extra hours so adding an outfit today revives it seamlessly.
+  if (outfitSet.has(twoDaysAgoKey)) {
+    const preservedStreak = countConsecutiveBackwards(outfitSet, bridgeSet, twoDaysAgoKey);
     return {
-      streak: 0,
+      streak: preservedStreak,
       activeToday: false,
+      inGraceWindow: true,
       canRecover: true,
-      recoverableStreak: priorStreak,
+      recoverableStreak: preservedStreak,
       recoveredToday: false,
       recoveredDateKey: null,
       tier: 'disabled',
     };
   }
 
-  // Case 4: No recent activity
+  // Case 4: Missed 2+ full consecutive days -> reset to 0
   return {
     streak: 0,
     activeToday: false,
+    inGraceWindow: false,
     canRecover: false,
     recoverableStreak: 0,
     recoveredToday: false,
@@ -211,7 +235,6 @@ export function calculateStreakFromDates(
     tier: 'disabled',
   };
 }
-
 
 export const STREAK_MILESTONES: Array<{ days: number; tier: StreakTier }> = [
   { days: 1, tier: 'pink' },

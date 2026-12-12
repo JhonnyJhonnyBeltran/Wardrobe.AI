@@ -65,46 +65,46 @@ function getStreakModalCopy(
 
   const ctaLabel = activeToday ? ctaView : ctaAdd;
 
-  // 1-day gap recovery available
+  // 24h extra grace window recovery available
   if (canRecover && recoverableStreak > 0) {
     if (isEn) {
       return {
-        title: 'Recover your streak!',
-        subtitle: `Only 1 day passed. Add today’s outfit to rescue your ${recoverableStreak}-day streak.`,
+        title: '💔 24h extra to save your streak!',
+        subtitle: `I’ll give you your ${recoverableStreak}-day streak back if you add an outfit today 🥺`,
         cta: ctaAdd,
       };
     }
     if (isFr) {
       return {
-        title: 'Récupère ta série !',
-        subtitle: `Un seul jour s’est écoulé. Ajoute ton outfit aujourd’hui pour sauver tes ${recoverableStreak} jours.`,
+        title: '💔 24h en plus pour sauver ta série !',
+        subtitle: `Je te rends ta série de ${recoverableStreak} jours si tu ajoutes un outfit aujourd’hui 🥺`,
         cta: ctaAdd,
       };
     }
     if (isDe) {
       return {
-        title: 'Rette deine Serie!',
-        subtitle: `Nur 1 Tag vergangen. Füge heute ein Outfit hinzu und rette deine ${recoverableStreak} Tage.`,
+        title: '💔 24h extra für deine Serie!',
+        subtitle: `Ich gebe dir deine ${recoverableStreak} Tage zurück, wenn du heute ein Outfit hinzufügst 🥺`,
         cta: ctaAdd,
       };
     }
     if (isIt) {
       return {
-        title: 'Recupera la tua serie!',
-        subtitle: `È passato solo 1 giorno. Aggiungi l’outfit di oggi e salva i tuoi ${recoverableStreak} giorni.`,
+        title: '💔 24h extra per salvare la tua serie!',
+        subtitle: `Ti ridò i tuoi ${recoverableStreak} giorni se aggiungi un outfit oggi 🥺`,
         cta: ctaAdd,
       };
     }
     if (isPt) {
       return {
-        title: 'Recupera a tua série!',
-        subtitle: `Passou apenas 1 dia. Adiciona o outfit de hoje e salva os teus ${recoverableStreak} dias.`,
+        title: '💔 24h extra para salvar a tua série!',
+        subtitle: `Devolvo-te os teus ${recoverableStreak} dias se adicionares um outfit hoje 🥺`,
         cta: ctaAdd,
       };
     }
     return {
-      title: '¡Recupera tu racha!',
-      subtitle: `Solo pasó un día. Añade tu outfit hoy y rescata tus ${recoverableStreak} ${recoverableStreak === 1 ? 'día' : 'días'} del tirón.`,
+      title: '💔 ¡24h extra para salvar tu racha!',
+      subtitle: `Te devolveré tu racha de ${recoverableStreak} ${recoverableStreak === 1 ? 'día' : 'días'} si añades un outfit hoy 🥺`,
       cta: ctaAdd,
     };
   }
