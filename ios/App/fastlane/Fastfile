@@ -39,7 +39,8 @@ platform :ios do
       certs = Spaceship::ConnectAPI::Certificate.all(filter: { certificateType: "DISTRIBUTION" })
       if certs.count >= 2
         UI.message("Account reached 2 distribution certificates. Revoking oldest certificate...")
-        certs.first.delete!
+        oldest = certs.min_by { |c| c.expiration_date.to_s } || certs.first
+        oldest.delete!
       end
     rescue => ex
       UI.important("Non-fatal certificate cleanup note: #{ex.message}")
