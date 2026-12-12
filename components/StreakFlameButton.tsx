@@ -1,17 +1,21 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { supabase } from '@/lib/supabase/client';
 import { useUser } from '@/store';
-import { haptics } from '@/lib/haptic';
+import { haptics, triggerHaptic } from '@/lib/haptic';
 import {
   calculateStreakFromDates,
   formatLocalDateKey,
   getStreakVisual,
+  resolveStreakTier,
+  type StreakTier,
 } from '@/lib/streak';
 import { syncNativeWidget } from '@/lib/widgets/syncWidget';
 import { scheduleStreakProtectionNotifications } from '@/lib/notifications/nativeSchedule';
+import StreakModal from '@/components/StreakModal';
+import type { StreakCelebrationDetail } from '@/components/StreakCelebrationOverlay';
 
 interface StreakFlameButtonProps {
   onOpenCalendarToday: () => void;
@@ -19,21 +23,37 @@ interface StreakFlameButtonProps {
 
 /**
  * Large Streak Flame reminder pill placed right beside the Closet Kloe banner.
- * - Shows ONLY the large two-tone Flame icon + plain puffy rounded number tightly paired (no "d").
+ * - Tapping opens the floating StreakModal (blinking Kloe + floating flame + add today CTA).
+ * - Shows ONLY the large exact Flame PNG + plain puffy rounded number tightly paired (no "d").
  * - Disabled muted gray when streak === 0 or today has no outfit yet.
- * - Supports instant 1-day gap streak recovery when adding an outfit today.
- * - Arms dynamic native streak protection & recovery notifications automatically.
- * - 6 progressive color tiers: 0 gray, 1+ pink, 7+ red, 30+ green (glow), 50+ blue (glow), 100+ gold (glow).
+ * - Supports instant 1-day gap streak recovery + celebratory evolution overlay with haptics.
  */
 export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameButtonProps) {
   const { user } = useUser();
   const prefersReducedMotion = useReducedMotion();
   const [streak, setStreak] = useState(0);
   const [activeToday, setActiveToday] = useState(false);
+  const [canRecover, setCanRecover] = useState(false);
+  const [recoverableStreak, setRecoverableStreak] = useState(0);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [bounceCount, setBounceCount] = useState(0);
 
+  const prevStateRef = useRef<{
+    loaded: boolean;
+    streak: number;
+    activeToday: boolean;
+    tier: StreakTier;
+    canRecover: boolean;
+  }>({
+    loaded: false,
+    streak: 0,
+    activeToday: false,
+    tier: 'disabled',
+    canRecover: false,
+  });
+
   const loadStreak = useCallback(
-    async (triggerBounce = false) => {
+    async (options?: { addedToday?: boolean; wasInactiveToday?: boolean }) => {
       if (!user?.id) return;
       try {
         const [{ data, error }, { data: prof }] = await Promise.all([
@@ -84,8 +104,12 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
             .catch(() => {});
         }
 
+        const prev = prevStateRef.current;
+
         setStreak(computed.streak);
         setActiveToday(computed.activeToday);
+        setCanRecover(computed.canRecover);
+        setRecoverableStreak(computed.recoverableStreak);
 
         // Sync live streak to native iOS widget + server
         syncNativeWidget({
@@ -103,7 +127,48 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
           recoverableStreak: computed.recoverableStreak,
         });
 
-        let shouldBounce = triggerBounce || computed.recoveredToday;
+        const justActivatedToday =
+          Boolean(options?.addedToday) &&
+          computed.activeToday &&
+          (options?.wasInactiveToday || (prev.loaded && !prev.activeToday));
+
+        if (justActivatedToday) {
+          const prevStreakNum = prev.loaded
+            ? prev.canRecover
+              ? 0
+              : prev.streak
+            : Math.max(0, computed.streak - 1);
+          const prevTierVal: StreakTier =
+            prevStreakNum === 0
+              ? 'disabled'
+              : resolveStreakTier(prevStreakNum, true);
+          const nextTierVal = computed.tier;
+          const isEvolution =
+            prevTierVal !== nextTierVal && computed.streak > 0;
+
+          const celebrationDetail: StreakCelebrationDetail = {
+            prevStreak: prevStreakNum,
+            nextStreak: computed.streak,
+            prevTier: prevTierVal,
+            nextTier: nextTierVal,
+            isEvolution,
+            recovered: computed.recoveredToday || prev.canRecover,
+          };
+
+          window.dispatchEvent(
+            new CustomEvent('klozet:streak_celebrate', { detail: celebrationDetail })
+          );
+        }
+
+        prevStateRef.current = {
+          loaded: true,
+          streak: computed.streak,
+          activeToday: computed.activeToday,
+          tier: computed.tier,
+          canRecover: computed.canRecover,
+        };
+
+        let shouldBounce = Boolean(options?.addedToday) || computed.recoveredToday;
         try {
           if (sessionStorage.getItem('klozet_streak_bounce') === '1') {
             shouldBounce = true;
@@ -113,9 +178,11 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
 
         if (shouldBounce && computed.activeToday) {
           setBounceCount((c) => c + 1);
-          try {
-            haptics.notification();
-          } catch {}
+          if (!justActivatedToday) {
+            try {
+              haptics.notification();
+            } catch {}
+          }
         }
       } catch (err) {
         console.warn('[StreakFlameButton] Could not load streak:', err);
@@ -125,13 +192,18 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
   );
 
   useEffect(() => {
-    loadStreak(false);
+    loadStreak();
   }, [loadStreak]);
 
   useEffect(() => {
     const onStreakUpdated = (e: Event) => {
-      const detail = (e as CustomEvent<{ addedToday?: boolean }>)?.detail;
-      loadStreak(Boolean(detail?.addedToday));
+      const detail = (
+        e as CustomEvent<{ addedToday?: boolean; wasInactiveToday?: boolean }>
+      )?.detail;
+      loadStreak({
+        addedToday: Boolean(detail?.addedToday),
+        wasInactiveToday: Boolean(detail?.wasInactiveToday),
+      });
     };
     window.addEventListener('klozet:streak_updated', onStreakUpdated);
     return () => {
@@ -143,82 +215,95 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
   const isDisabledVisual = !visual.isLit || streak === 0;
 
   return (
-    <motion.button
-      type="button"
-      onClick={() => {
-        try {
-          haptics.tap();
-        } catch {}
-        onOpenCalendarToday();
-      }}
-      whileTap={prefersReducedMotion ? undefined : { scaleX: 1.07, scaleY: 0.93 }}
-      transition={{ duration: 0.09, ease: [0.32, 0.72, 0, 1] }}
-      aria-label={`Racha actual: ${streak}`}
-      className={`relative shrink-0 h-[78px] sm:h-[84px] min-w-[78px] sm:min-w-[92px] px-3.5 sm:px-4 rounded-full flex items-center justify-center gap-0.5 cursor-pointer touch-manipulation select-none transition-colors duration-200 border ${
-        isDisabledVisual
-          ? 'bg-[var(--background-secondary)] border-[var(--border-color)] opacity-75'
-          : 'bg-[var(--card-bg)] border-[var(--border-color)] shadow-[var(--shadow-card)]'
-      }`}
-    >
-      {/* Subtle luminous halo when >= 30 days */}
-      {visual.hasGlow && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-1.5 rounded-full opacity-25 blur-md"
-          style={{ backgroundColor: visual.color }}
-        />
-      )}
-
-      {/* Exact Flame PNG silhouette tinted to active tier color with bounce celebration */}
-      <motion.span
-        key={`flame-bounce-${bounceCount}`}
-        initial={false}
-        animate={
-          bounceCount > 0 && !prefersReducedMotion
-            ? {
-                scale: [1, 1.38, 0.86, 1.18, 0.96, 1],
-                y: [0, -7, 2, -3, 0],
-                rotate: [0, -10, 8, -4, 0],
-              }
-            : { scale: 1, y: 0, rotate: 0 }
-        }
-        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 inline-flex items-center justify-center"
-        style={{
-          filter: visual.hasGlow ? `drop-shadow(${visual.glowShadow})` : undefined,
+    <>
+      <motion.button
+        type="button"
+        onClick={() => {
+          try {
+            triggerHaptic('light');
+          } catch {}
+          setIsModalOpen(true);
         }}
+        whileTap={prefersReducedMotion ? undefined : { scaleX: 1.07, scaleY: 0.93 }}
+        transition={{ duration: 0.09, ease: [0.32, 0.72, 0, 1] }}
+        aria-label={`Racha actual: ${streak}`}
+        className={`relative shrink-0 h-[78px] sm:h-[84px] min-w-[78px] sm:min-w-[92px] px-3.5 sm:px-4 rounded-full flex items-center justify-center gap-0.5 cursor-pointer touch-manipulation select-none transition-colors duration-200 border ${
+          isDisabledVisual
+            ? 'bg-[var(--background-secondary)] border-[var(--border-color)] opacity-75'
+            : 'bg-[var(--card-bg)] border-[var(--border-color)] shadow-[var(--shadow-card)]'
+        }`}
       >
-        <span
-          aria-hidden="true"
-          className="block w-9 h-9 sm:w-10 sm:h-10 transition-colors duration-300"
+        {/* Subtle luminous halo when >= 30 days */}
+        {visual.hasGlow && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-1.5 rounded-full opacity-25 blur-md"
+            style={{ backgroundColor: visual.color }}
+          />
+        )}
+
+        {/* Exact Flame PNG silhouette tinted to active tier color with bounce celebration */}
+        <motion.span
+          key={`flame-bounce-${bounceCount}`}
+          initial={false}
+          animate={
+            bounceCount > 0 && !prefersReducedMotion
+              ? {
+                  scale: [1, 1.38, 0.86, 1.18, 0.96, 1],
+                  y: [0, -7, 2, -3, 0],
+                  rotate: [0, -10, 8, -4, 0],
+                }
+              : { scale: 1, y: 0, rotate: 0 }
+          }
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-10 inline-flex items-center justify-center"
           style={{
-            backgroundColor: visual.color,
-            WebkitMaskImage: "url('/streak-flame.png')",
-            maskImage: "url('/streak-flame.png')",
-            WebkitMaskRepeat: 'no-repeat',
-            maskRepeat: 'no-repeat',
-            WebkitMaskPosition: 'center',
-            maskPosition: 'center',
-            WebkitMaskSize: 'contain',
-            maskSize: 'contain',
+            filter: visual.hasGlow ? `drop-shadow(${visual.glowShadow})` : undefined,
           }}
-        />
-      </motion.span>
+        >
+          <span
+            aria-hidden="true"
+            className="block w-9 h-9 sm:w-10 sm:h-10 transition-colors duration-300"
+            style={{
+              backgroundColor: visual.color,
+              WebkitMaskImage: "url('/streak-flame.png')",
+              maskImage: "url('/streak-flame.png')",
+              WebkitMaskRepeat: 'no-repeat',
+              maskRepeat: 'no-repeat',
+              WebkitMaskPosition: 'center',
+              maskPosition: 'center',
+              WebkitMaskSize: 'contain',
+              maskSize: 'contain',
+            }}
+          />
+        </motion.span>
 
-      {/* Plain puffy rounded number tightly paired with flame */}
-      <motion.span
-        key={`streak-num-${streak}-${bounceCount}`}
-        initial={bounceCount > 0 && !prefersReducedMotion ? { scale: 0.75, opacity: 0.4 } : false}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 460, damping: 20 }}
-        className="relative z-10 -ml-0.5 text-[25px] sm:text-[28px] font-bold tabular-nums leading-none tracking-tight"
-        style={{
-          color: visual.color,
-          fontFamily: 'var(--font-bubble), ui-rounded, "SF Pro Rounded", sans-serif',
-        }}
-      >
-        {streak}
-      </motion.span>
-    </motion.button>
+        {/* Plain puffy rounded number tightly paired with flame */}
+        <motion.span
+          key={`streak-num-${streak}-${bounceCount}`}
+          initial={bounceCount > 0 && !prefersReducedMotion ? { scale: 0.75, opacity: 0.4 } : false}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 460, damping: 20 }}
+          className="relative z-10 -ml-0.5 text-[25px] sm:text-[28px] font-bold tabular-nums leading-none tracking-tight"
+          style={{
+            color: visual.color,
+            fontFamily: 'var(--font-bubble), ui-rounded, "SF Pro Rounded", sans-serif',
+          }}
+        >
+          {streak}
+        </motion.span>
+      </motion.button>
+
+      {/* Floating Streak Modal with blinking Kloe + floating Flame + Add Today CTA */}
+      <StreakModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onAddTodayOutfit={onOpenCalendarToday}
+        streak={streak}
+        activeToday={activeToday}
+        canRecover={canRecover}
+        recoverableStreak={recoverableStreak}
+      />
+    </>
   );
 }

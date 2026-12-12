@@ -4857,3 +4857,20 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - Añadidos assets `KloeMascotBlack` y `KloeMascotWhite` para el modo claro/oscuro.
 - **Sin outfit hoy:** clima + temperatura + ciudad arriba izquierda, mascota K rosa gigante asomando en la esquina inferior izquierda, llama PNG grande + número al lado en centro-derecha y texto corto en negrita justo debajo.
 - **Con outfit hoy:** clima + temperatura + ciudad arriba izquierda, llama PNG + número coloreado debajo, mascota K negra (o blanca en tema oscuro) asomando abajo izquierda, y outfit vertical compuesto sobre lienzo **PNG transparente** (`220×380`, `widget_outfit_today_v2.png`) flotando sin borde en toda la mitad derecha.
+
+---
+
+## 128. Flujo Completo de Racha: Modal Flotante, Animación de Evolución con Hápticos y Ajuste del Widget (Diciembre 2026)
+
+### 1. Modal Flotante de Racha (`components/StreakModal.tsx`, `components/StreakFlameButton.tsx`, `lib/streak.ts`)
+- Al pulsar la llama en `/closet`, se abre un **modal flotante centrado** (portal, cierre `X` arriba derecha + backdrop blur, nunca bottom sheet).
+- Escena animada con Kloe (`KloeMascot` parpadeando y balanceándose suavemente) junto a la llama PNG oficial flotando de arriba abajo + número redondeado.
+- Mensajes dinámicos en 6 idiomas: *"Comienza tu racha"* en 0, *"¡Recupera tu racha!"* con 1 día de hueco, o *"Sigue con tu racha · X días más para mejorar tu llama"* calculado con `getNextStreakMilestone` (`1 → 7 → 30 → 50 → 100`).
+- Botón inferior rosa `#FF66C4` (*"Añadir outfit para hoy"*) que abre directo el calendario con el día de hoy seleccionado.
+
+### 2. Celebración de Subida de Racha y Transformación de Evolución (`components/StreakCelebrationOverlay.tsx`, `components/AppLayout.tsx`, `components/OutfitCalendar.tsx`)
+- Al asignar el primer outfit del día de hoy, dispara `klozet:streak_celebrate` y muestra el overlay flotante con el número rodando `X → Y` (`0 → 1`, `1 → 2`, etc.).
+- Si la llama sube de nivel (`0→1`, `6→7`, `29→30`, `49→50`, `99→100`), ejecuta secuencia de transformación con anticipación/vibración, onda expansiva, 8 chispas radiales, morph de color de la llama, Kloe celebrando y coreografía háptica nativa Taptic Engine (`light` → `medium` → `heavy` → `success`).
+
+### 3. Ajuste Widget iOS con Prendas (`ios/App/KlozetWidgets/KlozetTodayWidget.swift`)
+- En `activeOutfitLayout` (widget con outfit), desplazado el logo de Kloe ligeramente más abajo y a la derecha (`.offset(x: -w * 0.08, y: h * 0.21)`), manteniendo intacto el widget vacío.

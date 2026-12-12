@@ -253,7 +253,7 @@ struct KlozetTodayWidgetView: View {
                     .frame(width: w * 0.64, height: h * 0.68)
                     .rotationEffect(.degrees(-8))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .offset(x: -w * 0.14, y: h * 0.16)
+                    .offset(x: -w * 0.08, y: h * 0.21)
 
                 // Left column: Top-left Weather + City, then Colored Flame + Streak Number
                 VStack(alignment: .leading, spacing: 5) {

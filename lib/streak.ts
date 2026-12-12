@@ -211,3 +211,45 @@ export function calculateStreakFromDates(
     tier: 'disabled',
   };
 }
+
+
+export const STREAK_MILESTONES: Array<{ days: number; tier: StreakTier }> = [
+  { days: 1, tier: 'pink' },
+  { days: 7, tier: 'red' },
+  { days: 30, tier: 'green' },
+  { days: 50, tier: 'blue' },
+  { days: 100, tier: 'gold' },
+];
+
+export function getNextStreakMilestone(
+  streak: number
+): { nextMilestone: number; daysRemaining: number; nextTier: StreakTier } | null {
+  for (const m of STREAK_MILESTONES) {
+    if (streak < m.days) {
+      return {
+        nextMilestone: m.days,
+        daysRemaining: m.days - streak,
+        nextTier: m.tier,
+      };
+    }
+  }
+  return null;
+}
+
+export function getStreakVisualForTier(tier: StreakTier): StreakVisual {
+  switch (tier) {
+    case 'gold':
+      return getStreakVisual(100, true);
+    case 'blue':
+      return getStreakVisual(50, true);
+    case 'green':
+      return getStreakVisual(30, true);
+    case 'red':
+      return getStreakVisual(7, true);
+    case 'pink':
+      return getStreakVisual(1, true);
+    case 'disabled':
+    default:
+      return getStreakVisual(0, false);
+  }
+}

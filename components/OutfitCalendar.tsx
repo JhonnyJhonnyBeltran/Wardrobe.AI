@@ -548,15 +548,22 @@ export default function OutfitCalendar({
         console.warn('[OutfitCalendar] Error updating tour step:', tourErr);
       }
 
-      // Refresh calendar & notify Streak Flame (with bounce when adding an outfit to today)
-      const isAssigningToday = dateStr === formatDateToSQL(new Date());
+      // Refresh calendar & notify Streak Flame (with celebration + bounce when activating today's streak)
+      const todayKeyNow = formatDateToSQL(new Date());
+      const isAssigningToday = dateStr === todayKeyNow;
+      const hadTodayOutfitBefore = (calendarData[todayKeyNow] || []).length > 0;
       if (isAssigningToday) {
         try {
           sessionStorage.setItem('klozet_streak_bounce', '1');
         } catch {}
       }
       window.dispatchEvent(
-        new CustomEvent('klozet:streak_updated', { detail: { addedToday: isAssigningToday } })
+        new CustomEvent('klozet:streak_updated', {
+          detail: {
+            addedToday: isAssigningToday,
+            wasInactiveToday: isAssigningToday && !hadTodayOutfitBefore,
+          },
+        })
       );
       fetchCalendarData();
       setShowPicker(false);
