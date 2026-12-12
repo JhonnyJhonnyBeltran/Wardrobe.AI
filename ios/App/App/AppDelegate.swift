@@ -13,8 +13,66 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "syncUser", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reloadWidget", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "updateWidgetSnapshot", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "updateWidgetSnapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveOfflineCache", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getOfflineCache", returnType: CAPPluginReturnPromise)
     ]
+
+    private static let offlineQueue = DispatchQueue(label: "es.klozet.offlineVaultQueue", qos: .utility)
+
+    private static var offlineVaultURL: URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appendingPathComponent("klozet_offline_vault.json")
+    }
+
+    private static var offlineImagesDir: URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        let dir = base.appendingPathComponent("klozet_offline_imgs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    private static func stableImageKey(for urlStr: String) -> String {
+        var hash: UInt64 = 14695981039346656037
+        for byte in urlStr.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 1099511628211
+        }
+        return String(format: "%016llx", hash)
+    }
+
+    private static func cacheOfflineImages(_ urls: [String]) {
+        guard let dir = offlineImagesDir else { return }
+        let uniqueUrls = Array(Set(urls.filter { $0.hasPrefix("http") })).prefix(48)
+        for urlStr in uniqueUrls {
+            let fileURL = dir.appendingPathComponent("\(stableImageKey(for: urlStr)).jpg")
+            if FileManager.default.fileExists(atPath: fileURL.path) { continue }
+            guard let url = URL(string: urlStr) else { continue }
+            var req = URLRequest(url: url)
+            req.timeoutInterval = 10
+            URLSession.shared.dataTask(with: req) { data, _, _ in
+                guard let data = data, data.count > 64 else { return }
+                if let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) {
+                    let opts: [CFString: Any] = [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceShouldCacheImmediately: true,
+                        kCGImageSourceCreateThumbnailWithTransform: true,
+                        kCGImageSourceThumbnailMaxPixelSize: 360
+                    ]
+                    if let cgImg = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary),
+                       let jpeg = UIImage(cgImage: cgImg).jpegData(compressionQuality: 0.78),
+                       jpeg.count > 64 {
+                        try? jpeg.write(to: fileURL)
+                    }
+                }
+            }.resume()
+        }
+    }
 
     @objc func syncUser(_ call: CAPPluginCall) {
         if let userId = call.getString("userId"), !userId.isEmpty {
@@ -133,6 +191,81 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         }
 
         call.resolve(["success": true])
+    }
+
+    @objc func saveOfflineCache(_ call: CAPPluginCall) {
+        let section = call.getString("section") ?? ""
+        let payloadStr = call.getString("payload") ?? ""
+        let imageUrls = (call.getArray("imageUrls", String.self) ?? [])
+
+        guard !section.isEmpty, !payloadStr.isEmpty else {
+            call.resolve(["success": false])
+            return
+        }
+
+        Self.offlineQueue.async {
+            if let vaultURL = Self.offlineVaultURL {
+                var vault: [String: Any] = [:]
+                if let existingData = try? Data(contentsOf: vaultURL),
+                   let existingObj = try? JSONSerialization.jsonObject(with: existingData) as? [String: Any] {
+                    vault = existingObj
+                }
+                if let sectionData = payloadStr.data(using: .utf8),
+                   let parsedSection = try? JSONSerialization.jsonObject(with: sectionData) {
+                    vault[section] = parsedSection
+                    vault["updatedAt"] = ISO8601DateFormatter().string(from: Date())
+                    if let outData = try? JSONSerialization.data(withJSONObject: vault) {
+                        try? outData.write(to: vaultURL)
+                    }
+                }
+            }
+            if !imageUrls.isEmpty {
+                Self.cacheOfflineImages(imageUrls)
+            }
+        }
+
+        call.resolve(["success": true])
+    }
+
+    @objc func getOfflineCache(_ call: CAPPluginCall) {
+        Self.offlineQueue.async {
+            var vault: [String: Any] = [:]
+            if let vaultURL = Self.offlineVaultURL,
+               let data = try? Data(contentsOf: vaultURL),
+               let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                vault = parsed
+            }
+
+            // Collect referenced URLs from vault and resolve locally cached thumbnails as base64 data URIs
+            var referencedUrls = Set<String>()
+            func collectUrls(from obj: Any) {
+                if let dict = obj as? [String: Any] {
+                    for (_, val) in dict { collectUrls(from: val) }
+                } else if let arr = obj as? [Any] {
+                    for item in arr { collectUrls(from: item) }
+                } else if let str = obj as? String, str.hasPrefix("http") {
+                    referencedUrls.insert(str)
+                }
+            }
+            collectUrls(from: vault)
+
+            var imagesMap: [String: String] = [:]
+            if let dir = Self.offlineImagesDir {
+                for urlStr in referencedUrls.prefix(48) {
+                    let fileURL = dir.appendingPathComponent("\(Self.stableImageKey(for: urlStr)).jpg")
+                    if let imgData = try? Data(contentsOf: fileURL), imgData.count > 64 {
+                        imagesMap[urlStr] = "data:image/jpeg;base64,\(imgData.base64EncodedString())"
+                    }
+                }
+            }
+
+            DispatchQueue.main.async {
+                call.resolve([
+                    "vault": vault,
+                    "images": imagesMap
+                ])
+            }
+        }
     }
 }
 

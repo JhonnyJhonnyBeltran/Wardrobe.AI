@@ -4910,3 +4910,16 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - **`capacitor-www/offline.html`:** sustituida la pantalla de *"Sin conexión / Reintentar"* por el **esqueleto real de Klozet** (banner rosa Kloe, 3 pestañas de iconos, cuadrícula de skeletons con pulso suave y TabBar flotante de vidrio Apple, con reconexión silenciosa automática en segundo plano sin textos de error ni *"Conectando..."*).
 - **`components/AppLifecycleManager.tsx`:** eliminado el aviso flotante *"Sin conexión · Caché local"*.
 - **`components/AuthGuard.tsx` y `store/wardrobeStore.ts`:** protección para nunca expulsar a `/login` ni mostrar errores cuando el usuario está offline y tiene sesión o prendas cacheadas en el teléfono (mostrando directamente sus posts/prendas/outfits en caché + skeletons de carga).
+
+---
+
+## 132. Bóveda Offline Nativa iOS (`KlozetWidgetBridge`) y App Offline 100% Navegable con Contenido Real en Caché (Diciembre 2026)
+
+### 1. Bóveda Offline Nativa en Disco (`ios/App/App/AppDelegate.swift`, `lib/offline/syncOfflineVault.ts`)
+- Añadidos `saveOfflineCache` y `getOfflineCache` en `KlozetWidgetBridge`:
+  - Guarda en `Application Support/klozet_offline_vault.json` y descarga en segundo plano hasta 48 miniaturas JPEG (`<= 360px`, ~15–20 KB) en `Application Support/klozet_offline_imgs/` usando `ImageIO`.
+  - Sincronizado automáticamente desde `wardrobeStore.ts` (hasta 24 prendas), `closet/page.tsx` (hasta 12 outfits), `feedStore.ts` (hasta 16 posts del feed), `StreakFlameButton.tsx` (racha + color), `OutfitCalendar.tsx` (outfit de hoy) y `AppLifecycleManager.tsx` (perfil y avatar).
+
+### 2. App Offline Navegable en Modo Avión (`capacitor-www/offline.html`)
+- Todos los **5 tabs del TabBar** (Inicio/Feed, Buscar, Armario, Notificaciones, Perfil) y los **3 sub-tabs de Armario** (Prendas, Outfits, Calendario) son completamente navegables sin internet.
+- Hidrata al instante las fotos reales y datos guardados en la Bóveda Offline Nativa + skeletons suaves debajo (cero textos de *"Sin conexión"* o *"Cargando"*), reconectando silenciosamente a la misma pestaña en vivo en cuanto vuelve la cobertura.

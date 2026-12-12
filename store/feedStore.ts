@@ -2,6 +2,8 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
+import { resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
 
 interface FeedState {
   posts: any[];
@@ -35,6 +37,20 @@ export const useFeedStore = create<FeedState>()(
         const current = get().posts;
         const next = typeof updater === 'function' ? updater(current) : updater;
         set({ posts: next, lastFetchedAt: Date.now(), hasInitialLoaded: true });
+        if (Array.isArray(next) && next.length > 0) {
+          const compactPosts = next.slice(0, 16).map((p: any) => ({
+            id: p.id,
+            title: p.title || p.caption || '',
+            imageUrl: resolveToAbsoluteUrl(p.imageUrl || p.image_url) || '',
+            authorName: p.author?.name || p.profiles?.username || '',
+            authorAvatar: resolveToAbsoluteUrl(p.author?.avatar || p.profiles?.avatar_url) || '',
+          }));
+          syncOfflineVaultSection(
+            'feedPosts',
+            compactPosts,
+            compactPosts.flatMap((p) => [p.imageUrl, p.authorAvatar])
+          );
+        }
       },
 
       appendPosts: (newPosts) => {

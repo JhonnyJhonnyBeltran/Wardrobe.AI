@@ -10,6 +10,8 @@ import {
   isStorageUrl
 } from '@/lib/supabase/storage';
 import { Database } from '@/lib/supabase/database.types';
+import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
+import { resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
 
 type ClothingItemRow = Database['public']['Tables']['clothing_items']['Row'];
 
@@ -118,11 +120,23 @@ export const useWardrobeStore = create<WardrobeState>((set, get) => ({
         loadingMore: false
       }));
 
-      // Persist to local cache for instant offline startup
+      // Persist to local cache + native iOS Offline Vault for instant offline startup
       if (!isLoadMore && typeof window !== 'undefined') {
         try {
           localStorage.setItem(`klozet_wardrobe_items_${userId}`, JSON.stringify(formattedItems));
         } catch {}
+        const compactItems = formattedItems.slice(0, 24).map((it) => ({
+          id: it.id,
+          name: it.name,
+          category: it.category,
+          color: it.color,
+          imageUrl: resolveToAbsoluteUrl(it.imageUrl) || '',
+        }));
+        syncOfflineVaultSection(
+          'closetItems',
+          compactItems,
+          compactItems.map((i) => i.imageUrl)
+        );
       }
     } catch (err) {
       console.error('Error fetching wardrobe store:', err);

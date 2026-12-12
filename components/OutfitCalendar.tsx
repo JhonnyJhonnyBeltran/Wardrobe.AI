@@ -15,7 +15,8 @@ import type { Outfit } from '@/types/outfit';
 import { Button } from '@/components';
 import { useUiStore } from '@/store/uiStore';
 import { useTourStore } from '@/store/tourStore';
-import { syncNativeWidget } from '@/lib/widgets/syncWidget';
+import { syncNativeWidget, resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
+import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
 
 // Helper to format date as YYYY-MM-DD in exact local calendar timezone
 const formatDateToSQL = (date: Date) => {
@@ -195,6 +196,20 @@ export default function OutfitCalendar({
         outfitImageUrl: activeImg,
         date: todayStr,
       });
+      const todayItemImgs = (activeLook?.items || [])
+        .map((it: any) => resolveToAbsoluteUrl(it?.image_url || it?.imageUrl))
+        .filter(Boolean)
+        .slice(0, 4);
+      syncOfflineVaultSection(
+        'calendarToday',
+        {
+          date: todayStr,
+          hasOutfit: Boolean(activeLook),
+          name: activeLook?.name || null,
+          itemImages: todayItemImgs,
+        },
+        todayItemImgs
+      );
     } catch (error) {
       console.error('Error fetching calendar data:', error);
     } finally {

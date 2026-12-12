@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useUiStore } from '@/store/uiStore';
 import { useUser } from '@/store/userStore';
+import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
+import { resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
 import { forceUnlockBodyScroll } from '@/lib/hooks/useBodyScrollLock';
 import { initNativeOAuthListener } from '@/lib/auth/nativeOAuth';
 import { useRouter } from 'next/navigation';
@@ -56,6 +58,23 @@ export default function AppLifecycleManager() {
             }
         );
     }, [refreshProfile, router]);
+
+    // Mirror current user profile to native Offline Vault for offline Profile tab
+    useEffect(() => {
+        if (!user?.id) return;
+        const avatarUrl = resolveToAbsoluteUrl(user.avatar || (user as any).avatar_url) || '';
+        syncOfflineVaultSection(
+            'profile',
+            {
+                id: user.id,
+                username: user.username || '',
+                fullName: user.name || (user as any).full_name || user.username || 'Klozet',
+                bio: user.bio || '',
+                avatar: avatarUrl,
+            },
+            avatarUrl ? [avatarUrl] : []
+        );
+    }, [user]);
 
     // Ensure scroll lock is safely reset on route transitions
     useEffect(() => {

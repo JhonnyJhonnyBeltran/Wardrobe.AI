@@ -13,6 +13,7 @@ import {
   type StreakTier,
 } from '@/lib/streak';
 import { syncNativeWidget } from '@/lib/widgets/syncWidget';
+import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
 import { scheduleStreakProtectionNotifications } from '@/lib/notifications/nativeSchedule';
 import StreakModal from '@/components/StreakModal';
 import type { StreakCelebrationDetail } from '@/components/StreakCelebrationOverlay';
@@ -111,12 +112,17 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
         setCanRecover(computed.canRecover);
         setRecoverableStreak(computed.recoverableStreak);
 
-        // Sync live streak to native iOS widget + server
+        // Sync live streak to native iOS widget + server + Offline Vault
         syncNativeWidget({
           userId: user.id,
           streak: computed.streak,
           streakActiveToday: computed.activeToday,
           date: todayKey,
+        });
+        syncOfflineVaultSection('streak', {
+          streak: computed.streak,
+          activeToday: computed.activeToday,
+          tier: computed.tier,
         });
 
         // Arm/update native streak protection & 1-day recovery notifications

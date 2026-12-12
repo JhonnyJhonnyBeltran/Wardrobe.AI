@@ -31,6 +31,8 @@ import { translateSpanishString } from '@/lib/i18n/autoTranslate';
 import Link from 'next/link';
 
 import { supabase } from '@/lib/supabase/client';
+import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
+import { resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
 import Image from 'next/image';
 
 const KLOE_PROMPTS = [
@@ -525,6 +527,19 @@ export default function ClosetPage() {
             JSON.stringify(formattedOutfits.slice(0, 24))
           );
         } catch {}
+        const compactOutfits = formattedOutfits.slice(0, 12).map((o: any) => ({
+          id: o.id,
+          name: o.name || 'Outfit',
+          itemImages: (o.items || [])
+            .map((it: any) => resolveToAbsoluteUrl(it?.image_url || it?.imageUrl))
+            .filter(Boolean)
+            .slice(0, 4),
+        }));
+        syncOfflineVaultSection(
+          'outfits',
+          compactOutfits,
+          compactOutfits.flatMap((o: any) => o.itemImages)
+        );
       }
 
       setOutfitsHasMore((data || []).length === OUTFITS_PER_PAGE);
