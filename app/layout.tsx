@@ -6,7 +6,7 @@ import AdSenseScript from "@/components/AdSenseScript";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
-const fredoka = Fredoka({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-bubble" });
+const fredoka = Fredoka({ subsets: ["latin"], variable: "--font-bubble" });
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || "https://klozet.es";
 const SITE_TITLE = "Klozet — La Red Social de Moda, Inspo Outfits & Armario Virtual con IA";

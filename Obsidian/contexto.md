@@ -4887,3 +4887,18 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - **Protección en el día (3 alertas — 17:30, 20:30 y 22:30):** mensajes suplicantes con corazones rotos (`💔`, `🥺`, `😭`) pidiendo añadir el outfit de hoy aunque el usuario no haya salido de casa.
 - **Rescate en las 24h extra (3 alertas — 10:00, 16:00 y 21:00):** *"💔 Te devolveré tu racha si añades un outfit hoy"* con 24 horas extra de vida, abriendo directo `/closet?tab=calendar&day=today`.
 - `StreakModal.tsx` refleja el aviso de 24h extra y `StreakFlameButton.tsx` dispara la celebración de rescate con transformación visual al completar el outfit hoy.
+
+---
+
+## 130. Transición de Apertura Moderna (Logo Kloe Negro Zoom-Through) y Caché Offline Multicapa (Diciembre 2026)
+
+### 1. Animación de Apertura Estilo Twitter/X & Apple (`components/LaunchSplashOverlay.tsx`, `app/RootLayoutClient.tsx`, `capacitor.config.ts`)
+- Reducido `SplashScreen.launchShowDuration` de `1200ms` a `250ms` con handoff inmediato (`SplashScreen.hide({ fadeOutDuration: 0 })`).
+- `LaunchSplashOverlay.tsx`: se ejecuta una sola vez por sesión fría (`sessionStorage`) sobre lienzo blanco puro con el **logo negro de Kloe (`/k-bubble-black.png`)**:
+  - Fase 1 (`60–220ms`): anticipación sutil (`scale: 1 → 0.82`).
+  - Fase 2 (`220–760ms`): expansión zoom-through exponencial (`scale: 0.82 → 16`, `opacity: 1 → 0`) con háptico suave y desvanecimiento del fondo revelando la app sin bloquear toques.
+
+### 2. Caché Offline Multicapa y Fallback Nativo iOS (`public/sw.js`, `AppLifecycleManager.tsx`, `app/(app)/closet/page.tsx`, `OutfitCalendar.tsx`, `AppDelegate.swift`, `capacitor-www/offline.html`)
+- **Service Worker (`public/sw.js`):** caché Cache-First para chunks `/_next/static/*` y assets de marca, caché acotado (220 imágenes) para prendas/outfits de Supabase Storage, y Network-First con fallback offline para páginas de navegación; registrado automáticamente en `AppLifecycleManager.tsx` con indicador operativo *"Sin conexión · Caché local"* y revalidación automática al volver la red.
+- **Caché instantáneo 0ms en `localStorage`:** añadida persistencia local para la lista de outfits en `/closet` (`klozet_closet_outfits_${userId}`) y meses del calendario (`klozet_calendar_month_${userId}_...`), sumándose a `wardrobeStore`, `feedStore` y `searchStore`.
+- **Capa nativa iOS:** `URLCache.shared` ampliado a **180 MB disco / 32 MB RAM** en `AppDelegate.swift`, activado `server.errorPath: 'offline.html'` en `capacitor.config.ts` / `capacitor.config.json`, y renovado `capacitor-www/offline.html` con el logo real de Kloe y reconexión automática al recuperar cobertura.

@@ -99,7 +99,22 @@ export default function OutfitCalendar({
 
   const fetchCalendarData = useCallback(async () => {
     if (!user) return;
-    setLoading(true);
+    const monthCacheKey = `klozet_calendar_month_${user.id}_${currentDate.getFullYear()}_${currentDate.getMonth()}`;
+    let hydratedCache = false;
+    try {
+      const rawCached = localStorage.getItem(monthCacheKey);
+      if (rawCached) {
+        const parsed = JSON.parse(rawCached);
+        if (parsed && typeof parsed === 'object') {
+          setCalendarData(parsed);
+          setLoading(false);
+          hydratedCache = true;
+        }
+      }
+    } catch {}
+    if (!hydratedCache) {
+      setLoading(true);
+    }
     try {
       const startOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
       const endOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
@@ -161,6 +176,9 @@ export default function OutfitCalendar({
         });
       });
       setCalendarData(grouped);
+      try {
+        localStorage.setItem(monthCacheKey, JSON.stringify(grouped));
+      } catch {}
       const todayStr = formatDateToSQL(new Date());
       const todayOutfits = grouped[todayStr] || [];
       const activeLook = todayOutfits[0];

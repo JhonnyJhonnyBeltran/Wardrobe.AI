@@ -13,6 +13,7 @@ import RevenueCatProvider from "@/components/RevenueCatProvider";
 import GlobalErrorBoundary from "@/components/GlobalErrorBoundary";
 import SmartModelPreloader from "@/components/SmartModelPreloader";
 import LanguageDomTranslator from "@/components/LanguageDomTranslator";
+import LaunchSplashOverlay from "@/components/LaunchSplashOverlay";
 
 import { Toaster } from 'sonner';
 
@@ -108,6 +109,7 @@ export default function RootLayoutClient({ children }: RootLayoutClientProps) {
           <RevenueCatProvider>
             <RealtimeProvider>
               {/* Critical components */}
+              <LaunchSplashOverlay />
               <LanguageDomTranslator />
               <SmartModelPreloader />
               <AppLifecycleManager />

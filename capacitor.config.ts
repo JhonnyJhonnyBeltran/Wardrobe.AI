@@ -9,6 +9,7 @@ const config: CapacitorConfig = {
   server: {
     url: serverUrl,
     cleartext: serverUrl.startsWith('http://'),
+    errorPath: 'offline.html',
     allowNavigation: [
       'klozet.es',
       '*.klozet.es',
@@ -28,7 +29,7 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1200,
+      launchShowDuration: 250,
       launchAutoHide: true,
       backgroundColor: '#FFFFFF',
       showSpinner: false,

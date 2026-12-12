@@ -142,6 +142,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // Configure generous persistent disk/memory cache so WKWebView retains pages, JS chunks & wardrobe photos across launches
+        URLCache.shared = URLCache(
+            memoryCapacity: 32 * 1024 * 1024,
+            diskCapacity: 180 * 1024 * 1024,
+            directory: nil
+        )
         // Configure UNUserNotificationCenter delegate so iOS displays banners while app is in foreground
         UNUserNotificationCenter.current().delegate = self
         return true

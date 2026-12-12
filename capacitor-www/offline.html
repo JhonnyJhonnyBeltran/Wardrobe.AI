@@ -10,33 +10,45 @@
       height: 100%;
       width: 100%;
       background: #ffffff;
-      color: #000000;
+      color: #09090b;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, sans-serif;
       display: flex;
       align-items: center;
       justify-content: center;
       text-align: center;
+      -webkit-font-smoothing: antialiased;
+    }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #111113; color: #ffffff; }
+      p { color: #a1a1aa !important; }
+      .logo-dark { display: block !important; }
+      .logo-light { display: none !important; }
     }
     .card {
       padding: 32px 24px;
       max-width: 340px;
       width: 100%;
     }
-    .badge {
-      width: 56px;
-      height: 56px;
-      border-radius: 18px;
-      background: #FFB3DE;
-      color: #ED4C9E;
-      font-weight: 700;
-      font-size: 24px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto 18px;
+    .logo {
+      width: 68px;
+      height: 78px;
+      object-fit: contain;
+      margin: 0 auto 20px;
+      display: block;
     }
-    h1 { font-size: 20px; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.02em; }
-    p { font-size: 14px; color: #636366; line-height: 1.5; margin-bottom: 24px; }
+    .logo-dark { display: none; }
+    h1 {
+      font-size: 21px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+    }
+    p {
+      font-size: 14.5px;
+      color: #636366;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
     button {
       width: 100%;
       height: 48px;
@@ -47,16 +59,36 @@
       font-size: 15px;
       font-weight: 600;
       cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s ease, opacity 0.12s ease;
     }
     button:active { transform: scale(0.97); opacity: 0.9; }
   </style>
 </head>
 <body>
   <div class="card">
-    <div class="badge">K</div>
-    <h1>Sin conexión a internet</h1>
-    <p>Parece que ahora mismo no tienes cobertura. Comprueba tu red para volver a abrir tu armario.</p>
-    <button onclick="window.location.href='https://klozet.es'">Reintentar</button>
+    <img src="k-bubble-black.png" alt="Klozet" class="logo logo-light" />
+    <img src="k-bubble-white.png" alt="Klozet" class="logo logo-dark" />
+    <h1>Sin conexión</h1>
+    <p>No tienes cobertura ahora mismo. En cuanto vuelva la red se abrirá tu armario automáticamente.</p>
+    <button id="retry-btn" onclick="retryNow()">Reintentar</button>
   </div>
+  <script>
+    function retryNow() {
+      var btn = document.getElementById('retry-btn');
+      if (btn) btn.textContent = 'Conectando...';
+      window.location.href = 'https://klozet.es/closet';
+    }
+    window.addEventListener('online', function () {
+      retryNow();
+    });
+    setInterval(function () {
+      if (navigator.onLine) {
+        fetch('https://klozet.es/favicon.png', { mode: 'no-cors', cache: 'no-store' })
+          .then(function () { retryNow(); })
+          .catch(function () {});
+      }
+    }, 4500);
+  </script>
 </body>
 </html>

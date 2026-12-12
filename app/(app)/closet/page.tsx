@@ -439,12 +439,34 @@ export default function ClosetPage() {
     if (isLoadMore) {
       setOutfitsLoadingMore(true);
     } else {
-      setOutfits(prev => {
-        if (prev.length === 0) {
-          setOutfitsLoading(true);
+      // Instant 0ms localStorage cache hydration for offline & fast relaunch
+      let hydratedFromCache = false;
+      try {
+        const cached = localStorage.getItem(`klozet_closet_outfits_${user.id}`);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setOutfits(prev =>
+              prev.length > 0
+                ? prev
+                : parsed.map((o: any) => ({
+                    ...o,
+                    createdAt: o.createdAt ? new Date(o.createdAt) : new Date(),
+                  }))
+            );
+            hydratedFromCache = true;
+          }
         }
-        return prev;
-      });
+      } catch {}
+
+      if (!hydratedFromCache) {
+        setOutfits(prev => {
+          if (prev.length === 0) {
+            setOutfitsLoading(true);
+          }
+          return prev;
+        });
+      }
     }
 
     const currentPage = isLoadMore ? outfitsPageRef.current + 1 : 0;
@@ -497,6 +519,12 @@ export default function ClosetPage() {
         setOutfits(prev => [...prev, ...formattedOutfits]);
       } else {
         setOutfits(formattedOutfits);
+        try {
+          localStorage.setItem(
+            `klozet_closet_outfits_${user.id}`,
+            JSON.stringify(formattedOutfits.slice(0, 24))
+          );
+        } catch {}
       }
 
       setOutfitsHasMore((data || []).length === OUTFITS_PER_PAGE);

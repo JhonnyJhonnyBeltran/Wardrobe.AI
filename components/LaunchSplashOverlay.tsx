@@ -1,0 +1,134 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { Capacitor } from '@capacitor/core';
+import { triggerHaptic } from '@/lib/haptic';
+
+const SESSION_FLAG = 'klozet_launch_splash_done';
+
+/**
+ * Modern Twitter/X & Apple-grade Launch Opening Transition:
+ * - Seamless handoff from native iOS LaunchScreen.
+ * - Centered black Kloe mascot logo (/k-bubble-black.png) on crisp white canvas.
+ * - Anticipation dip (scale 1 -> 0.82, 160ms) followed by exponential zoom-through expansion
+ *   (scale 0.82 -> 16 + backdrop fade-out) in ~650ms total.
+ * - Runs strictly once per cold app session and unmounts cleanly afterwards.
+ */
+export default function LaunchSplashOverlay() {
+  const prefersReducedMotion = useReducedMotion();
+  const [visible, setVisible] = useState(false);
+  const [stage, setStage] = useState<'hold' | 'anticipation' | 'expand'>('hold');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    try {
+      if (sessionStorage.getItem(SESSION_FLAG) === '1') {
+        return;
+      }
+      sessionStorage.setItem(SESSION_FLAG, '1');
+    } catch {
+      // Proceed cleanly if sessionStorage is restricted
+    }
+
+    setVisible(true);
+
+    // Immediately hand off from native Capacitor SplashScreen with zero gap
+    if (Capacitor.isNativePlatform()) {
+      import('@capacitor/splash-screen')
+        .then(({ SplashScreen }) => SplashScreen.hide({ fadeOutDuration: 0 }))
+        .catch(() => {});
+    }
+
+    if (prefersReducedMotion) {
+      const tEnd = window.setTimeout(() => setVisible(false), 240);
+      return () => window.clearTimeout(tEnd);
+    }
+
+    // Beat 1: Subtle weighted anticipation crouch (ux-motion #2)
+    const tAnticipate = window.setTimeout(() => {
+      setStage('anticipation');
+    }, 60);
+
+    // Beat 2: Exponential zoom-through expansion + light Taptic haptic
+    const tExpand = window.setTimeout(() => {
+      setStage('expand');
+      try {
+        triggerHaptic('light');
+      } catch {}
+    }, 220);
+
+    // Unmount cleanly after expansion finishes
+    const tUnmount = window.setTimeout(() => {
+      setVisible(false);
+    }, 760);
+
+    return () => {
+      window.clearTimeout(tAnticipate);
+      window.clearTimeout(tExpand);
+      window.clearTimeout(tUnmount);
+    };
+  }, [prefersReducedMotion]);
+
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          key="klozet-launch-splash"
+          aria-hidden="true"
+          initial={{ opacity: 1 }}
+          animate={{
+            opacity: stage === 'expand' ? 0 : 1,
+          }}
+          exit={{ opacity: 0 }}
+          transition={
+            prefersReducedMotion
+              ? { duration: 0.2 }
+              : {
+                  duration: 0.34,
+                  delay: stage === 'expand' ? 0.14 : 0,
+                  ease: [0.32, 0.72, 0, 1],
+                }
+          }
+          className={`fixed inset-0 z-[99999] flex items-center justify-center bg-white overflow-hidden select-none ${
+            stage === 'expand' ? 'pointer-events-none' : 'pointer-events-auto'
+          }`}
+        >
+          <motion.img
+            src="/k-bubble-black.png"
+            alt="Klozet"
+            width={92}
+            height={106}
+            draggable={false}
+            initial={{ scale: 1, opacity: 1 }}
+            animate={
+              prefersReducedMotion
+                ? { scale: 1, opacity: 1 }
+                : stage === 'anticipation'
+                  ? {
+                      scale: 0.82,
+                      opacity: 1,
+                      transition: {
+                        duration: 0.16,
+                        ease: [0.4, 0, 0.2, 1],
+                      },
+                    }
+                  : stage === 'expand'
+                    ? {
+                        scale: 16,
+                        opacity: 0,
+                        transition: {
+                          scale: { duration: 0.48, ease: [0.72, 0, 0.2, 1] },
+                          opacity: { duration: 0.3, delay: 0.12, ease: 'easeOut' },
+                        },
+                      }
+                    : { scale: 1, opacity: 1 }
+            }
+            className="w-[88px] h-[102px] object-contain will-change-transform"
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
