@@ -2,6 +2,7 @@ import UIKit
 import Capacitor
 import UserNotifications
 import ImageIO
+import PhotosUI
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
@@ -20,6 +21,7 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
     ]
 
     private static let offlineQueue = DispatchQueue(label: "es.klozet.offlineVaultQueue", qos: .utility)
+    private var pendingPhotoPickerCall: CAPPluginCall?
 
     private static var offlineVaultURL: URL? {
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
@@ -269,23 +271,39 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Presents Apple's real native iOS UIAlertController(.actionSheet) so choosing
-    /// "Take Photo" opens Klozet's custom floating CameraModal instead of iOS's system camera.
+    /// Presents Apple's real native iOS UIAlertController(.actionSheet):
+    /// - "Fototeca" opens Apple's native PHPickerViewController directly (no double sheet).
+    /// - "Hacer foto" resolves choice="camera" so JS opens Klozet's floating CameraModal.
     @objc func presentPhotoSourceSheet(_ call: CAPPluginCall) {
         let libraryLabel = call.getString("libraryLabel") ?? "Fototeca"
         let cameraLabel = call.getString("cameraLabel") ?? "Hacer foto"
         let cancelLabel = call.getString("cancelLabel") ?? "Cancelar"
+        let limit = max(1, min(call.getInt("limit") ?? 20, 20))
 
         DispatchQueue.main.async { [weak self] in
-            guard let vc = self?.bridge?.viewController else {
+            guard let self = self, let vc = self.bridge?.viewController else {
                 call.resolve(["choice": "library"])
                 return
             }
 
             let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
 
-            sheet.addAction(UIAlertAction(title: libraryLabel, style: .default) { _ in
-                call.resolve(["choice": "library"])
+            sheet.addAction(UIAlertAction(title: libraryLabel, style: .default) { [weak self] _ in
+                guard let self = self, let presenter = self.bridge?.viewController else {
+                    call.resolve(["choice": "library"])
+                    return
+                }
+                if #available(iOS 14.0, *) {
+                    var config = PHPickerConfiguration(photoLibrary: .shared())
+                    config.selectionLimit = limit
+                    config.filter = .images
+                    let picker = PHPickerViewController(configuration: config)
+                    picker.delegate = self
+                    self.pendingPhotoPickerCall = call
+                    presenter.present(picker, animated: true)
+                } else {
+                    call.resolve(["choice": "library"])
+                }
             })
             sheet.addAction(UIAlertAction(title: cameraLabel, style: .default) { _ in
                 call.resolve(["choice": "camera"])
@@ -306,6 +324,62 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
             }
 
             vc.present(sheet, animated: true)
+        }
+    }
+
+    fileprivate static func normalizedJpegDataUrl(from image: UIImage, maxDimension: CGFloat = 1600) -> String? {
+        let size = image.size
+        guard size.width > 0, size.height > 0 else { return nil }
+        let scale = min(1.0, maxDimension / max(size.width, size.height))
+        let targetSize = CGSize(width: round(size.width * scale), height: round(size.height * scale))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
+        let rendered = renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: targetSize))
+        }
+        guard let jpegData = rendered.jpegData(compressionQuality: 0.88) else { return nil }
+        return "data:image/jpeg;base64,\(jpegData.base64EncodedString())"
+    }
+}
+
+@available(iOS 14.0, *)
+extension KlozetWidgetBridge: PHPickerViewControllerDelegate {
+    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let call = pendingPhotoPickerCall else { return }
+        pendingPhotoPickerCall = nil
+
+        if results.isEmpty {
+            call.resolve(["choice": "cancel"])
+            return
+        }
+
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var ordered: [Int: String] = [:]
+
+        for (index, result) in results.enumerated() {
+            let provider = result.itemProvider
+            if provider.canLoadObject(ofClass: UIImage.self) {
+                group.enter()
+                provider.loadObject(ofClass: UIImage.self) { object, _ in
+                    defer { group.leave() }
+                    guard let uiImage = object as? UIImage,
+                          let dataUrl = Self.normalizedJpegDataUrl(from: uiImage) else { return }
+                    lock.lock()
+                    ordered[index] = dataUrl
+                    lock.unlock()
+                }
+            }
+        }
+
+        group.notify(queue: .main) {
+            let images = ordered.keys.sorted().compactMap { ordered[$0] }
+            call.resolve([
+                "choice": "library_files",
+                "images": images
+            ])
         }
     }
 }

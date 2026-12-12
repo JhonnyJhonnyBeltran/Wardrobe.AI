@@ -97,30 +97,56 @@ export const ImageUploader = memo(function ImageUploader({
         }
     };
 
+    const dataUrlToFile = (dataUrl: string, index: number): File => {
+        const parts = dataUrl.split(',');
+        const mimeMatch = parts[0]?.match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+        const bstr = atob(parts[1] || '');
+        const u8arr = new Uint8Array(bstr.length);
+        for (let i = 0; i < bstr.length; i++) {
+            u8arr[i] = bstr.charCodeAt(i);
+        }
+        return new File([u8arr], `photo-${Date.now()}-${index}.jpg`, { type: mime });
+    };
+
     const openNativePicker = async () => {
         if (isProcessing) return;
 
-        // On native iOS, present Apple's real UIAlertController(.actionSheet) so
-        // tapping "Take Photo" opens our custom floating CameraModal directly.
+        // On native iOS, present Apple's real UIAlertController(.actionSheet):
+        // - "Take Photo" opens our custom floating CameraModal directly.
+        // - "Photo Library" opens Apple's native PHPickerViewController directly (no double sheet).
         if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
             const bridge = (window as any)?.Capacitor?.Plugins?.KlozetWidgetBridge;
             if (bridge && typeof bridge.presentPhotoSourceSheet === 'function') {
                 const labels =
                     language === 'en'
-                        ? { libraryLabel: 'Photo Library', cameraLabel: 'Take Photo', cancelLabel: 'Cancel' }
+                        ? { libraryLabel: 'Photo Library', cameraLabel: 'Take Photo', cancelLabel: 'Cancel', limit: 20 }
                         : language === 'fr'
-                          ? { libraryLabel: 'Photothèque', cameraLabel: 'Prendre une photo', cancelLabel: 'Annuler' }
+                          ? { libraryLabel: 'Photothèque', cameraLabel: 'Prendre une photo', cancelLabel: 'Annuler', limit: 20 }
                           : language === 'de'
-                            ? { libraryLabel: 'Fotomediathek', cameraLabel: 'Foto aufnehmen', cancelLabel: 'Abbrechen' }
+                            ? { libraryLabel: 'Fotomediathek', cameraLabel: 'Foto aufnehmen', cancelLabel: 'Abbrechen', limit: 20 }
                             : language === 'it'
-                              ? { libraryLabel: 'Libreria foto', cameraLabel: 'Scatta foto', cancelLabel: 'Annulla' }
+                              ? { libraryLabel: 'Libreria foto', cameraLabel: 'Scatta foto', cancelLabel: 'Annulla', limit: 20 }
                               : language === 'pt'
-                                ? { libraryLabel: 'Fototeca', cameraLabel: 'Tirar foto', cancelLabel: 'Cancelar' }
-                                : { libraryLabel: 'Fototeca', cameraLabel: 'Hacer foto', cancelLabel: 'Cancelar' };
+                                ? { libraryLabel: 'Fototeca', cameraLabel: 'Tirar foto', cancelLabel: 'Cancelar', limit: 20 }
+                                : { libraryLabel: 'Fototeca', cameraLabel: 'Hacer foto', cancelLabel: 'Cancelar', limit: 20 };
                 try {
                     const res = await bridge.presentPhotoSourceSheet(labels);
                     if (res?.choice === 'camera') {
                         setShowCamera(true);
+                        return;
+                    }
+                    if (res?.choice === 'library_files' && Array.isArray(res.images) && res.images.length > 0) {
+                        const dt = new DataTransfer();
+                        res.images.forEach((dataUrl: string, idx: number) => {
+                            if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+                                dt.items.add(dataUrlToFile(dataUrl, idx));
+                            }
+                        });
+                        if (dt.files.length > 0 && galleryInputRef.current) {
+                            galleryInputRef.current.files = dt.files;
+                            onImageUpload({ target: galleryInputRef.current } as any);
+                        }
                         return;
                     }
                     if (res?.choice === 'library') {
