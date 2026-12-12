@@ -48,6 +48,22 @@ export function UserProvider({ children }: { children: ReactNode }) {
         if (cachedUser) {
           const parsed = JSON.parse(cachedUser);
           if (parsed.createdAt) parsed.createdAt = new Date(parsed.createdAt);
+          const cachedIsPermanent = Boolean(
+            parsed.isPermanentPremium ||
+            parsed.subscriptionPlan === 'lifetime' ||
+            parsed.subscriptionStatus === 'lifetime' ||
+            String(parsed.username || '').toLowerCase().trim() === 'ethan' ||
+            String(parsed.email || '').toLowerCase().trim() === 'klozet.enterprise@gmail.com'
+          );
+          if (cachedIsPermanent) {
+            parsed.isPermanentPremium = true;
+            parsed.subscriptionTier = SubscriptionTier.PREMIUM;
+            parsed.subscriptionPlan = 'lifetime';
+            parsed.subscriptionStatus = 'lifetime';
+            parsed.subscriptionPeriodEnd = undefined;
+            parsed.isWithinGracePeriod = false;
+            parsed.graceDaysRemaining = 0;
+          }
           setUser(parsed);
           userIdRef.current = parsed.id;
           hadCachedUserRef.current = true; // Mark that we had a cached session

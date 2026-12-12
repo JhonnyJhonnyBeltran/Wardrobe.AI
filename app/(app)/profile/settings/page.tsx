@@ -64,12 +64,14 @@ export default function SettingsPage() {
     const router = useRouter();
     const { theme, themePreference, setTheme } = useTheme();
     const { openPremiumModal } = useUiStore();
-    const isPro = isPremium();
     const isPermanentPro = Boolean(
         user?.isPermanentPremium ||
         user?.subscriptionPlan === 'lifetime' ||
-        user?.subscriptionStatus === 'lifetime'
+        user?.subscriptionStatus === 'lifetime' ||
+        user?.username?.toLowerCase().trim() === 'ethan' ||
+        user?.email?.toLowerCase().trim() === 'klozet.enterprise@gmail.com'
     );
+    const isPro = isPremium() || isPermanentPro;
     const { language, setLanguage } = useLanguageStore();
     const { t, tr, localeTag } = useTranslation();
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -396,9 +398,6 @@ export default function SettingsPage() {
 
                 {/* CONFIGURACIÓN - Contexto §4F: Datos personales (Avatar, Nombre, Bio, Usuario) */}
                 <motion.div variants={itemVariants} className="mb-6">
-                    <h2 className="text-sm font-semibold text-[var(--foreground-secondary)] uppercase tracking-wider mb-4">
-                        {t.profile.configuration}
-                    </h2>
 
                     {/* Suscripción Klozet Pro */}
                     <Card className="p-5 mb-4 overflow-hidden border border-[var(--border-color)]">

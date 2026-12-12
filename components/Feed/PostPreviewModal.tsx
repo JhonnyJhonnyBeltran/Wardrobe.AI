@@ -1,12 +1,14 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Loader2, Bookmark, Heart, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/lib/supabase/client';
+import { useUiStore } from '@/store/uiStore';
 import LikeBurstOverlay, { useLikeBurst } from '@/components/LikeBurstOverlay';
 
 interface PostPreviewModalProps {
@@ -37,7 +39,20 @@ export default function PostPreviewModal({
   sourceRect = null,
 }: PostPreviewModalProps) {
   const router = useRouter();
+  const [mounted, setMounted] = useState(false);
   const [activeSlide, setActiveSlide] = useState<number>(0);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    useUiStore.getState().setTabBarHidden(true);
+    return () => {
+      useUiStore.getState().setTabBarHidden(false);
+    };
+  }, [isOpen]);
   const [postImage, setPostImage] = useState<string | null>(initialImageUrl || null);
   const [outfitImage, setOutfitImage] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -258,11 +273,13 @@ export default function PostPreviewModal({
     }
   };
 
-  return (
+  if (!mounted || typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center p-4 selection:bg-[var(--brand-pink)] selection:text-white"
+          className="fixed inset-0 z-[10050] flex flex-col items-center justify-center p-4 selection:bg-[var(--brand-pink)] selection:text-white"
           onClick={onClose}
           onPointerDown={(e) => {
             if (e.target === e.currentTarget) {
@@ -279,18 +296,6 @@ export default function PostPreviewModal({
             className="absolute inset-0 bg-black/55 backdrop-blur-xl dark:bg-black/65 cursor-pointer"
             onClick={onClose}
           />
-
-          {/* Close button in top right for instant touch dismiss */}
-          <motion.button
-            type="button"
-            onClick={onClose}
-            whileTap={{ scale: 0.90 }}
-            transition={{ type: "spring", stiffness: 600, damping: 20 }}
-            aria-label="Cerrar vista previa"
-            className="absolute top-4 right-4 z-30 w-10 h-10 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md border border-white/20 transition-colors cursor-pointer select-none touch-manipulation"
-          >
-            <X className="w-5 h-5 text-white" />
-          </motion.button>
 
           {/* Modal Card with Spring Expand Animation from Post Card Position */}
           <motion.div
@@ -458,6 +463,7 @@ export default function PostPreviewModal({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

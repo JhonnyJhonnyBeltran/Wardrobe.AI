@@ -40,45 +40,46 @@ export default function FloatingCreateButton() {
         { id: 'item', label: 'Nueva Prenda', icon: Shirt, path: '/closet?action=new-item' },
     ];
 
-    // Cascading spring animation according to UX-Motion (Stagger 30-60ms, Fast Exit 2-3x faster)
+    // Cascading spring animation (UX-Motion: origin-bottom-right, 40ms stagger, 2.5x faster exit)
     const containerVariants: Variants = {
-        hidden: { 
-            opacity: 0, 
-            transition: { 
-                staggerChildren: 0.02, 
-                staggerDirection: -1 
-            } 
+        hidden: {
+            opacity: 0,
+            transition: {
+                staggerChildren: 0.02,
+                staggerDirection: -1,
+                when: 'afterChildren',
+            },
         },
-        visible: { 
-            opacity: 1, 
-            transition: { 
-                delayChildren: 0.02,
-                staggerChildren: 0.045 // Cascada ágil 45ms por ítem (Principio 3 UX-Motion)
-            } 
-        }
+        visible: {
+            opacity: 1,
+            transition: {
+                delayChildren: 0.015,
+                staggerChildren: 0.04,
+            },
+        },
     };
 
     const itemVariants: Variants = {
-        hidden: { 
-            opacity: 0, 
-            y: 20, 
-            scale: 0.7,
+        hidden: {
+            opacity: 0,
+            y: 16,
+            scale: 0.82,
             transition: {
-                duration: 0.12,
-                ease: "easeOut" // Cierre veloz 2-3x más rápido (Principio 18 Fast Closing)
-            }
+                duration: 0.11,
+                ease: [0.4, 0, 1, 1],
+            },
         },
-        visible: { 
-            opacity: 1, 
-            y: 0, 
+        visible: {
+            opacity: 1,
+            y: 0,
             scale: 1,
-            transition: { 
-                type: "spring" as const, 
-                stiffness: 420, 
-                damping: 24, 
-                mass: 0.7
-            } 
-        }
+            transition: {
+                type: 'spring' as const,
+                stiffness: 460,
+                damping: 26,
+                mass: 0.72,
+            },
+        },
     };
 
     return (
@@ -99,12 +100,12 @@ export default function FloatingCreateButton() {
                         : 'hidden md:flex fixed bottom-24 md:bottom-10 right-12 md:right-16 z-50'
                 } flex-col items-end pointer-events-none`}
             >
-                
                 {/* Cascade Options */}
                 <AnimatePresence>
                     {isCreateMenuOpen && (
                         <motion.div
-                            className="flex flex-col items-end gap-3 md:gap-3.5 mb-3 md:mb-3.5 origin-bottom-right pointer-events-auto"
+                            key="fab-menu-list"
+                            className="flex flex-col items-end gap-2.5 md:gap-3 mb-3 md:mb-3.5 origin-bottom-right pointer-events-auto"
                             variants={containerVariants}
                             initial="hidden"
                             animate="visible"
@@ -115,11 +116,12 @@ export default function FloatingCreateButton() {
                                 return (
                                     <motion.button
                                         key={action.id}
+                                        type="button"
                                         variants={itemVariants}
-                                        whileTap={{ scale: 0.95 }}
-                                        transition={{ duration: 0.08, ease: 'easeOut' }}
+                                        whileHover={{ scale: 1.03 }}
+                                        whileTap={{ scaleX: 1.06, scaleY: 0.92 }}
                                         onClick={() => handleActionClick(action.path)}
-                                        className="group h-11 md:h-12 px-4 md:px-5 rounded-full kz-pink-surface border border-white/25 shadow-[0_8px_24px_rgba(255,102,196,0.36),inset_0_1px_0_rgba(255,255,255,0.4)] flex items-center justify-center gap-2.5 text-white font-bold transition-all hover:scale-[1.03] cursor-pointer select-none pointer-events-auto touch-manipulation"
+                                        className="group h-11 md:h-12 px-4 md:px-5 rounded-full kz-pink-surface border border-white/25 shadow-[0_8px_24px_rgba(255,102,196,0.36),inset_0_1px_0_rgba(255,255,255,0.4)] flex items-center justify-center gap-2.5 text-white font-bold transition-colors cursor-pointer select-none pointer-events-auto touch-manipulation origin-right"
                                     >
                                         <Icon className="w-4.5 h-4.5 md:w-5 md:h-5 flex-shrink-0" strokeWidth={2.4} />
                                         <span className="text-sm font-bold whitespace-nowrap">
@@ -132,38 +134,25 @@ export default function FloatingCreateButton() {
                     )}
                 </AnimatePresence>
 
-                {/* Main Trigger Button - Hides when open, replaced by close button */}
-                <AnimatePresence mode="wait">
-                    {!isCreateMenuOpen ? (
-                        <motion.button
-                            key="fab-open"
-                            initial={{ scale: 0.6, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            exit={{ scale: 0.4, opacity: 0, transition: { duration: 0.12 } }}
-                            whileTap={{ scale: 0.95 }}
-                            transition={{ duration: 0.08, ease: 'easeOut' }}
-                            onClick={handleToggle}
-                            className="w-[52px] h-[52px] md:w-14 md:h-14 rounded-full kz-pink-surface border border-white/25 shadow-[0_8px_28px_rgba(255,102,196,0.4),inset_0_1px_0_rgba(255,255,255,0.45)] flex items-center justify-center text-white cursor-pointer overflow-hidden z-20 transition-all hover:scale-[1.03] pointer-events-auto select-none touch-manipulation"
-                            aria-label="Crear nuevo"
-                        >
-                            <Plus className="w-6.5 h-6.5 md:w-7 md:h-7" strokeWidth={2.5} />
-                        </motion.button>
-                    ) : (
-                        <motion.button
-                            key="fab-close"
-                            initial={{ scale: 0.4, opacity: 0, rotate: -90 }}
-                            animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                            exit={{ scale: 0.4, opacity: 0, transition: { duration: 0.12 } }}
-                            whileTap={{ scale: 0.95 }}
-                            transition={{ duration: 0.08, ease: 'easeOut' }}
-                            onClick={handleToggle}
-                            className="w-[52px] h-[52px] md:w-14 md:h-14 rounded-full kz-pink-surface border border-white/25 shadow-[0_8px_28px_rgba(255,102,196,0.4),inset_0_1px_0_rgba(255,255,255,0.45)] flex items-center justify-center text-white cursor-pointer hover:scale-[1.03] transition-all pointer-events-auto select-none touch-manipulation"
-                            aria-label="Cerrar opciones"
-                        >
-                            <X className="w-6.5 h-6.5 md:w-7 md:h-7" strokeWidth={2.4} />
-                        </motion.button>
-                    )}
-                </AnimatePresence>
+                {/* Single Persistent Trigger Button — Smoothly rotates + into × with zero mount/unmount glitch */}
+                <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scaleX: 1.08, scaleY: 0.92 }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+                    onClick={handleToggle}
+                    className="w-[52px] h-[52px] md:w-14 md:h-14 rounded-full kz-pink-surface border border-white/25 shadow-[0_8px_28px_rgba(255,102,196,0.4),inset_0_1px_0_rgba(255,255,255,0.45)] flex items-center justify-center text-white cursor-pointer z-20 pointer-events-auto select-none touch-manipulation"
+                    aria-label={isCreateMenuOpen ? 'Cerrar opciones' : 'Crear nuevo'}
+                    aria-expanded={isCreateMenuOpen}
+                >
+                    <motion.span
+                        animate={{ rotate: isCreateMenuOpen ? 45 : 0 }}
+                        transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+                        className="inline-flex items-center justify-center"
+                    >
+                        <Plus className="w-6.5 h-6.5 md:w-7 md:h-7" strokeWidth={2.5} />
+                    </motion.span>
+                </motion.button>
             </div>
 
             {/* Mobile Bottom Sheet Modal (solo rutas distintas a /feed, ej. /profile) */}
