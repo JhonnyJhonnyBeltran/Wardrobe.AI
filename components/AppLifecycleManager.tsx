@@ -1,8 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { WifiOff } from 'lucide-react';
 import { useUiStore } from '@/store/uiStore';
 import { useUser } from '@/store/userStore';
 import { forceUnlockBodyScroll } from '@/lib/hooks/useBodyScrollLock';
@@ -23,31 +22,24 @@ export default function AppLifecycleManager() {
     
     // Safety ref to prevent double-firing in strict mode
     const isWakingRef = useRef(false);
-    const [isOffline, setIsOffline] = useState(false);
 
-    // Register Service Worker for offline static, image & page caching + track real connectivity
+    // Register Service Worker for silent offline caching + silent revalidation when connection returns
     useEffect(() => {
         if (typeof window === 'undefined') return;
-
-        setIsOffline(!navigator.onLine);
 
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/sw.js').catch(() => {});
         }
 
-        const handleOffline = () => setIsOffline(true);
         const handleOnline = () => {
-            setIsOffline(false);
             triggerRefetch();
             if (user) {
                 refreshProfile().catch(() => {});
             }
         };
 
-        window.addEventListener('offline', handleOffline);
         window.addEventListener('online', handleOnline);
         return () => {
-            window.removeEventListener('offline', handleOffline);
             window.removeEventListener('online', handleOnline);
         };
     }, [triggerRefetch, refreshProfile, user]);
@@ -154,16 +146,5 @@ export default function AppLifecycleManager() {
         };
     }, [triggerRefetch, lastFocusTimestamp, setLastFocusTimestamp, refreshProfile, user]);
 
-    if (!isOffline) return null;
-
-    return (
-        <div
-            role="status"
-            aria-live="polite"
-            className="fixed top-[calc(env(safe-area-inset-top,0px)+10px)] left-1/2 -translate-x-1/2 z-[9990] flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-900/90 dark:bg-white/95 text-white dark:text-zinc-950 backdrop-blur-xl shadow-lg text-xs font-semibold pointer-events-none select-none"
-        >
-            <WifiOff className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
-            <span>Sin conexión · Caché local</span>
-        </div>
-    );
+    return null;
 }

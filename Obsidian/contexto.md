@@ -4902,3 +4902,11 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - **Service Worker (`public/sw.js`):** caché Cache-First para chunks `/_next/static/*` y assets de marca, caché acotado (220 imágenes) para prendas/outfits de Supabase Storage, y Network-First con fallback offline para páginas de navegación; registrado automáticamente en `AppLifecycleManager.tsx` con indicador operativo *"Sin conexión · Caché local"* y revalidación automática al volver la red.
 - **Caché instantáneo 0ms en `localStorage`:** añadida persistencia local para la lista de outfits en `/closet` (`klozet_closet_outfits_${userId}`) y meses del calendario (`klozet_calendar_month_${userId}_...`), sumándose a `wardrobeStore`, `feedStore` y `searchStore`.
 - **Capa nativa iOS:** `URLCache.shared` ampliado a **180 MB disco / 32 MB RAM** en `AppDelegate.swift`, activado `server.errorPath: 'offline.html'` en `capacitor.config.ts` / `capacitor.config.json`, y renovado `capacitor-www/offline.html` con el logo real de Kloe y reconexión automática al recuperar cobertura.
+
+---
+
+## 131. Experiencia Offline Silenciosa Estilo Instagram / TikTok (Sin Avisos de Carga ni Error) (Diciembre 2026)
+
+- **`capacitor-www/offline.html`:** sustituida la pantalla de *"Sin conexión / Reintentar"* por el **esqueleto real de Klozet** (banner rosa Kloe, 3 pestañas de iconos, cuadrícula de skeletons con pulso suave y TabBar flotante de vidrio Apple, con reconexión silenciosa automática en segundo plano sin textos de error ni *"Conectando..."*).
+- **`components/AppLifecycleManager.tsx`:** eliminado el aviso flotante *"Sin conexión · Caché local"*.
+- **`components/AuthGuard.tsx` y `store/wardrobeStore.ts`:** protección para nunca expulsar a `/login` ni mostrar errores cuando el usuario está offline y tiene sesión o prendas cacheadas en el teléfono (mostrando directamente sus posts/prendas/outfits en caché + skeletons de carga).

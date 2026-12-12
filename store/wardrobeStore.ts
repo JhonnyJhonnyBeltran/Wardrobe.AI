@@ -126,8 +126,10 @@ export const useWardrobeStore = create<WardrobeState>((set, get) => ({
       }
     } catch (err) {
       console.error('Error fetching wardrobe store:', err);
+      // Keep cached items silently visible without error banner when offline
+      const hasCached = get().items.length > 0;
       set({ 
-        error: err instanceof Error ? err.message : 'Error desconocido',
+        error: hasCached ? null : (err instanceof Error ? err.message : 'Error desconocido'),
         loading: false,
         loadingMore: false
       });

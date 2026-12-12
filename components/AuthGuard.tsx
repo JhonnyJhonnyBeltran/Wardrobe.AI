@@ -33,10 +33,15 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
     // isLoading = false, no user.
     if (hadCachedUser.current) {
+      // Never kick a cached user out to /login when completely offline
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return;
+      }
       // Had a cached session: apply a grace period to let Supabase re-confirm
       // the token (handles slow token refresh in production / mobile).
       if (!redirectTimer.current) {
         redirectTimer.current = setTimeout(() => {
+          if (typeof navigator !== 'undefined' && !navigator.onLine) return;
           setReadyToRedirect(true);
         }, 3000);
       }
