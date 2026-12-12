@@ -200,8 +200,8 @@ export default function KloeMascot({
         transition={getMoodTransition()}
         className={`relative w-full h-full flex items-center justify-center ${
           variant === 'black'
-            ? 'drop-shadow-[0_2px_6px_rgba(0,0,0,0.08)]'
-            : 'drop-shadow-[0_4px_10px_rgba(255,102,196,0.28)]'
+            ? ''
+            : ''
         }`}
       >
         {/* All 3 frames pre-mounted & aligned identically so blinking swaps cleanly with 0 network lag */}

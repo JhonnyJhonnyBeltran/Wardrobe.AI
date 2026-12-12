@@ -387,8 +387,10 @@ export default function StreakModal({
                 {visual.hasGlow && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute -inset-3 rounded-full opacity-25 blur-xl"
-                    style={{ backgroundColor: visual.color }}
+                    className="pointer-events-none absolute w-40 h-40 rounded-full opacity-25"
+                    style={{
+                      background: `radial-gradient(circle, ${visual.color} 0%, transparent 68%)`,
+                    }}
                   />
                 )}
                 <span
@@ -404,7 +406,6 @@ export default function StreakModal({
                     maskPosition: 'center',
                     WebkitMaskSize: 'contain',
                     maskSize: 'contain',
-                    filter: visual.hasGlow ? `drop-shadow(${visual.glowShadow})` : undefined,
                   }}
                 />
                 <span

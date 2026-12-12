@@ -491,16 +491,18 @@ export default function StreakCelebrationOverlay() {
                 </div>
               )}
 
-              {/* Soft Radiant Aura Behind Flame */}
+              {/* Soft Radiant Aura Behind Flame (pure radial-gradient — zero WebKit blur tile artifacts) */}
               <motion.span
                 aria-hidden="true"
                 animate={{
-                  opacity: isBurst ? (nextVisual.hasGlow ? 0.42 : 0.24) : isCharging ? 0.22 : 0.08,
-                  scale: isBurst ? 1.2 : isCharging ? 0.85 : 0.9,
+                  opacity: isBurst ? (nextVisual.hasGlow ? 0.36 : 0.2) : isCharging ? 0.18 : 0.08,
+                  scale: isBurst ? 1.15 : isCharging ? 0.88 : 0.92,
                 }}
                 transition={{ duration: 0.35 }}
-                className="pointer-events-none absolute w-28 h-28 rounded-full blur-2xl"
-                style={{ backgroundColor: activeVisual.color }}
+                className="pointer-events-none absolute w-56 h-56 rounded-full"
+                style={{
+                  background: `radial-gradient(circle, ${activeVisual.color} 0%, transparent 68%)`,
+                }}
               />
 
               {/* Duo: Flame + Animated Rolling Number */}
@@ -563,10 +565,6 @@ export default function StreakCelebrationOverlay() {
                       maskPosition: 'center',
                       WebkitMaskSize: 'contain',
                       maskSize: 'contain',
-                      filter:
-                        isBurst && nextVisual.hasGlow
-                          ? `drop-shadow(${nextVisual.glowShadow})`
-                          : undefined,
                     }}
                   />
                 </motion.div>

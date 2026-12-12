@@ -239,29 +239,48 @@ function spawnBurst(
 }
 
 /**
- * Celebratory Klozet confetti when a new garment is added to the wardrobe.
+ * Celebratory Klozet confetti when a new garment is added to the wardrobe:
+ * classic Klozet ribbons/circles + pink Kloe icons.
  * Always rendered at z-index: 2147483647 (above every modal).
  */
 export function launchGarmentConfetti(): void {
   if (typeof window === 'undefined' || prefersReducedMotion()) return;
   if (!ensureTopLayerCanvas()) return;
 
+  // Warm up pink Kloe icon cache
+  getKloeImage();
+
   const w = window.innerWidth;
   const h = window.innerHeight;
 
+  const makeGarmentParticle = (idx: number): Partial<ConfettiParticle> => {
+    if (Math.random() < 0.24) {
+      return {
+        kind: 'kloe',
+        size: 24 + Math.random() * 10,
+        maxLife: 2.0 + Math.random() * 0.8,
+      };
+    }
+    return {
+      kind: Math.random() < 0.32 ? 'circle' : 'ribbon',
+      color: KLOZET_CONFETTI_COLORS[idx % KLOZET_CONFETTI_COLORS.length],
+    };
+  };
+
   // Twin side cannons + crisp center pop
-  spawnBurst(w * 0.15, h * 0.78, -62, 42, 34, () => ({}));
-  spawnBurst(w * 0.85, h * 0.78, -118, 42, 34, () => ({}));
-  spawnBurst(w * 0.5, h * 0.55, -90, 95, 22, () => ({
-    maxLife: 1.5 + Math.random() * 0.7,
+  spawnBurst(w * 0.15, h * 0.78, -62, 42, 34, makeGarmentParticle);
+  spawnBurst(w * 0.85, h * 0.78, -118, 42, 34, makeGarmentParticle);
+  spawnBurst(w * 0.5, h * 0.55, -90, 95, 22, (idx) => ({
+    ...makeGarmentParticle(idx),
+    maxLife: 1.6 + Math.random() * 0.7,
   }));
 
   startLoop();
 }
 
 /**
- * Streak start / save / evolution confetti with 🔥 fire emojis + pink Kloe icons
- * + Klozet Pink / tier confetti ribbons. Always rendered above the streak modal.
+ * Streak start / save / evolution confetti with ONLY Apple 🔥 fire emojis.
+ * Always rendered above the streak modal (z-index: 2147483647).
  */
 export function launchStreakConfetti(options?: {
   isEvolution?: boolean;
@@ -270,46 +289,23 @@ export function launchStreakConfetti(options?: {
   if (typeof window === 'undefined' || prefersReducedMotion()) return;
   if (!ensureTopLayerCanvas()) return;
 
-  // Warm up Kloe PNG cache immediately
-  getKloeImage();
-
   const w = window.innerWidth;
   const h = window.innerHeight;
   const isEvolution = Boolean(options?.isEvolution);
-  const accent = options?.accentColor || '#FF66C4';
-  const palette = [accent, '#FF66C4', '#FFB3DE', '#FF85CE', '#FFFFFF'];
 
-  const makeStreakParticle = (idx: number): Partial<ConfettiParticle> => {
-    const r = Math.random();
-    if (r < 0.34) {
-      return {
-        kind: 'emoji',
-        emoji: '🔥',
-        size: 24 + Math.random() * 10,
-        maxLife: 2.0 + Math.random() * 0.9,
-      };
-    }
-    if (r < 0.56) {
-      return {
-        kind: 'kloe',
-        size: 24 + Math.random() * 10,
-        maxLife: 2.1 + Math.random() * 0.9,
-      };
-    }
-    return {
-      kind: Math.random() < 0.35 ? 'circle' : 'ribbon',
-      color: palette[idx % palette.length],
-      size: 8 + Math.random() * 5,
-      maxLife: 1.8 + Math.random() * 0.8,
-    };
-  };
+  const makeFireOnlyParticle = (): Partial<ConfettiParticle> => ({
+    kind: 'emoji',
+    emoji: '🔥',
+    size: 24 + Math.random() * 12,
+    maxLife: 2.0 + Math.random() * 0.9,
+  });
 
-  const sideCount = isEvolution ? 38 : 26;
-  const centerCount = isEvolution ? 34 : 22;
+  const sideCount = isEvolution ? 28 : 20;
+  const centerCount = isEvolution ? 24 : 16;
 
-  spawnBurst(w * 0.14, h * 0.76, -60, 44, sideCount, makeStreakParticle);
-  spawnBurst(w * 0.86, h * 0.76, -120, 44, sideCount, makeStreakParticle);
-  spawnBurst(w * 0.5, h * 0.48, -90, 130, centerCount, makeStreakParticle);
+  spawnBurst(w * 0.14, h * 0.76, -60, 44, sideCount, makeFireOnlyParticle);
+  spawnBurst(w * 0.86, h * 0.76, -120, 44, sideCount, makeFireOnlyParticle);
+  spawnBurst(w * 0.5, h * 0.48, -90, 130, centerCount, makeFireOnlyParticle);
 
   startLoop();
 }
