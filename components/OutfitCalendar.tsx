@@ -794,23 +794,6 @@ export default function OutfitCalendar({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
                 {todayOutfits.map((outfit) => renderAssignedOutfitCard(outfit))}
               </div>
-              {(() => {
-                const tomorrowDate = new Date();
-                tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-                const tomorrowStr = formatDateToSQL(tomorrowDate);
-                const hasTomorrowOutfit = (calendarData[tomorrowStr] || []).length > 0;
-                if (hasTomorrowOutfit) return null;
-                return (
-                  <button
-                    type="button"
-                    onClick={handleAddTomorrow}
-                    className="mt-3.5 w-full py-3 px-4 rounded-2xl bg-[var(--brand-pink)]/10 hover:bg-[var(--brand-pink)]/16 border border-[var(--brand-pink)]/25 text-[var(--brand-pink)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4 stroke-[2.5] shrink-0" />
-                    <span>{tr('Asegura tu racha · Añade tu outfit para mañana')}</span>
-                  </button>
-                );
-              })()}
             </div>
           )}
 

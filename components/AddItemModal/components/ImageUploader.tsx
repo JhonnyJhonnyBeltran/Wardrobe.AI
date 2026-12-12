@@ -10,9 +10,10 @@
  * - Optimized for mobile view
  */
 
-import React, { memo, useRef } from 'react';
+import React, { memo, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Upload, Trash2 } from 'lucide-react';
+import { Upload, Trash2, Camera } from 'lucide-react';
+import CameraModal from '@/components/CameraModal';
 import type { ImageUploaderProps } from '../types';
 
 /**
@@ -79,16 +80,32 @@ export const ImageUploader = memo(function ImageUploader({
     isProcessing,
     processingMessage,
     onImageUpload,
+    onCameraCapture,
     onRemoveImage,
 }: Omit<ImageUploaderProps, 'onRotate' | 'onScale'>) {
 
     const galleryInputRef = useRef<HTMLInputElement>(null);
+    const [showCamera, setShowCamera] = useState(false);
 
     const openNativePicker = () => {
         if (isProcessing) return;
         if (galleryInputRef.current) {
             galleryInputRef.current.value = '';
             galleryInputRef.current.click();
+        }
+    };
+
+    const handleCameraCapture = (file: File) => {
+        if (onCameraCapture) {
+            onCameraCapture(file);
+        } else {
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(file);
+            if (galleryInputRef.current) {
+                galleryInputRef.current.files = dataTransfer.files;
+                const event = new Event('change', { bubbles: true }) as any;
+                onImageUpload(event);
+            }
         }
     };
 
@@ -161,6 +178,24 @@ export const ImageUploader = memo(function ImageUploader({
                     />
                 )}
             </div>
+
+            {/* Direct Floating Camera Button (same floating CameraModal as Kloe) */}
+            {!image && !isProcessing && (
+                <button
+                    type="button"
+                    onClick={() => setShowCamera(true)}
+                    className="mt-2.5 w-full max-w-[240px] mx-auto h-10 px-4 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--background-tertiary)] border border-[var(--border-color)] text-[var(--foreground)] text-xs font-semibold flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer touch-manipulation"
+                >
+                    <Camera className="w-4 h-4 text-[var(--brand-pink)] shrink-0" />
+                    <span>Hacer foto</span>
+                </button>
+            )}
+
+            <CameraModal
+                isOpen={showCamera}
+                onClose={() => setShowCamera(false)}
+                onCapture={handleCameraCapture}
+            />
         </div>
     );
 });
