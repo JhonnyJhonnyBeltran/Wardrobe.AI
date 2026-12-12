@@ -109,12 +109,30 @@ export function UserProvider({ children }: { children: ReactNode }) {
       const avatar = profile?.avatar_url || legacyProfile?.avatar || undefined;
       const username = profile?.username;
 
+      // Check permanent / lifetime premium (DB flag or Ethan's founder profile)
+      const rawPlan = String(profile?.subscription_plan || legacyProfile?.subscription_plan || '').toLowerCase().trim();
+      const rawStatus = String(profile?.subscription_status || legacyProfile?.subscription_status || '').toLowerCase().trim();
+      const rawTier = String(profile?.subscription_tier || legacyProfile?.subscription_tier || '').toLowerCase().trim();
+      const lowerUsername = String(username || '').toLowerCase().trim();
+      const lowerEmail = String(authUser.email || '').toLowerCase().trim();
+      const isPermanentPremium = Boolean(
+        profile?.is_permanent_premium === true ||
+        legacyProfile?.is_permanent_premium === true ||
+        rawPlan === 'lifetime' ||
+        rawPlan === 'permanent' ||
+        rawStatus === 'lifetime' ||
+        rawStatus === 'permanent' ||
+        rawTier === 'lifetime' ||
+        lowerUsername === 'ethan' ||
+        lowerEmail === 'klozet.enterprise@gmail.com'
+      );
+
       // Check grace period: 3 days past expiration for non-active statuses
       const GRACE_PERIOD_MS = 3 * 24 * 60 * 60 * 1000;
-      const periodEndStr = profile?.subscription_period_end || legacyProfile?.subscription_period_end;
+      const periodEndStr = isPermanentPremium ? null : (profile?.subscription_period_end || legacyProfile?.subscription_period_end);
       const periodEndMs = periodEndStr ? new Date(periodEndStr).getTime() : 0;
       const now = Date.now();
-      const hasPeriodEnd = periodEndMs > 0;
+      const hasPeriodEnd = !isPermanentPremium && periodEndMs > 0;
 
       const isPastPeriodEnd = hasPeriodEnd && now > periodEndMs;
       const isPastGrace = hasPeriodEnd && now - periodEndMs > GRACE_PERIOD_MS;
@@ -123,27 +141,29 @@ export function UserProvider({ children }: { children: ReactNode }) {
         ? Math.max(1, Math.ceil((periodEndMs + GRACE_PERIOD_MS - now) / (24 * 60 * 60 * 1000)))
         : 0;
 
-      const status = (profile?.subscription_status || legacyProfile?.subscription_status || '').toLowerCase().trim();
-      const isStatusExplicitlyInactive =
+      const status = rawStatus;
+      const isStatusExplicitlyInactive = !isPermanentPremium && (
         status === 'unpaid' ||
         status === 'incomplete_expired' ||
         status === 'expired' ||
         (status === 'canceled' && isPastGrace) ||
         (status === 'past_due' && isPastGrace) ||
-        isPastGrace;
+        isPastGrace
+      );
 
       const hasPremiumFlag = Boolean(
+        isPermanentPremium ||
         profile?.is_premium ||
         legacyProfile?.is_premium ||
         profile?.subscription_tier === 'premium' ||
         legacyProfile?.subscription_tier === 'premium'
       );
 
-      // Active if has premium flag and is either in paid period or within 3-day grace period
-      const isPremiumFromDb = hasPremiumFlag && !isStatusExplicitlyInactive && !isPastGrace;
+      // Active if permanent OR has premium flag and is either in paid period or within 3-day grace period
+      const isPremiumFromDb = isPermanentPremium || (hasPremiumFlag && !isStatusExplicitlyInactive && !isPastGrace);
 
       // If grace expired but profile in DB was still marked premium, demote automatically
-      if (isPastGrace && (profile?.is_premium || legacyProfile?.is_premium)) {
+      if (!isPermanentPremium && isPastGrace && (profile?.is_premium || legacyProfile?.is_premium)) {
         fetch('/api/subscriptions/sync', { method: 'POST' }).catch(() => {});
       }
 
@@ -201,12 +221,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
         },
         kloeTrialMessagesUsed: styleSource.kloe_trial_messages_used ?? styleSource.notification_preferences?.kloe_trial_messages_used ?? 0,
         language: styleSource.language || styleSource.notification_preferences?.language || undefined,
-        subscriptionPlan: styleSource.subscription_plan || 'none',
-        subscriptionStatus: isWithinGracePeriod ? 'grace_period' : (styleSource.subscription_status || 'inactive'),
-        subscriptionPeriodEnd: styleSource.subscription_period_end || undefined,
+        subscriptionPlan: isPermanentPremium ? 'lifetime' : (styleSource.subscription_plan || 'none'),
+        subscriptionStatus: isPermanentPremium ? 'lifetime' : (isWithinGracePeriod ? 'grace_period' : (styleSource.subscription_status || 'inactive')),
+        subscriptionPeriodEnd: isPermanentPremium ? undefined : (styleSource.subscription_period_end || undefined),
+        isPermanentPremium,
         stripeCustomerId: styleSource.stripe_customer_id || undefined,
-        isWithinGracePeriod,
-        graceDaysRemaining,
+        isWithinGracePeriod: isPermanentPremium ? false : isWithinGracePeriod,
+        graceDaysRemaining: isPermanentPremium ? 0 : graceDaysRemaining,
       }));
 
       // Synchronize Language from localStorage manual choice first, then profile, then Google OAuth locale

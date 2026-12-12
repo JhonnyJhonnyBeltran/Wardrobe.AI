@@ -330,7 +330,7 @@ function PostCard({
                                         transition={{ duration: 0.08, ease: 'easeOut' }}
                                         onClick={toggleQuickSave}
                                         aria-label={isSavedState ? "Eliminar publicación de guardados" : "Guardar publicación"}
-                                        className="touch-target-44 bg-[var(--card-bg)]/90 backdrop-blur-md border border-[var(--border-color)]/60 rounded-full shadow-sm focus-visible:ring-2 focus-visible:ring-[var(--brand-pink)] cursor-pointer"
+                                        className="touch-target-44 bg-[var(--card-bg)]/90 backdrop-blur-md border border-[var(--border-color)]/60 rounded-full shadow-sm cursor-pointer"
                                     >
                                         <motion.div
                                             animate={isSavedState ? { scale: [1, 1.35, 0.92, 1] } : { scale: 1 }}

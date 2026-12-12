@@ -39,10 +39,19 @@ import {
     Eye,
     EyeOff,
     Lock,
+    MapPin,
+    Infinity as InfinityIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { resetRevenueCatUser } from '@/lib/revenuecat/client';
 import FeedbackModal from '@/components/FeedbackModal';
+import LegalModal, { type LegalDocumentType } from '@/components/LegalModal';
+import {
+    getGpsSettings,
+    saveGpsSettings,
+    requestDeviceGpsPermission,
+    type GpsLocationSettings,
+} from '@/lib/location/locationSettings';
 import { useNotificationSettingsStore } from '@/store/notificationSettingsStore';
 import { useSearchStore } from '@/store/searchStore';
 import { useRealtimeStore } from '@/store/realtimeStore';
@@ -55,11 +64,18 @@ export default function SettingsPage() {
     const { theme, themePreference, setTheme } = useTheme();
     const { openPremiumModal } = useUiStore();
     const isPro = isPremium();
+    const isPermanentPro = Boolean(
+        user?.isPermanentPremium ||
+        user?.subscriptionPlan === 'lifetime' ||
+        user?.subscriptionStatus === 'lifetime'
+    );
     const { language, setLanguage } = useLanguageStore();
     const { t } = useTranslation();
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [showFeedbackModal, setShowFeedbackModal] = useState(false);
     const [showCancelModal, setShowCancelModal] = useState(false);
+    const [legalModal, setLegalModal] = useState<LegalDocumentType>(null);
+    const [gpsSettings, setGpsSettings] = useState<GpsLocationSettings>(() => getGpsSettings());
     const [isOpeningPortal, setIsOpeningPortal] = useState(false);
     const [deleteInput, setDeleteInput] = useState('');
     const [isDeleting, setIsDeleting] = useState(false);
@@ -142,8 +158,44 @@ export default function SettingsPage() {
             if (user.id) {
                 loadNotifFromDb(user.id);
             }
+            const dbGps = (user.notificationSettings as any)?.gps_location_settings;
+            if (dbGps && typeof dbGps.gpsEnabled === 'boolean') {
+                setGpsSettings({
+                    gpsEnabled: dbGps.gpsEnabled,
+                    autoWeatherSync: typeof dbGps.autoWeatherSync === 'boolean' ? dbGps.autoWeatherSync : true,
+                });
+            }
         }
     }, [user, loadNotifFromDb]);
+
+    const handleToggleGpsEnabled = async () => {
+        const nextEnabled = !gpsSettings.gpsEnabled;
+        const next: GpsLocationSettings = {
+            gpsEnabled: nextEnabled,
+            autoWeatherSync: nextEnabled ? gpsSettings.autoWeatherSync : false,
+        };
+        setGpsSettings(next);
+        await saveGpsSettings(next, user?.id);
+        if (nextEnabled) {
+            const res = await requestDeviceGpsPermission();
+            if (!res.ok) {
+                toast.info('Activa el permiso de ubicación en los ajustes de tu dispositivo.');
+            }
+        }
+    };
+
+    const handleToggleAutoWeatherSync = async () => {
+        const nextAuto = !gpsSettings.autoWeatherSync;
+        const next: GpsLocationSettings = {
+            gpsEnabled: nextAuto ? true : gpsSettings.gpsEnabled,
+            autoWeatherSync: nextAuto,
+        };
+        setGpsSettings(next);
+        await saveGpsSettings(next, user?.id);
+        if (nextAuto) {
+            await requestDeviceGpsPermission();
+        }
+    };
 
     const handleLogout = async () => {
         if (typeof window !== 'undefined') {
@@ -364,7 +416,7 @@ export default function SettingsPage() {
                                     {isPro && !user?.isWithinGracePeriod && (
                                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                            Activo
+                                            {isPermanentPro ? 'Permanente' : 'Activo'}
                                         </span>
                                     )}
                                     {user?.isWithinGracePeriod && (
@@ -408,8 +460,15 @@ export default function SettingsPage() {
                             </div>
                         )}
 
-                        {/* Debajo del banner de Klozet Pro: Fecha del siguiente pago y gestión */}
-                        {isPro && (
+                        {/* Debajo del banner de Klozet Pro: Estado permanente o fecha del siguiente pago */}
+                        {isPro && isPermanentPro && (
+                            <div className="mt-4 pt-3.5 border-t border-[var(--border-color)]/70 flex items-center gap-2 text-xs text-[var(--foreground-secondary)]">
+                                <InfinityIcon className="w-4 h-4 text-[var(--brand-pink)] shrink-0" />
+                                <span className="font-semibold text-[var(--foreground)]">Suscripción permanente</span>
+                                <span className="text-[var(--foreground-tertiary)]">· Sin cobros ni renovaciones</span>
+                            </div>
+                        )}
+                        {isPro && !isPermanentPro && (
                             <div className="mt-4 pt-3.5 border-t border-[var(--border-color)]/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                                 <div className="flex items-center gap-2 text-xs text-[var(--foreground-secondary)]">
                                     <Calendar className="w-3.5 h-3.5 text-[var(--brand-pink)] shrink-0" />
@@ -581,6 +640,55 @@ export default function SettingsPage() {
                                     onClick={() => updateNotifSetting('comments', !notifSettings.comments, user?.id)}
                                 >
                                     <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${notifSettings.comments ? 'translate-x-6' : 'translate-x-0'}`} />
+                                </div>
+                            </label>
+                        </div>
+                    </Card>
+
+                    {/* Ubicación (GPS) */}
+                    <Card className="p-5 mb-4">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="w-10 h-10 rounded-xl bg-[var(--brand-pink)]/10 flex items-center justify-center shrink-0">
+                                <MapPin className="w-5 h-5 text-[var(--brand-pink)]" />
+                            </div>
+                            <div>
+                                <div className="font-medium text-[var(--foreground)]">Ubicación GPS</div>
+                                <div className="text-xs text-[var(--foreground-tertiary)]">
+                                    Localización del móvil para clima y sugerencias
+                                </div>
+                            </div>
+                        </div>
+                        <div className="space-y-3">
+                            <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--background-secondary)] cursor-pointer">
+                                <div className="min-w-0">
+                                    <div className="text-sm text-[var(--foreground)]">Ubicación GPS del móvil</div>
+                                    <div className="text-[11px] text-[var(--foreground-tertiary)]">
+                                        Detecta tu ciudad automáticamente
+                                    </div>
+                                </div>
+                                <div
+                                    role="switch"
+                                    aria-checked={gpsSettings.gpsEnabled}
+                                    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors shrink-0 ${gpsSettings.gpsEnabled ? 'bg-[var(--brand-pink)]' : 'bg-gray-300 dark:bg-gray-700'}`}
+                                    onClick={handleToggleGpsEnabled}
+                                >
+                                    <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${gpsSettings.gpsEnabled ? 'translate-x-6' : 'translate-x-0'}`} />
+                                </div>
+                            </label>
+                            <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--background-secondary)] cursor-pointer">
+                                <div className="min-w-0">
+                                    <div className="text-sm text-[var(--foreground)]">Clima automático en calendario y widget</div>
+                                    <div className="text-[11px] text-[var(--foreground-tertiary)]">
+                                        Actualiza la temperatura según donde estés
+                                    </div>
+                                </div>
+                                <div
+                                    role="switch"
+                                    aria-checked={gpsSettings.autoWeatherSync}
+                                    className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors shrink-0 ${gpsSettings.autoWeatherSync ? 'bg-[var(--brand-pink)]' : 'bg-gray-300 dark:bg-gray-700'}`}
+                                    onClick={handleToggleAutoWeatherSync}
+                                >
+                                    <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${gpsSettings.autoWeatherSync ? 'translate-x-6' : 'translate-x-0'}`} />
                                 </div>
                             </label>
                         </div>
@@ -1066,11 +1174,31 @@ export default function SettingsPage() {
                     )}
                 </AnimatePresence>
 
+                <LegalModal
+                    type={legalModal}
+                    onClose={() => setLegalModal(null)}
+                />
+
                 {/* Version & Legal Footer */}
                 <motion.div variants={itemVariants} className="text-center mt-8 pb-4">
                     <p className="text-[11px] text-[var(--foreground-tertiary)] mb-3 leading-relaxed">
                         Al usar Klozet, aceptas nuestros <br className="sm:hidden" />
-                        <Link href="/terms" className="underline hover:text-[var(--foreground)] transition-colors">Términos de Servicio</Link> y <Link href="/privacy" className="underline hover:text-[var(--foreground)] transition-colors">Política de Privacidad</Link>.
+                        <button
+                            type="button"
+                            onClick={() => setLegalModal('terms')}
+                            className="underline hover:text-[var(--foreground)] transition-colors cursor-pointer"
+                        >
+                            Términos de Servicio
+                        </button>{' '}
+                        y{' '}
+                        <button
+                            type="button"
+                            onClick={() => setLegalModal('privacy')}
+                            className="underline hover:text-[var(--foreground)] transition-colors cursor-pointer"
+                        >
+                            Política de Privacidad
+                        </button>
+                        .
                     </p>
                     <div className="flex items-center justify-center gap-2 text-xs text-[var(--foreground-tertiary)]">
                         <Smartphone className="w-3 h-3" />

@@ -17,6 +17,7 @@ import { useUiStore } from '@/store/uiStore';
 import { useTourStore } from '@/store/tourStore';
 import { syncNativeWidget, resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
 import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
+import { getGpsSettings } from '@/lib/location/locationSettings';
 
 // Helper to format date as YYYY-MM-DD in exact local calendar timezone
 const formatDateToSQL = (date: Date) => {
@@ -425,6 +426,13 @@ export default function OutfitCalendar({
 
   const requestDeviceLocationWeather = useCallback(
     (interactive = false) => {
+      if (!interactive) {
+        const gpsCfg = getGpsSettings();
+        if (!gpsCfg.gpsEnabled || !gpsCfg.autoWeatherSync) {
+          fetchWeatherUrl('/api/weather?auto=1', undefined, 'auto');
+          return;
+        }
+      }
       if (typeof navigator === 'undefined' || !navigator.geolocation) {
         if (interactive) {
           setWeatherError('Tu dispositivo no permite detectar la ubicación.');

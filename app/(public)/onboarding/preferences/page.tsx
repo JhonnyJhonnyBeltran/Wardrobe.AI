@@ -29,6 +29,7 @@ import {
     ShieldCheck,
     AlertCircle,
     Bell,
+    MapPin,
 } from 'lucide-react';
 import { Button, LogoMark } from '@/components';
 import { useUser } from '@/store/userStore';
@@ -37,6 +38,7 @@ import { useSocial } from '@/lib/hooks/useSocial';
 import { supabase } from '@/lib/supabase/client';
 import { showDatabaseError } from '@/lib/errorModal';
 import { requestSystemNotificationPermission } from '@/lib/notifications/desktopNotification';
+import { saveGpsSettings, requestDeviceGpsPermission } from '@/lib/location/locationSettings';
 import {
     BODY_TYPES_BY_GENDER,
     EYE_COLOR_OPTIONS,
@@ -209,13 +211,16 @@ function PreferencesContent() {
     const [usernameError, setUsernameError] = useState('');
     const [needsIdentityInput, setNeedsIdentityInput] = useState(false);
     const [enableNotifications, setEnableNotifications] = useState(true);
+    const [enableLocation, setEnableLocation] = useState(true);
 
-    // 5 Clean Steps (Cal AI inspired):
+    // 7 Clean Steps:
     // Step 0: Enfoque de moda (Chica/Chico/Unisex + Nombre/@usuario si falta)
     // Step 1: Medidas (Altura y Edad)
     // Step 2: Silueta (Morfología)
     // Step 3: Estilos Favoritos y Accesorios
-    // Step 4: Activar Notificaciones (Estilo Cal AI con toggle)
+    // Step 4: Activar Notificaciones
+    // Step 5: Activar Ubicación GPS
+    // Step 6: ¡Estás listo/a! (Logo Kloe grande -> entrar a la app)
     const [step, setStep] = useState(isStylesOnlyMode ? 3 : 0);
     const [age, setAge] = useState<number>(24);
     const [gender, setGender] = useState<'woman' | 'man' | 'other' | ''>('woman');
@@ -247,7 +252,7 @@ function PreferencesContent() {
     const [isSaving, setIsSaving] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
 
-    const totalSteps = isStylesOnlyMode ? 1 : isFromSettings ? 4 : 5;
+    const totalSteps = isStylesOnlyMode ? 1 : isFromSettings ? 4 : 7;
     const maxStepIndex = isStylesOnlyMode ? 3 : totalSteps - 1;
 
     useEffect(() => {
@@ -442,6 +447,26 @@ function PreferencesContent() {
             return;
         }
         if (step === 4) {
+            if (enableNotifications) {
+                requestSystemNotificationPermission().catch(() => {});
+            }
+            setStep(5);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        if (step === 5) {
+            saveGpsSettings(
+                { gpsEnabled: enableLocation, autoWeatherSync: enableLocation },
+                user?.id
+            ).catch(() => {});
+            if (enableLocation) {
+                requestDeviceGpsPermission().catch(() => {});
+            }
+            setStep(6);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        if (step === 6) {
             handleComplete();
             return;
         }
@@ -509,6 +534,10 @@ function PreferencesContent() {
             const updatedNotifPrefs = {
                 ...currentNotifPrefs,
                 physical_profile: physicalProfilePayload,
+                gps_location_settings: {
+                    gpsEnabled: enableLocation,
+                    autoWeatherSync: enableLocation,
+                },
             };
 
             const payload: Record<string, any> = {
@@ -618,8 +647,8 @@ function PreferencesContent() {
 
     return (
         <div className="min-h-screen bg-[#FBFBFD] text-zinc-900 pb-28 md:pb-32 overflow-hidden flex flex-col selection:bg-[var(--brand-pink)] selection:text-white">
-            {/* Minimal Header (Cal AI Style) */}
-            <header className="px-6 py-4 pt-safe flex items-center justify-between sticky top-0 z-50 bg-[#FBFBFD]/90 backdrop-blur-md border-b border-zinc-200/80">
+            {/* Minimal Header (Clean, no divider line or step numbers) */}
+            <header className="px-6 py-4 pt-safe flex items-center justify-between sticky top-0 z-50 bg-[#FBFBFD]/90 backdrop-blur-md">
                 <div className="flex items-center gap-3 w-full max-w-xl mx-auto">
                     {step > 0 && !isStylesOnlyMode ? (
                         <button
@@ -656,9 +685,7 @@ function PreferencesContent() {
                             <X className="w-4 h-4" />
                         </button>
                     ) : (
-                        <span className="text-xs font-semibold text-zinc-400 tabular-nums w-9 text-right shrink-0">
-                            {step + 1}/{totalSteps}
-                        </span>
+                        <div className="w-9 shrink-0" />
                     )}
                 </div>
             </header>
@@ -860,7 +887,7 @@ function PreferencesContent() {
                                 </div>
 
                                 {/* Edad */}
-                                <div className="space-y-3 sm:border-l sm:border-zinc-200/60 sm:pl-6">
+                                <div className="space-y-3 sm:pl-4">
                                     <div className="flex items-center justify-between">
                                         <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                                             Tu edad
@@ -988,7 +1015,7 @@ function PreferencesContent() {
                                 </div>
 
                                 {/* Collapsible Optional Colorimetry */}
-                                <div className="pt-2 border-t border-[var(--border-color)]/60">
+                                <div className="pt-2">
                                     <button
                                         type="button"
                                         onClick={() => setShowColorimetry(prev => !prev)}
@@ -1282,6 +1309,109 @@ function PreferencesContent() {
                             </div>
                         </motion.div>
                     )}
+                    {/* PASO 6: UBICACIÓN GPS */}
+                    {step === 5 && (
+                        <motion.div
+                            key="step5_location"
+                            initial={{ opacity: 0, y: 15 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -15 }}
+                            transition={{ duration: 0.22 }}
+                            className="flex flex-col gap-6"
+                        >
+                            <KloeFloatingMascot src="/kloe-blink-open.png" alt="Kloe Ubicación" />
+
+                            <div className="text-center space-y-1.5">
+                                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
+                                    ¿Activar tu ubicación?
+                                </h1>
+                                <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
+                                    Usamos tu ubicación GPS para mostrar el tiempo real de tu ciudad en el calendario y el widget.
+                                </p>
+                            </div>
+
+                            <div className="bg-white rounded-[28px] border border-zinc-200/80 p-5 shadow-xs max-w-md mx-auto w-full">
+                                <div className="flex items-center justify-between gap-4">
+                                    <div className="flex items-center gap-3.5">
+                                        <div className="w-11 h-11 rounded-2xl bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] flex items-center justify-center shrink-0">
+                                            <MapPin className="w-5 h-5" />
+                                        </div>
+                                        <div>
+                                            <div className="font-bold text-sm text-zinc-900">
+                                                Ubicación automática (GPS)
+                                            </div>
+                                            <div className="text-xs text-zinc-400">
+                                                Clima local para tus outfits diarios
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={enableLocation}
+                                        onClick={() => setEnableLocation(!enableLocation)}
+                                        className={`w-12 h-7 rounded-full p-0.5 transition-colors duration-200 cursor-pointer shrink-0 ${
+                                            enableLocation ? 'bg-[var(--brand-pink)]' : 'bg-zinc-300'
+                                        }`}
+                                    >
+                                        <div
+                                            className={`w-6 h-6 rounded-full bg-white shadow-md transform transition-transform duration-200 ${
+                                                enableLocation ? 'translate-x-5' : 'translate-x-0'
+                                            }`}
+                                        />
+                                    </button>
+                                </div>
+                            </div>
+                        </motion.div>
+                    )}
+
+                    {/* PASO 7 (FINAL): ¡ESTÁS LISTO/A! */}
+                    {step === 6 && (
+                        <motion.div
+                            key="step6_ready"
+                            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -12 }}
+                            transition={{ duration: 0.28, ease: 'easeOut' }}
+                            className="flex flex-col items-center justify-center text-center min-h-[58vh] gap-5 px-2"
+                        >
+                            <motion.div
+                                animate={{
+                                    y: [0, -10, 0],
+                                    rotate: [-1.5, 1.5, -1.5],
+                                    scale: [1, 1.03, 1],
+                                }}
+                                transition={{
+                                    duration: 3.2,
+                                    repeat: Infinity,
+                                    ease: 'easeInOut',
+                                }}
+                                className="relative w-48 h-48 sm:w-56 sm:h-56 select-none pointer-events-none"
+                            >
+                                <Image
+                                    src="/kloe-blink-open.png"
+                                    alt="Kloe"
+                                    fill
+                                    className="object-contain"
+                                    priority
+                                />
+                            </motion.div>
+
+                            <div className="space-y-2">
+                                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-900">
+                                    {gender === 'man'
+                                        ? '¡Estás listo!'
+                                        : gender === 'woman'
+                                        ? '¡Estás lista!'
+                                        : '¡Todo listo!'}
+                                </h1>
+                                <p className="text-sm sm:text-base text-zinc-500 max-w-xs mx-auto leading-relaxed">
+                                    Tu armario y Kloe ya están preparados para ti.
+                                </p>
+                            </div>
+                        </motion.div>
+                    )}
                 </AnimatePresence>
             </main>
 
@@ -1306,7 +1436,7 @@ function PreferencesContent() {
                         {isSaving
                             ? 'Preparando tu armario...'
                             : step === maxStepIndex
-                            ? (isFromSettings ? 'Guardar cambios' : 'Entrar a mi armario')
+                            ? (isFromSettings ? 'Guardar cambios' : 'Continuar')
                             : 'Continuar'}
                         {!isSaving && <ChevronRight className="w-5 h-5 ml-1.5" />}
                     </Button>

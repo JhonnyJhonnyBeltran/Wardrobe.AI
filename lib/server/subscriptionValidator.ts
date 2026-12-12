@@ -3,13 +3,42 @@ import { sendCancellationEmail } from '@/lib/email/emailService';
 
 export interface SubscriptionStatusResult {
   isPremium: boolean;
+  isPermanent: boolean;
   subscriptionTier: 'free' | 'premium';
-  subscriptionPlan: 'monthly' | 'yearly' | 'none';
+  subscriptionPlan: 'monthly' | 'yearly' | 'lifetime' | 'none';
   subscriptionStatus: string;
   isExpired: boolean;
   isWithinGracePeriod: boolean;
   graceDaysRemaining: number;
   periodEnd: string | null;
+}
+
+const PERMANENT_PREMIUM_USERNAMES = new Set(['ethan']);
+const PERMANENT_PREMIUM_EMAILS = new Set(['klozet.enterprise@gmail.com']);
+
+export function isPermanentPremiumProfile(profile: any, email?: string | null): boolean {
+  if (!profile && !email) return false;
+  const rawPlan = String(profile?.subscription_plan || '').toLowerCase().trim();
+  const rawStatus = String(profile?.subscription_status || '').toLowerCase().trim();
+  const rawTier = String(profile?.subscription_tier || '').toLowerCase().trim();
+  const username = String(profile?.username || '').toLowerCase().trim();
+  const resolvedEmail = String(email || profile?.email || '').toLowerCase().trim();
+
+  if (
+    profile?.is_permanent_premium === true ||
+    rawPlan === 'lifetime' ||
+    rawPlan === 'permanent' ||
+    rawStatus === 'lifetime' ||
+    rawStatus === 'permanent' ||
+    rawTier === 'lifetime'
+  ) {
+    return true;
+  }
+
+  if (username && PERMANENT_PREMIUM_USERNAMES.has(username)) return true;
+  if (resolvedEmail && PERMANENT_PREMIUM_EMAILS.has(resolvedEmail)) return true;
+
+  return false;
 }
 
 /**
@@ -19,20 +48,30 @@ export const GRACE_PERIOD_MS = 3 * 24 * 60 * 60 * 1000;
 
 /**
  * Validates whether a profile has an ACTIVE, PAID, unexpired premium subscription.
- * Handles the 3-day grace period:
- * 1. During paid period: isPremium = true, isWithinGracePeriod = false.
- * 2. During 3-day grace period (now > periodEnd && now <= periodEnd + 3 days):
- *    isPremium = true, isWithinGracePeriod = true, graceDaysRemaining (1-3).
- * 3. After 3-day grace period (now > periodEnd + 3 days):
- *    isPremium = false, isExpired = true, triggers automatic revocation in Supabase.
+ * Also supports permanent/lifetime subscriptions (never expire, no billing cycle).
  */
-export function validateUserSubscription(profile: any): SubscriptionStatusResult {
+export function validateUserSubscription(profile: any, email?: string | null): SubscriptionStatusResult {
   if (!profile) {
     return {
       isPremium: false,
+      isPermanent: false,
       subscriptionTier: 'free',
       subscriptionPlan: 'none',
       subscriptionStatus: 'inactive',
+      isExpired: false,
+      isWithinGracePeriod: false,
+      graceDaysRemaining: 0,
+      periodEnd: null,
+    };
+  }
+
+  if (isPermanentPremiumProfile(profile, email)) {
+    return {
+      isPremium: true,
+      isPermanent: true,
+      subscriptionTier: 'premium',
+      subscriptionPlan: 'lifetime',
+      subscriptionStatus: 'lifetime',
       isExpired: false,
       isWithinGracePeriod: false,
       graceDaysRemaining: 0,
@@ -71,11 +110,12 @@ export function validateUserSubscription(profile: any): SubscriptionStatusResult
   // Active if user has premium flag and is either in active period OR within the 3-day grace period
   const isPaidAndActive = hasPremiumFlag && !isStatusInactive && !isPastGrace;
 
-  const validPlan: 'monthly' | 'yearly' | 'none' =
-    rawPlan === 'yearly' || rawPlan === 'monthly' ? rawPlan : 'none';
+  const validPlan: 'monthly' | 'yearly' | 'lifetime' | 'none' =
+    rawPlan === 'yearly' || rawPlan === 'monthly' || rawPlan === 'lifetime' ? rawPlan : 'none';
 
   return {
     isPremium: isPaidAndActive,
+    isPermanent: false,
     subscriptionTier: isPaidAndActive ? 'premium' : 'free',
     subscriptionPlan: isPaidAndActive ? validPlan : 'none',
     subscriptionStatus: isWithinGracePeriod ? 'grace_period' : (rawStatus || (isPaidAndActive ? 'active' : 'inactive')),

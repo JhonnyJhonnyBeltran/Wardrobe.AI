@@ -4923,3 +4923,22 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 ### 2. App Offline Navegable en Modo Avión (`capacitor-www/offline.html`)
 - Todos los **5 tabs del TabBar** (Inicio/Feed, Buscar, Armario, Notificaciones, Perfil) y los **3 sub-tabs de Armario** (Prendas, Outfits, Calendario) son completamente navegables sin internet.
 - Hidrata al instante las fotos reales y datos guardados en la Bóveda Offline Nativa + skeletons suaves debajo (cero textos de *"Sin conexión"* o *"Cargando"*), reconectando silenciosamente a la misma pestaña en vivo en cuanto vuelve la cobertura.
+
+
+---
+
+## 2026-12-12 — Push Remoto iOS (APNs) Configurado en Vercel Producción
+- Creada clave APNs `Klozet APNs Push` en Apple Developer (Team Scoped All topics · Sandbox & Production, Key ID `BYFG69SDWN`, Team ID `QH686PH7MM`).
+- Añadidas variables de entorno en Vercel (`wardrobe-ai` — Production, Preview y Development): `APPLE_APNS_KEY_ID`, `APPLE_APNS_TEAM_ID` y `APPLE_APNS_P8_KEY` (base64, decodificada nativamente por `lib/server/apns.ts`).
+- Lanzado Redeploy de Producción en Vercel para activar notificaciones push remotas con app cerrada (comentarios, me gusta y seguidores) sin necesidad de recompilar TestFlight.
+
+
+---
+
+## 2026-12-12 — Ajustes (Premium Permanente, GPS, Modales Legales), Onboarding, Auditoría Focus Rings y Widget +15%
+- **Suscripción Permanente (`lifetime`):** Soportada en `types/user.ts`, `lib/server/subscriptionValidator.ts` y `store/userStore.tsx` (activada automáticamente para Ethan y cualquier perfil futuro con `subscription_plan='lifetime'` o `is_permanent_premium=true`). En Ajustes muestra "Permanente · Sin cobros ni renovaciones" sin fecha de próximo cobro ni botón de cancelar.
+- **Switches GPS en Ajustes:** Creado `lib/location/locationSettings.ts` y añadidos 2 toggles en `/profile/settings` ("Ubicación GPS del móvil" y "Clima automático en calendario y widget") conectados a `OutfitCalendar.tsx`.
+- **Modales Legales en Ajustes:** Creado `components/LegalModal.tsx`; los botones de Política de Privacidad y Términos de Servicio al final de `/profile/settings` abren modal flotante in-app sin salir a la landing.
+- **Onboarding (`/onboarding/preferences`):** Eliminado número al lado de la barra de progreso y separadores entre bloques; añadido paso de ubicación GPS y paso final con logo grande de Kloe y saludo adaptado por género ("¡Estás listo!" / "¡Estás lista!" / "¡Todo listo!").
+- **Auditoría Global de Botones:** Eliminados todos los bordes exteriores rosas al pulsar en `app/globals.css`, `components/Button.tsx`, `components/Feed/PostCard.tsx`, `components/ClothingItem.tsx` y `components/CookiesBanner.tsx`.
+- **Widget iOS (`KlozetTodayWidget.swift`):** Incrementado en ~15% el tamaño del outfit compuesto en el estado activo (`w * 0.53`, `h - 4`, `trailing: 2`).

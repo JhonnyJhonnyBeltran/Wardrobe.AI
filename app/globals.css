@@ -1777,10 +1777,16 @@ select option:checked {
    FOCUS & SELECTION
    ============================================ */
 
-*:focus-visible {
-  outline: 2px solid var(--brand-pink);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+button,
+button:focus,
+button:focus-visible,
+[role="button"],
+[role="button"]:focus,
+[role="button"]:focus-visible,
+a:focus,
+a:focus-visible {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent;
 }
 
 ::selection {

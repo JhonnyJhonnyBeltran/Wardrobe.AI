@@ -35,7 +35,7 @@ export default function Button({
   const baseStyles = `
     inline-flex items-center justify-center gap-2 font-semibold 
     rounded-full transition-colors duration-150 select-none touch-manipulation
-    focus:outline-none focus:ring-2 focus:ring-[var(--brand-pink)] focus:ring-offset-2
+    focus:outline-none focus-visible:outline-none
   `;
 
   const variants = {

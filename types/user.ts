@@ -37,9 +37,10 @@ export interface UserProfile {
   language?: 'es' | 'en' | 'fr' | 'de' | 'it' | 'pt'; // User UI language
   notificationSettings?: { push: boolean; email: boolean } | any;
   kloeTrialMessagesUsed?: number; // Count of free daily messages used with Kloe (out of 3)
-  subscriptionPlan?: 'monthly' | 'yearly' | 'none';
+  subscriptionPlan?: 'monthly' | 'yearly' | 'lifetime' | 'none';
   subscriptionStatus?: string;
   subscriptionPeriodEnd?: string | Date;
+  isPermanentPremium?: boolean;
   stripeCustomerId?: string;
   isWithinGracePeriod?: boolean;
   graceDaysRemaining?: number;

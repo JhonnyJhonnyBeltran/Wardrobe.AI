@@ -134,21 +134,21 @@ export default function CookiesBanner() {
                             <div className="flex flex-wrap items-center gap-2 mb-4 text-xs text-gray-500 dark:text-gray-400">
                                 <Link 
                                     href="/cookies" 
-                                    className="underline hover:text-[var(--brand-pink)] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--brand-pink)] rounded"
+                                    className="underline hover:text-[var(--brand-pink)] transition-colors rounded"
                                 >
                                     Política de Cookies
                                 </Link>
                                 <span>•</span>
                                 <Link 
                                     href="/privacy" 
-                                    className="underline hover:text-[var(--brand-pink)] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--brand-pink)] rounded"
+                                    className="underline hover:text-[var(--brand-pink)] transition-colors rounded"
                                 >
                                     Privacidad
                                 </Link>
                                 <span>•</span>
                                 <Link 
                                     href="/terms" 
-                                    className="underline hover:text-[var(--brand-pink)] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--brand-pink)] rounded"
+                                    className="underline hover:text-[var(--brand-pink)] transition-colors rounded"
                                 >
                                     Términos
                                 </Link>
@@ -159,7 +159,7 @@ export default function CookiesBanner() {
                                 <button
                                     type="button"
                                     onClick={handleAcceptAll}
-                                    className="w-full h-10 px-3 text-xs md:text-sm font-semibold rounded-xl bg-[var(--brand-pink)] text-zinc-950 font-bold hover:opacity-90 shadow-md shadow-[var(--brand-pink)]/20 transition-all focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--brand-pink)] active:scale-[0.98]"
+                                    className="w-full h-10 px-3 text-xs md:text-sm font-semibold rounded-xl bg-[var(--brand-pink)] text-zinc-950 font-bold hover:opacity-90 shadow-md shadow-[var(--brand-pink)]/20 transition-all active:scale-[0.98]"
                                     aria-label="Aceptar todas las cookies"
                                 >
                                     Aceptar todas
@@ -167,7 +167,7 @@ export default function CookiesBanner() {
                                 <button
                                     type="button"
                                     onClick={handleRejectAll}
-                                    className="w-full h-10 px-3 text-xs md:text-sm font-semibold rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-800 dark:text-white transition-all border border-gray-200 dark:border-white/10 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gray-400 active:scale-[0.98]"
+                                    className="w-full h-10 px-3 text-xs md:text-sm font-semibold rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/10 dark:hover:bg-white/15 text-gray-800 dark:text-white transition-all border border-gray-200 dark:border-white/10 active:scale-[0.98]"
                                     aria-label="Rechazar cookies opcionales"
                                 >
                                     Rechazar
@@ -175,7 +175,7 @@ export default function CookiesBanner() {
                                 <button
                                     type="button"
                                     onClick={() => setShowModal(true)}
-                                    className="w-full h-10 px-3 text-xs md:text-sm font-medium rounded-xl bg-transparent hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 transition-all border border-gray-200/80 dark:border-white/10 flex items-center justify-center gap-1.5 focus-visible:ring-2 focus-visible:ring-[var(--brand-pink)] active:scale-[0.98]"
+                                    className="w-full h-10 px-3 text-xs md:text-sm font-medium rounded-xl bg-transparent hover:bg-gray-100 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300 transition-all border border-gray-200/80 dark:border-white/10 flex items-center justify-center gap-1.5 active:scale-[0.98]"
                                     aria-label="Configurar preferencias de cookies"
                                 >
                                     <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -335,7 +335,7 @@ export default function CookiesBanner() {
                                 <button
                                     type="button"
                                     onClick={handleSaveCustom}
-                                    className="w-full sm:flex-1 h-11 px-4 text-xs md:text-sm font-semibold rounded-xl bg-[var(--brand-pink)] text-zinc-950 font-bold hover:opacity-90 shadow-md shadow-[var(--brand-pink)]/20 transition-all focus-visible:ring-2 focus-visible:ring-[var(--brand-pink)]"
+                                    className="w-full sm:flex-1 h-11 px-4 text-xs md:text-sm font-semibold rounded-xl bg-[var(--brand-pink)] text-zinc-950 font-bold hover:opacity-90 shadow-md shadow-[var(--brand-pink)]/20 transition-all"
                                     aria-label="Guardar configuración seleccionada"
                                 >
                                     Guardar preferencias
