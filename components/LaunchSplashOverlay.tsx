@@ -19,9 +19,20 @@ export default function LaunchSplashOverlay() {
   const prefersReducedMotion = useReducedMotion();
   const [visible, setVisible] = useState(false);
   const [stage, setStage] = useState<'hold' | 'anticipation' | 'expand'>('hold');
+  const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+
+    // Detect dark mode synchronously (DOM class, persisted theme preference, or OS preference)
+    try {
+      const rootHasDark = document.documentElement.classList.contains('dark');
+      const savedTheme = localStorage.getItem('klozet-theme') || localStorage.getItem('theme');
+      const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+      setIsDark(rootHasDark || savedTheme === 'dark' || (savedTheme !== 'light' && prefersDark));
+    } catch {
+      setIsDark(false);
+    }
 
     try {
       if (sessionStorage.getItem(SESSION_FLAG) === '1') {
@@ -91,12 +102,12 @@ export default function LaunchSplashOverlay() {
                   ease: [0.32, 0.72, 0, 1],
                 }
           }
-          className={`fixed inset-0 z-[99999] flex items-center justify-center bg-white overflow-hidden select-none ${
-            stage === 'expand' ? 'pointer-events-none' : 'pointer-events-auto'
-          }`}
+          className={`fixed inset-0 z-[99999] flex items-center justify-center overflow-hidden select-none ${
+            isDark ? 'bg-[#111113]' : 'bg-white'
+          } ${stage === 'expand' ? 'pointer-events-none' : 'pointer-events-auto'}`}
         >
           <motion.img
-            src="/k-bubble-black.png"
+            src={isDark ? '/k-bubble-white.png' : '/k-bubble-black.png'}
             alt="Klozet"
             width={92}
             height={106}

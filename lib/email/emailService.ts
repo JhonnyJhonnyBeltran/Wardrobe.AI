@@ -464,3 +464,204 @@ export async function sendPaymentFailedEmail({
     return false;
   }
 }
+
+function escapeHtml(str: string): string {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Sends a Klozet Enterprise New Version announcement email with version number,
+ * bulleted changelog, and a Universal Link directly to the Klozet app.
+ */
+export async function sendNewVersionEmail(params: {
+  to: string;
+  name?: string;
+  version: string;
+  summary?: string;
+  changes: string[];
+  appUrl?: string;
+}): Promise<boolean> {
+  const transporter = createTransporter();
+  const { to, name, version, summary, changes, appUrl } = params;
+  const displayName = escapeHtml(name ? name.split(' ')[0] : 'allí');
+  const safeVersion = escapeHtml(version.replace(/^v/i, ''));
+  const targetUrl = appUrl || `${SITE_URL}/closet`;
+
+  const changeItemsHtml = changes
+    .filter((c) => c.trim().length > 0)
+    .map(
+      (item) => `
+        <li style="margin-bottom: 10px; padding-left: 4px; color: #27272a;">
+          ${escapeHtml(item.trim())}
+        </li>`
+    )
+    .join('');
+
+  const content = `
+    <h2 style="font-size: 22px; font-weight: 700; margin: 0 0 12px 0; color: #111113; letter-spacing: -0.4px;">
+      Klozet v${safeVersion} ya está disponible
+    </h2>
+    <p style="margin: 0 0 14px 0;">
+      Hola ${displayName},
+    </p>
+    <p style="margin: 0 0 18px 0;">
+      ${summary ? escapeHtml(summary) : `Acabamos de lanzar la versión <strong>${safeVersion}</strong> de Klozet con mejoras diseñadas para tu día a día.`}
+    </p>
+
+    <div style="background-color: #fafafc; border: 1px solid #ebebf0; border-radius: 20px; padding: 20px 24px; margin: 20px 0;">
+      <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #FF66C4; margin-bottom: 12px;">
+        Novedades de la versión ${safeVersion}
+      </div>
+      <ul style="margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6;">
+        ${changeItemsHtml}
+      </ul>
+    </div>
+
+    <div style="text-align: center; margin: 28px 0 8px 0;">
+      <a href="${targetUrl}" class="cta-button">
+        Abrir Klozet
+      </a>
+    </div>
+  `;
+
+  const html = wrapEmailTemplate(
+    content,
+    `Klozet v${safeVersion} ya está disponible. Descubre todas las novedades.`
+  );
+
+  if (!transporter) {
+    console.log(`[EmailService] Release v${safeVersion} email queued for ${to} (transporter not configured)`);
+    return true;
+  }
+
+  try {
+    await transporter.sendMail({
+      from: `"Klozet Enterprise" <${ADMIN_EMAIL}>`,
+      to,
+      replyTo: ADMIN_EMAIL,
+      subject: `Klozet v${safeVersion} ya está disponible`,
+      text: `Hola ${name || ''},\n\nKlozet v${safeVersion} ya está disponible.\n\nNovedades:\n${changes.map((c) => `- ${c}`).join('\n')}\n\nAbrir Klozet: ${targetUrl}\n\nKlozet Enterprise`,
+      html,
+    });
+    return true;
+  } catch (err) {
+    console.error(`[EmailService] Error sending release email to ${to}:`, err);
+    return false;
+  }
+}
+
+/**
+ * Sends a Klozet Enterprise Privacy Policy / Terms of Service update email
+ * explaining what changed, what was added, and a direct link to the app.
+ */
+export async function sendLegalUpdateEmail(params: {
+  to: string;
+  name?: string;
+  document: 'privacy' | 'terms' | 'both';
+  summary: string;
+  changes: string[];
+  additions?: string[];
+  effectiveDate?: string;
+  appUrl?: string;
+}): Promise<boolean> {
+  const transporter = createTransporter();
+  const { to, name, document: docType, summary, changes, additions = [], effectiveDate, appUrl } = params;
+  const displayName = escapeHtml(name ? name.split(' ')[0] : 'allí');
+  const targetUrl = appUrl || `${SITE_URL}/profile/settings`;
+
+  const docTitle =
+    docType === 'privacy'
+      ? 'Política de Privacidad'
+      : docType === 'terms'
+        ? 'Términos de Servicio'
+        : 'Política de Privacidad y Términos de Servicio';
+
+  const changesHtml = changes
+    .filter((c) => c.trim().length > 0)
+    .map((item) => `<li style="margin-bottom: 8px; color: #27272a;">${escapeHtml(item.trim())}</li>`)
+    .join('');
+
+  const additionsHtml = additions
+    .filter((a) => a.trim().length > 0)
+    .map((item) => `<li style="margin-bottom: 8px; color: #27272a;">${escapeHtml(item.trim())}</li>`)
+    .join('');
+
+  const content = `
+    <h2 style="font-size: 21px; font-weight: 700; margin: 0 0 12px 0; color: #111113; letter-spacing: -0.4px;">
+      Actualización de ${docTitle}
+    </h2>
+    <p style="margin: 0 0 14px 0;">
+      Hola ${displayName},
+    </p>
+    <p style="margin: 0 0 18px 0;">
+      ${escapeHtml(summary)}
+    </p>
+
+    ${
+      changesHtml
+        ? `
+    <div style="background-color: #fafafc; border: 1px solid #ebebf0; border-radius: 20px; padding: 18px 22px; margin: 16px 0;">
+      <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #111113; margin-bottom: 10px;">
+        Qué ha cambiado
+      </div>
+      <ul style="margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6;">
+        ${changesHtml}
+      </ul>
+    </div>`
+        : ''
+    }
+
+    ${
+      additionsHtml
+        ? `
+    <div style="background-color: #fafafc; border: 1px solid #ebebf0; border-radius: 20px; padding: 18px 22px; margin: 16px 0;">
+      <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #FF66C4; margin-bottom: 10px;">
+        Qué hemos añadido
+      </div>
+      <ul style="margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6;">
+        ${additionsHtml}
+      </ul>
+    </div>`
+        : ''
+    }
+
+    ${
+      effectiveDate
+        ? `<p style="font-size: 13px; color: #71717a; margin: 14px 0 0 0;">Entrada en vigor: <strong>${escapeHtml(effectiveDate)}</strong>.</p>`
+        : ''
+    }
+
+    <div style="text-align: center; margin: 28px 0 8px 0;">
+      <a href="${targetUrl}" class="cta-button">
+        Abrir Klozet
+      </a>
+    </div>
+  `;
+
+  const html = wrapEmailTemplate(content, `Hemos actualizado nuestra ${docTitle} en Klozet.`);
+
+  if (!transporter) {
+    console.log(`[EmailService] Legal update (${docType}) email queued for ${to} (transporter not configured)`);
+    return true;
+  }
+
+  try {
+    await transporter.sendMail({
+      from: `"Klozet Enterprise" <${ADMIN_EMAIL}>`,
+      to,
+      replyTo: ADMIN_EMAIL,
+      subject: `Actualización de ${docTitle} — Klozet`,
+      text: `Hola ${name || ''},\n\n${summary}\n\nQué ha cambiado:\n${changes.map((c) => `- ${c}`).join('\n')}${additions.length ? `\n\nQué hemos añadido:\n${additions.map((a) => `- ${a}`).join('\n')}` : ''}\n\nAbrir Klozet: ${targetUrl}\n\nKlozet Enterprise`,
+      html,
+    });
+    return true;
+  } catch (err) {
+    console.error(`[EmailService] Error sending legal update email to ${to}:`, err);
+    return false;
+  }
+}

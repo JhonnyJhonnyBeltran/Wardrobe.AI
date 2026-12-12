@@ -7,6 +7,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Capacitor } from '@capacitor/core';
 import { useUser } from '@/store/userStore';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { supabase } from '@/lib/supabase/client';
@@ -76,6 +77,15 @@ export default function SettingsPage() {
     const [showCancelModal, setShowCancelModal] = useState(false);
     const [legalModal, setLegalModal] = useState<LegalDocumentType>(null);
     const [gpsSettings, setGpsSettings] = useState<GpsLocationSettings>(() => getGpsSettings());
+    const [isNativeMobile, setIsNativeMobile] = useState(false);
+
+    useEffect(() => {
+        try {
+            setIsNativeMobile(Capacitor.isNativePlatform());
+        } catch {
+            setIsNativeMobile(false);
+        }
+    }, []);
     const [isOpeningPortal, setIsOpeningPortal] = useState(false);
     const [deleteInput, setDeleteInput] = useState('');
     const [isDeleting, setIsDeleting] = useState(false);
@@ -1071,23 +1081,30 @@ export default function SettingsPage() {
                                 initial={{ opacity: 0 }}
                                 animate={{ opacity: 1 }}
                                 exit={{ opacity: 0 }}
+                                transition={{ duration: 0.14 }}
                                 className="absolute inset-0 bg-black/60 backdrop-blur-sm"
                                 onClick={() => setShowCancelModal(false)}
                             />
                             <motion.div
-                                initial={{ scale: 0.95, opacity: 0, y: 16 }}
+                                initial={{ scale: 0.94, opacity: 0, y: 14 }}
                                 animate={{ scale: 1, opacity: 1, y: 0 }}
-                                exit={{ scale: 0.95, opacity: 0, y: 16 }}
-                                transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                                className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto no-scrollbar bg-[var(--card-bg)] rounded-3xl shadow-2xl border border-[var(--border-color)] p-6"
+                                exit={{ scale: 0.96, opacity: 0, y: 8 }}
+                                transition={{ type: 'spring', damping: 26, stiffness: 360 }}
+                                onClick={(e) => e.stopPropagation()}
+                                className="relative z-10 w-full max-w-md max-h-[84dvh] flex flex-col bg-[var(--card-bg)] rounded-3xl shadow-2xl border border-[var(--border-color)] overflow-hidden"
                             >
-                                <div className="flex items-center justify-between pb-4 border-b border-[var(--border-color)]/60 mb-5">
-                                    <div className="flex items-center gap-2.5">
-                                        <div className="w-9 h-9 rounded-2xl bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] flex items-center justify-center font-bold">
-                                            <Shield className="w-5 h-5" />
+                                {/* Floating modal header with Pink Kloe icon */}
+                                <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--border-color)]/70 shrink-0">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="w-10 h-10 rounded-2xl bg-[var(--brand-pink)]/10 flex items-center justify-center shrink-0">
+                                            <img
+                                                src="/kloe-blink-open.png"
+                                                alt="Kloe"
+                                                className="w-8 h-8 object-contain select-none"
+                                            />
                                         </div>
-                                        <div>
-                                            <h3 className="text-base font-bold text-[var(--foreground)] tracking-tight">
+                                        <div className="min-w-0">
+                                            <h3 className="text-base font-bold text-[var(--foreground)] tracking-tight truncate">
                                                 {tr('Gestionar o cancelar suscripción')}
                                             </h3>
                                             <p className="text-xs text-[var(--foreground-tertiary)]">
@@ -1096,75 +1113,72 @@ export default function SettingsPage() {
                                         </div>
                                     </div>
                                     <button
+                                        type="button"
                                         onClick={() => setShowCancelModal(false)}
-                                        className="w-8 h-8 rounded-full bg-[var(--background-secondary)] text-[var(--foreground-tertiary)] hover:text-[var(--foreground)] flex items-center justify-center transition-colors cursor-pointer"
-                                        aria-label="Cerrar"
+                                        className="w-9 h-9 rounded-full bg-[var(--background-secondary)] text-[var(--foreground-secondary)] hover:text-[var(--foreground)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                        aria-label={tr('Cerrar')}
                                     >
                                         <X className="w-4 h-4" />
                                     </button>
                                 </div>
 
-                                <div className="space-y-4 text-left">
-                                    <div className="p-4 rounded-2xl bg-[var(--background-secondary)]/80 border border-[var(--border-color)]/60">
-                                        <h4 className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                                            <Globe className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                                            <span>{tr('Pagos por Web (Stripe / Tarjeta)')}</span>
-                                        </h4>
-                                        <p className="text-xs text-[var(--foreground-secondary)] leading-relaxed mb-3">
-                                            {tr('Si te suscribiste por web con tarjeta, Apple Pay o Google Pay, puedes cancelar o cambiar de plan en el portal de Stripe:')}
-                                        </p>
-                                        <button
-                                            type="button"
-                                            onClick={handleOpenStripePortal}
-                                            disabled={isOpeningPortal}
-                                            className="w-full py-2.5 px-4 rounded-full bg-[var(--brand-pink)] text-white text-xs font-bold hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                                        >
-                                            {isOpeningPortal ? (
-                                                <>
-                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                    <span>{tr('Conectando con Stripe...')}</span>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <ExternalLink className="w-3.5 h-3.5" />
-                                                    <span>{tr('Abrir portal de suscripción en Stripe')}</span>
-                                                </>
-                                            )}
-                                        </button>
-                                    </div>
-
-                                    <div className="p-4 rounded-2xl bg-[var(--background-secondary)]/80 border border-[var(--border-color)]/60">
-                                        <h4 className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                                            <Smartphone className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                                            <span>{tr('Pagos en Móvil (App Store / Google Play)')}</span>
-                                        </h4>
-                                        <div className="space-y-2.5 text-xs text-[var(--foreground-secondary)] leading-relaxed">
-                                            <p>
-                                                {tr('Si te suscribiste desde tu iPhone o iPad, tu suscripción está vinculada a tu Apple ID y se cancela o modifica directamente en Apple:')}
+                                <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4 text-left">
+                                    {/* Web Stripe portal — hidden inside native mobile app */}
+                                    {!isNativeMobile && (
+                                        <div className="p-4 rounded-2xl bg-[var(--background-secondary)] space-y-3">
+                                            <div className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider">
+                                                {tr('Pagos por Web (Stripe / Tarjeta)')}
+                                            </div>
+                                            <p className="text-xs text-[var(--foreground-secondary)] leading-relaxed">
+                                                {tr('Si te suscribiste por web con tarjeta, Apple Pay o Google Pay, puedes cancelar o cambiar de plan en el portal de Stripe:')}
                                             </p>
-                                            <a
-                                                href="https://apps.apple.com/account/subscriptions"
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="w-full py-2.5 px-4 rounded-full bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold hover:opacity-90 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm text-center"
+                                            <button
+                                                type="button"
+                                                onClick={handleOpenStripePortal}
+                                                disabled={isOpeningPortal}
+                                                className="w-full h-11 px-4 rounded-full bg-[var(--brand-pink)] text-white text-xs font-bold hover:opacity-95 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                                             >
-                                                <span>{tr('Abrir suscripciones de Apple ID')}</span>
-                                                <ExternalLink className="w-3.5 h-3.5" />
-                                            </a>
-                                            <p className="text-[11px] text-[var(--foreground-tertiary)] pt-1">
-                                                En Android: Abre <em>Google Play Store &gt; Perfil &gt; Pagos y suscripciones</em>.
-                                            </p>
+                                                {isOpeningPortal ? (
+                                                    <>
+                                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                        <span>{tr('Conectando con Stripe...')}</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <ExternalLink className="w-3.5 h-3.5" />
+                                                        <span>{tr('Abrir portal de suscripción en Stripe')}</span>
+                                                    </>
+                                                )}
+                                            </button>
                                         </div>
+                                    )}
+
+                                    {/* Apple ID subscriptions */}
+                                    <div className="p-4 rounded-2xl bg-[var(--background-secondary)] space-y-3">
+                                        <p className="text-xs text-[var(--foreground-secondary)] leading-relaxed">
+                                            {tr('Si te suscribiste desde tu iPhone o iPad, tu suscripción está vinculada a tu Apple ID y se cancela o modifica directamente en Apple:')}
+                                        </p>
+                                        <a
+                                            href="https://apps.apple.com/account/subscriptions"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="w-full h-11 px-4 rounded-full bg-[var(--brand-pink)] text-white text-xs font-bold hover:opacity-95 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer text-center"
+                                        >
+                                            <span>{tr('Abrir suscripciones de Apple ID')}</span>
+                                            <ExternalLink className="w-3.5 h-3.5" />
+                                        </a>
                                     </div>
 
-                                    <div className="text-[11px] text-[var(--foreground-tertiary)] bg-zinc-500/5 p-3 rounded-xl border border-zinc-500/10 leading-relaxed">
-                                        💡 <strong>Importante:</strong> Al cancelar, mantienes todos los beneficios de Klozet Pro hasta {formatNextPaymentDate() || 'el fin del periodo'} sin cobros adicionales.
-                                    </div>
+                                    <p className="text-xs text-[var(--foreground-tertiary)] px-1 leading-relaxed">
+                                        <strong>Importante:</strong> Al cancelar, mantienes todos los beneficios de Klozet Pro hasta {formatNextPaymentDate() || 'el fin del periodo'} sin cobros adicionales.
+                                    </p>
+                                </div>
 
+                                <div className="px-5 py-3.5 border-t border-[var(--border-color)]/70 shrink-0">
                                     <button
                                         type="button"
                                         onClick={() => setShowCancelModal(false)}
-                                        className="w-full py-3 px-4 rounded-full bg-[var(--background-secondary)] text-[var(--foreground)] text-xs font-semibold hover:bg-[var(--border-color)] transition-colors cursor-pointer"
+                                        className="w-full py-2.5 px-4 rounded-full bg-[var(--background-secondary)] text-[var(--foreground)] text-xs font-bold hover:bg-[var(--border-color)] transition-colors cursor-pointer"
                                     >
                                         {tr('Cerrar')}
                                     </button>
