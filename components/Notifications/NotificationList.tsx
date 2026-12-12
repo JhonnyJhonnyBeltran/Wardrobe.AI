@@ -15,6 +15,7 @@ import { useWardrobe } from '@/lib/hooks/useWardrobe';
 import { useRouter } from 'next/navigation';
 import { useLanguageStore } from '@/store/languageStore';
 import { formatRelativeTime, getNotificationUiCopy } from '@/lib/notifications/notificationCopy';
+import SwipeableNotificationRow from './SwipeableNotificationRow';
 
 // Types
 export interface Notification {
@@ -43,7 +44,17 @@ export default function NotificationList({ compact = false, onClose }: Notificat
     const language = useLanguageStore((state) => state.language);
     const uiCopy = getNotificationUiCopy(language);
     const [fetchedNotifications, setFetchedNotifications] = useState<Notification[]>([]);
+    const [dismissedKeys, setDismissedKeys] = useState<Set<string>>(() => {
+        if (typeof window === 'undefined') return new Set();
+        try {
+            const raw = localStorage.getItem('klozet_dismissed_notifications_v1');
+            return raw ? new Set<string>(JSON.parse(raw)) : new Set();
+        } catch {
+            return new Set();
+        }
+    });
     const realtimeNotifications = useRealtimeStore(state => state.notifications);
+    const removeRealtimeNotification = useRealtimeStore(state => state.removeNotification);
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
     const [hasMore, setHasMore] = useState(true);
@@ -82,13 +93,46 @@ export default function NotificationList({ compact = false, onClose }: Notificat
             dedupeKey = `${actorKey}_${typeKey}_${entityKey}`;
         }
         
+        if (dismissedKeys.has(dedupeKey) || (item.id && dismissedKeys.has(item.id))) {
+            continue;
+        }
+
         if (!deduplicatedMap.has(dedupeKey)) {
             deduplicatedMap.set(dedupeKey, {
                 ...item,
                 type: typeKey as any,
+                _dedupeKey: dedupeKey,
             });
         }
     }
+
+    const handleDeleteNotification = useCallback((notif: any) => {
+        const id = notif?.id;
+        const dedupeKey = notif?._dedupeKey;
+
+        setDismissedKeys((prev) => {
+            const next = new Set(prev);
+            if (id) next.add(id);
+            if (dedupeKey) next.add(dedupeKey);
+            try {
+                const arr = Array.from(next).slice(-250);
+                localStorage.setItem('klozet_dismissed_notifications_v1', JSON.stringify(arr));
+            } catch {}
+            return next;
+        });
+
+        if (id) {
+            setFetchedNotifications((prev) => prev.filter((n) => n.id !== id));
+            removeRealtimeNotification(id);
+            // Best-effort delete from Supabase notifications table (non-blocking)
+            (supabase as any)
+                .from('notifications')
+                .delete()
+                .eq('id', id)
+                .then(() => {})
+                .catch(() => {});
+        }
+    }, [removeRealtimeNotification]);
 
     const notifications = Array.from(deduplicatedMap.values()).sort((a: any, b: any) => {
         const timeA = a.timestamp || new Date(a.created_at || a.time || 0).getTime() || 0;
@@ -623,35 +667,39 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                 {hasSystem && (
                     <section className="space-y-3">
                         <h2 className="text-xs font-bold text-[var(--foreground-secondary)] uppercase tracking-wider">{uiCopy.remindersSection}</h2>
-                        {notifications.filter(n => n.type === 'system').map(notif => (
-                            <motion.div
-                                key={notif.id}
-                                initial={{ opacity: 0, y: 10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, height: 0, marginTop: 0, marginBottom: 0 }}
-                                onClick={() => handleSystemClick(notif)}
-                                className="relative p-4 rounded-xl bg-[var(--background-secondary)] border border-[var(--brand-pink)]/20 flex items-start gap-4 pr-10 cursor-pointer hover:bg-[var(--background-secondary)]/80 transition-colors"
-                            >
-                                <button
-                                    onClick={(e) => handleDismissSystem(e, notif.id)}
-                                    className="absolute top-2 right-2 p-1 text-[var(--foreground-tertiary)] hover:text-[var(--foreground)] rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors z-10"
+                        <AnimatePresence initial={false}>
+                            {notifications.filter(n => n.type === 'system').map(notif => (
+                                <SwipeableNotificationRow
+                                    key={notif.id}
+                                    roundedClass="rounded-xl"
+                                    onDelete={() => handleDeleteNotification(notif)}
                                 >
-                                    <X className="w-4 h-4" />
-                                </button>
+                                    <div
+                                        onClick={() => handleSystemClick(notif)}
+                                        className="relative p-4 rounded-xl bg-[var(--background-secondary)] border border-[var(--brand-pink)]/20 flex items-start gap-4 pr-10 cursor-pointer hover:bg-[var(--background-secondary)]/80 transition-colors"
+                                    >
+                                        <button
+                                            onClick={(e) => handleDismissSystem(e, notif.id)}
+                                            className="absolute top-2 right-2 p-1 text-[var(--foreground-tertiary)] hover:text-[var(--foreground)] rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors z-10"
+                                        >
+                                            <X className="w-4 h-4" />
+                                        </button>
 
-                                <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0">
-                                    <LogoMark size="sm" />
-                                </div>
-                                <div>
-                                    <h3 className="font-semibold text-[var(--foreground)] text-sm">
-                                        {(notif as any).title || uiCopy.defaultSystemTitle}
-                                    </h3>
-                                    <p className="text-sm text-[var(--foreground-secondary)] mt-1">
-                                        {notif.content || (notif as any).message}
-                                    </p>
-                                </div>
-                            </motion.div>
-                        ))}
+                                        <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0">
+                                            <LogoMark size="sm" />
+                                        </div>
+                                        <div>
+                                            <h3 className="font-semibold text-[var(--foreground)] text-sm">
+                                                {(notif as any).title || uiCopy.defaultSystemTitle}
+                                            </h3>
+                                            <p className="text-sm text-[var(--foreground-secondary)] mt-1">
+                                                {notif.content || (notif as any).message}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </SwipeableNotificationRow>
+                            ))}
+                        </AnimatePresence>
                     </section>
                 )}
             </AnimatePresence>
@@ -659,7 +707,8 @@ export default function NotificationList({ compact = false, onClose }: Notificat
             {/* Actividad Reciente */}
             {activityNotifications.length > 0 && (
                 <section className="space-y-4">
-                    <div className="space-y-4">
+                    <div className="space-y-3">
+                        <AnimatePresence initial={false}>
                         {activityNotifications.map((notif) => {
                             const isNew = notif.timestamp > lastViewedAt;
                             const bgClass = isNew ? "bg-[var(--brand-pink)]/10" : "";
@@ -673,7 +722,8 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                             
                             if (notif.type === 'follow_request') {
                                 return (
-                                    <div key={notif.id} className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors bg-[var(--brand-pink)]/10 border border-[var(--brand-pink)]/20`}>
+                                    <SwipeableNotificationRow key={notif.id} onDelete={() => handleDeleteNotification(notif)}>
+                                    <div className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors bg-[var(--brand-pink)]/10 border border-[var(--brand-pink)]/20`}>
                                         <Link href={actorHref} className="relative shrink-0" onClick={onClose}>
                                             <Avatar src={actor.avatar || null} alt={actor.name} size="md" />
                                         </Link>
@@ -699,12 +749,14 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                             </button>
                                         </div>
                                     </div>
+                                    </SwipeableNotificationRow>
                                 );
                             }
 
                             if (notif.type === 'follow') {
                                 return (
-                                    <div key={notif.id} className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors ${bgClass}`}>
+                                    <SwipeableNotificationRow key={notif.id} onDelete={() => handleDeleteNotification(notif)}>
+                                    <div className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors ${bgClass}`}>
                                         <Link href={actorHref} className="relative shrink-0" onClick={onClose}>
                                             <Avatar src={actor.avatar || null} alt={actor.name} size="md" />
                                         </Link>
@@ -726,12 +778,14 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                                 followMap[actor.id] === 'pending' ? uiCopy.requested : uiCopy.follow}
                                         </button>
                                     </div>
+                                    </SwipeableNotificationRow>
                                 );
                             }
 
                             if ((notif.type as string) === 'follow_accepted') {
                                 return (
-                                    <div key={notif.id} className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors ${bgClass}`}>
+                                    <SwipeableNotificationRow key={notif.id} onDelete={() => handleDeleteNotification(notif)}>
+                                    <div className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors ${bgClass}`}>
                                         <Link href={actorHref} className="relative shrink-0" onClick={onClose}>
                                             <Avatar src={actor.avatar || null} alt={actor.name} size="md" />
                                         </Link>
@@ -743,12 +797,14 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                             <span className="text-[var(--foreground-tertiary)] text-xs ml-2 block sm:inline">{notif.time}</span>
                                         </div>
                                     </div>
+                                    </SwipeableNotificationRow>
                                 );
                             }
                             
                             if (notif.type === 'like') {
                                 return (
-                                    <div key={notif.id} className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors ${bgClass}`}>
+                                    <SwipeableNotificationRow key={notif.id} onDelete={() => handleDeleteNotification(notif)}>
+                                    <div className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors ${bgClass}`}>
                                         <Link href={actorHref} className="relative shrink-0" onClick={onClose}>
                                             <Avatar src={actor.avatar || null} alt={actor.name} size="md" />
                                         </Link>
@@ -765,12 +821,14 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                             </Link>
                                         )}
                                     </div>
+                                    </SwipeableNotificationRow>
                                 );
                             }
 
                             if (notif.type === 'comment') {
                                 return (
-                                    <div key={notif.id} className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors ${bgClass}`}>
+                                    <SwipeableNotificationRow key={notif.id} onDelete={() => handleDeleteNotification(notif)}>
+                                    <div className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors ${bgClass}`}>
                                         <Link href={actorHref} className="relative shrink-0" onClick={onClose}>
                                             <Avatar src={actor.avatar || null} alt={actor.name} size="md" />
                                         </Link>
@@ -791,12 +849,14 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                             </Link>
                                         )}
                                     </div>
+                                    </SwipeableNotificationRow>
                                 );
                             }
 
                             // Generic notification fallback
                             return (
-                                <div key={notif.id} className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors ${bgClass}`}>
+                                <SwipeableNotificationRow key={notif.id} onDelete={() => handleDeleteNotification(notif)}>
+                                <div className={`flex items-center gap-3 group p-3 rounded-2xl transition-colors ${bgClass}`}>
                                     {notif.actor?.avatar ? (
                                         <Link href={`/profile/${notif.actor!.username || notif.actor!.id}`} className="relative shrink-0" onClick={onClose}>
                                             <Avatar src={notif.actor.avatar} alt={notif.actor.name} size="md" />
@@ -821,8 +881,10 @@ export default function NotificationList({ compact = false, onClose }: Notificat
                                         </Link>
                                     )}
                                 </div>
+                                </SwipeableNotificationRow>
                             );
                         })}
+                        </AnimatePresence>
                     </div>
                 </section>
             )}
