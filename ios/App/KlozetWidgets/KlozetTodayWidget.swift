@@ -91,39 +91,57 @@ struct KlozetTodayWidgetView: View {
         .widgetURL(deepLink)
     }
 
-    // MARK: - Live Weather Symbol Resolver (day & night)
-    private var weatherSymbolData: (name: String, color: Color) {
+    // MARK: - Live Weather Symbol Resolver (day & night, high-contrast in Light & Dark Mode)
+    private var weatherSymbolData: (name: String, primary: Color, secondary: Color?) {
         let cond = snap.condition?.lowercased() ?? "sunny"
         let isDay = snap.isDay ?? true
+        let cloudColor = colorScheme == .dark ? Color(white: 0.78) : Color(white: 0.55)
+        let sunColor = Color(red: 1.0, green: 0.76, blue: 0.12)
+        let moonColor = Color(red: 0.36, green: 0.42, blue: 0.88)
+        let rainColor = Color(red: 0.16, green: 0.66, blue: 0.96)
+
         switch cond {
         case "storm", "thunder", "thunderstorm":
-            return ("cloud.bolt.rain.fill", .indigo)
+            return ("cloud.bolt.rain.fill", cloudColor, sunColor)
         case "rain", "drizzle", "shower":
-            return ("cloud.rain.fill", .cyan)
+            return ("cloud.rain.fill", cloudColor, rainColor)
         case "snow":
-            return ("snowflake", .blue)
+            return ("snowflake", rainColor, nil)
         case "partly_cloudy":
-            return isDay ? ("cloud.sun.fill", .orange) : ("cloud.moon.fill", .indigo)
+            return isDay
+                ? ("cloud.sun.fill", cloudColor, sunColor)
+                : ("cloud.moon.fill", cloudColor, moonColor)
         case "cloudy", "cloud", "overcast", "fog":
-            return ("cloud.fill", .gray)
+            return ("cloud.fill", cloudColor, nil)
         case "clear_night":
-            return ("moon.stars.fill", .indigo)
+            return ("moon.stars.fill", moonColor, nil)
         default:
-            return isDay ? ("sun.max.fill", .yellow) : ("moon.stars.fill", .indigo)
+            return isDay
+                ? ("sun.max.fill", sunColor, nil)
+                : ("moon.stars.fill", moonColor, nil)
         }
     }
 
-    /// Top-left Weather + Temp (icon always compact on the left) + City directly underneath
+    /// Top-left Weather + Temp (icon always compact & visible on the left) + City directly underneath
     @ViewBuilder
     private func weatherHeaderBlock(iconSize: CGFloat, tempSize: CGFloat, degreeSize: CGFloat, citySize: CGFloat) -> some View {
         let sym = weatherSymbolData
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 4) {
-                Image(systemName: sym.name)
-                    .font(.system(size: iconSize, weight: .regular))
-                    .foregroundStyle(sym.color)
-                    .symbolRenderingMode(.multicolor)
-                    .fixedSize()
+                Group {
+                    if let secondary = sym.secondary {
+                        Image(systemName: sym.name)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(sym.primary, secondary)
+                    } else {
+                        Image(systemName: sym.name)
+                            .symbolRenderingMode(.monochrome)
+                            .foregroundStyle(sym.primary)
+                    }
+                }
+                .font(.system(size: iconSize, weight: .medium))
+                .frame(width: iconSize + 4, height: iconSize + 4, alignment: .center)
+                .fixedSize()
 
                 HStack(alignment: .top, spacing: 0) {
                     Text(tempNumberText)
