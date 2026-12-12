@@ -12,8 +12,10 @@
 
 import React, { memo, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Upload, Trash2, Camera } from 'lucide-react';
+import { Upload, Trash2 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import CameraModal from '@/components/CameraModal';
+import { useTranslation } from '@/lib/i18n';
 import type { ImageUploaderProps } from '../types';
 
 /**
@@ -86,13 +88,53 @@ export const ImageUploader = memo(function ImageUploader({
 
     const galleryInputRef = useRef<HTMLInputElement>(null);
     const [showCamera, setShowCamera] = useState(false);
+    const { language } = useTranslation();
 
-    const openNativePicker = () => {
-        if (isProcessing) return;
+    const triggerFileInput = () => {
         if (galleryInputRef.current) {
             galleryInputRef.current.value = '';
             galleryInputRef.current.click();
         }
+    };
+
+    const openNativePicker = async () => {
+        if (isProcessing) return;
+
+        // On native iOS, present Apple's real UIAlertController(.actionSheet) so
+        // tapping "Take Photo" opens our custom floating CameraModal directly.
+        if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
+            const bridge = (window as any)?.Capacitor?.Plugins?.KlozetWidgetBridge;
+            if (bridge && typeof bridge.presentPhotoSourceSheet === 'function') {
+                const labels =
+                    language === 'en'
+                        ? { libraryLabel: 'Photo Library', cameraLabel: 'Take Photo', cancelLabel: 'Cancel' }
+                        : language === 'fr'
+                          ? { libraryLabel: 'Photothèque', cameraLabel: 'Prendre une photo', cancelLabel: 'Annuler' }
+                          : language === 'de'
+                            ? { libraryLabel: 'Fotomediathek', cameraLabel: 'Foto aufnehmen', cancelLabel: 'Abbrechen' }
+                            : language === 'it'
+                              ? { libraryLabel: 'Libreria foto', cameraLabel: 'Scatta foto', cancelLabel: 'Annulla' }
+                              : language === 'pt'
+                                ? { libraryLabel: 'Fototeca', cameraLabel: 'Tirar foto', cancelLabel: 'Cancelar' }
+                                : { libraryLabel: 'Fototeca', cameraLabel: 'Hacer foto', cancelLabel: 'Cancelar' };
+                try {
+                    const res = await bridge.presentPhotoSourceSheet(labels);
+                    if (res?.choice === 'camera') {
+                        setShowCamera(true);
+                        return;
+                    }
+                    if (res?.choice === 'library') {
+                        triggerFileInput();
+                        return;
+                    }
+                    return; // canceled
+                } catch {
+                    // Fallback to standard file picker if plugin call fails
+                }
+            }
+        }
+
+        triggerFileInput();
     };
 
     const handleCameraCapture = (file: File) => {
@@ -178,18 +220,6 @@ export const ImageUploader = memo(function ImageUploader({
                     />
                 )}
             </div>
-
-            {/* Direct Floating Camera Button (same floating CameraModal as Kloe) */}
-            {!image && !isProcessing && (
-                <button
-                    type="button"
-                    onClick={() => setShowCamera(true)}
-                    className="mt-2.5 w-full max-w-[240px] mx-auto h-10 px-4 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--background-tertiary)] border border-[var(--border-color)] text-[var(--foreground)] text-xs font-semibold flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer touch-manipulation"
-                >
-                    <Camera className="w-4 h-4 text-[var(--brand-pink)] shrink-0" />
-                    <span>Hacer foto</span>
-                </button>
-            )}
 
             <CameraModal
                 isOpen={showCamera}

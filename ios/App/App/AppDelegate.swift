@@ -15,7 +15,8 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "reloadWidget", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "updateWidgetSnapshot", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveOfflineCache", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "getOfflineCache", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "getOfflineCache", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "presentPhotoSourceSheet", returnType: CAPPluginReturnPromise)
     ]
 
     private static let offlineQueue = DispatchQueue(label: "es.klozet.offlineVaultQueue", qos: .utility)
@@ -265,6 +266,46 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
                     "images": imagesMap
                 ])
             }
+        }
+    }
+
+    /// Presents Apple's real native iOS UIAlertController(.actionSheet) so choosing
+    /// "Take Photo" opens Klozet's custom floating CameraModal instead of iOS's system camera.
+    @objc func presentPhotoSourceSheet(_ call: CAPPluginCall) {
+        let libraryLabel = call.getString("libraryLabel") ?? "Fototeca"
+        let cameraLabel = call.getString("cameraLabel") ?? "Hacer foto"
+        let cancelLabel = call.getString("cancelLabel") ?? "Cancelar"
+
+        DispatchQueue.main.async { [weak self] in
+            guard let vc = self?.bridge?.viewController else {
+                call.resolve(["choice": "library"])
+                return
+            }
+
+            let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+
+            sheet.addAction(UIAlertAction(title: libraryLabel, style: .default) { _ in
+                call.resolve(["choice": "library"])
+            })
+            sheet.addAction(UIAlertAction(title: cameraLabel, style: .default) { _ in
+                call.resolve(["choice": "camera"])
+            })
+            sheet.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { _ in
+                call.resolve(["choice": "cancel"])
+            })
+
+            if let popover = sheet.popoverPresentationController {
+                popover.sourceView = vc.view
+                popover.sourceRect = CGRect(
+                    x: vc.view.bounds.midX,
+                    y: vc.view.bounds.midY,
+                    width: 1,
+                    height: 1
+                )
+                popover.permittedArrowDirections = []
+            }
+
+            vc.present(sheet, animated: true)
         }
     }
 }
