@@ -229,7 +229,7 @@ export async function POST(request: NextRequest) {
       .eq('id', user.id)
       .maybeSingle();
 
-    const subResult = validateUserSubscription(userProfile);
+    const subResult = validateUserSubscription(userProfile, user.email);
     const isPremium = subResult.isPremium;
     if (subResult.isExpired) {
       syncExpiredProfileIfNecessary(user.id, subResult).catch(() => {});
@@ -540,7 +540,7 @@ export async function GET() {
       .eq('id', user.id)
       .maybeSingle();
 
-    const subResult = validateUserSubscription(userProfile);
+    const subResult = validateUserSubscription(userProfile, user.email);
     const isPremium = subResult.isPremium;
     if (subResult.isExpired) {
       syncExpiredProfileIfNecessary(user.id, subResult).catch(() => {});

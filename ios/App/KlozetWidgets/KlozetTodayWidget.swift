@@ -285,9 +285,9 @@ struct KlozetTodayWidgetView: View {
                             .foregroundStyle(klozetPink)
                     }
                 }
-                .frame(width: w * 0.50, height: h - 16, alignment: .center)
+                .frame(width: w * 0.42, height: h - 26, alignment: .center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                .padding(.trailing, 6)
+                .padding(.trailing, 8)
             }
             .frame(width: w, height: h)
             .clipped()

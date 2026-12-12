@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Perfil no encontrado' }, { status: 404 });
     }
 
-    const subValidation = validateUserSubscription(profile);
+    const subValidation = validateUserSubscription(profile, user.email);
 
     // If grace period expired and user is demoted, sync Supabase
     if (subValidation.isExpired && profile.is_premium) {
@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
 
     const { data: expiredProfiles, error } = await supabaseAdmin
       .from('profiles')
-      .select('id, full_name, username, subscription_period_end, subscription_status')
+      .select('id, full_name, username, subscription_plan, subscription_period_end, subscription_status')
       .eq('is_premium', true)
       .not('subscription_period_end', 'is', null)
       .lt('subscription_period_end', cutoffDate);

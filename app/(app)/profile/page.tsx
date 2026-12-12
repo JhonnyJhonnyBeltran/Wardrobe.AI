@@ -50,7 +50,7 @@ type TabType = 'posts' | 'saved';
 
 export default function ProfilePage() {
   const { user } = useUser();
-  const { t } = useTranslation();
+  const { t, tr } = useTranslation();
   const router = useRouter();
   const { openFolderModal, setCreateMenuOpen, refetchTrigger, setTabBarHidden } = useUiStore();
   
@@ -250,7 +250,7 @@ export default function ProfilePage() {
               className="relative w-full max-w-sm bg-[var(--background)] rounded-3xl shadow-2xl overflow-hidden border border-[var(--border-color)]/30"
             >
               <div className="flex items-center justify-between p-5 border-b border-[var(--border-color)]">
-                <h2 className="text-lg font-bold">Nueva carpeta</h2>
+                <h2 className="text-lg font-bold">{tr('Nueva carpeta')}</h2>
                 <button
                   onClick={() => { setShowCreateFolder(false); setNewFolderName(''); }}
                   className="p-2 -mr-2 hover:bg-[var(--background-secondary)] rounded-full transition-colors"
@@ -264,7 +264,7 @@ export default function ProfilePage() {
                   type="text"
                   value={newFolderName}
                   onChange={(e) => setNewFolderName(e.target.value)}
-                  placeholder="Nombre de la carpeta"
+                  placeholder={tr('Nombre de la carpeta')}
                   className="w-full px-4 py-3 bg-[var(--background-secondary)] border border-[var(--border-color)] rounded-xl text-[var(--foreground)] focus:outline-none focus:border-[var(--foreground-tertiary)] transition-all font-medium"
                   autoFocus
                   onKeyDown={(e) => e.key === 'Enter' && createFolder()}
@@ -345,7 +345,7 @@ export default function ProfilePage() {
                       <span>Borrando...</span>
                     </>
                   ) : (
-                    <span>Eliminar</span>
+                    <span>{t.common.delete}</span>
                   )}
                 </button>
               </div>
@@ -415,11 +415,11 @@ export default function ProfilePage() {
               </div>
               <div>
                 <div className="font-bold text-lg">{profileStats.followers}</div>
-                <div className="text-xs text-[var(--foreground-secondary)]">Seguidores</div>
+                <div className="text-xs text-[var(--foreground-secondary)]">{t.profile.followers}</div>
               </div>
               <div>
                 <div className="font-bold text-lg">{profileStats.following}</div>
-                <div className="text-xs text-[var(--foreground-secondary)]">Seguidos</div>
+                <div className="text-xs text-[var(--foreground-secondary)]">{t.profile.following}</div>
               </div>
             </div>
           </div>
@@ -440,15 +440,15 @@ export default function ProfilePage() {
                 href="/profile/edit" 
                 className="flex-1 h-11 flex items-center justify-center gap-2 px-5 rounded-full kz-pink-surface border border-white/25 text-white font-bold text-sm hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
               >
-                Editar perfil
+                {t.profile.editProfile}
               </Link>
               <Link
                 href="/profile/settings"
                 className="group hidden md:flex h-11 items-center justify-center gap-2 px-5 rounded-full bg-[var(--background-secondary)] text-[var(--foreground)] border border-[var(--border-color)] hover:border-[var(--brand-pink,#FF66C4)] hover:text-[var(--brand-pink,#FF66C4)] font-semibold text-sm transition-all cursor-pointer shrink-0 active:scale-95 shadow-xs"
-                title="Configuración"
+                title={tr('Configuración')}
               >
                 <Settings className="w-4 h-4 text-[var(--foreground-secondary)] transition-all duration-300 group-hover:text-[var(--brand-pink,#FF66C4)] group-hover:rotate-45" />
-                <span>Configuración</span>
+                <span>{tr('Configuración')}</span>
               </Link>
             </div>
 
@@ -516,8 +516,8 @@ export default function ProfilePage() {
                 ) : posts.length === 0 ? (
                   <EmptyState
                     icon={Grid3x3}
-                    title="Aún no hay publicaciones"
-                    description="Comparte tus mejores outfits con la comunidad."
+                    title={tr('Aún no hay publicaciones')}
+                    description={tr('Comparte tus mejores outfits con la comunidad.')}
                     actionLabel="Crear publicación"
                     actionHref="/create-post"
                     fullHeight={false}
@@ -632,13 +632,13 @@ export default function ProfilePage() {
                 {folders.length > 0 ? (
                   <div className="p-4 border-b border-[var(--border-color)]">
                     <div className="flex items-center justify-between mb-3">
-                      <h3 className="font-semibold text-sm text-[var(--foreground)]">Carpetas</h3>
+                      <h3 className="font-semibold text-sm text-[var(--foreground)]">{tr('Carpetas')}</h3>
                       <button
                         onClick={() => setShowCreateFolder(true)}
                         className="text-[var(--brand-pink)] hover:text-[var(--brand-pink)]/80 transition-colors text-xs font-semibold flex items-center gap-1"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>Añadir carpeta</span>
+                        <span>{tr('Añadir carpeta')}</span>
                       </button>
                     </div>
 
@@ -681,7 +681,7 @@ export default function ProfilePage() {
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kz-pink-surface border border-white/25 text-white text-xs font-bold hover:scale-[1.03] active:scale-[0.97] transition-all cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Crear carpeta</span>
+                      <span>{tr('Crear carpeta')}</span>
                     </button>
                   </div>
                 )}
@@ -690,7 +690,7 @@ export default function ProfilePage() {
                 <div className="p-2 md:p-4">
                   <div className="flex items-center justify-between mb-3 px-2">
                     <h3 className="font-semibold text-sm text-[var(--foreground)]">
-                      {selectedFolder ? `${selectedFolder.name}` : 'Guardados'}
+                      {selectedFolder ? `${selectedFolder.name}` : tr('Guardados')}
                     </h3>
                     {selectedFolder && (
                       <button
@@ -698,7 +698,7 @@ export default function ProfilePage() {
                         className="text-xs text-red-500 hover:text-red-600 flex items-center gap-1 font-semibold px-2.5 py-1 rounded-lg hover:bg-red-500/10 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        <span>Eliminar carpeta</span>
+                        <span>{tr('Eliminar carpeta')}</span>
                       </button>
                     )}
                   </div>
@@ -708,7 +708,7 @@ export default function ProfilePage() {
                   ) : savedPosts.length === 0 ? (
                     <EmptyState
                       icon={Bookmark}
-                      title="No hay guardados"
+                      title={tr('No hay guardados')}
                       description={selectedFolder ? `No hay publicaciones en "${selectedFolder.name}"` : 'Guarda las publicaciones que te inspiren.'}
                       actionLabel={!selectedFolder ? 'Explorar feed' : undefined}
                       actionHref={!selectedFolder ? '/feed' : undefined}

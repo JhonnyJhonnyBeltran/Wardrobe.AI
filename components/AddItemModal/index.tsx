@@ -20,6 +20,7 @@ import { X, Loader2, Check, Plus } from 'lucide-react';
 import { Button, AdvisorModal } from '@/components';
 import { useBodyScrollLock } from '@/lib/hooks';
 import { useUiStore } from '@/store/uiStore';
+import { launchGarmentConfetti } from '@/lib/confetti';
 import { normalizeBrand, generateSlug } from '@/lib/utils/string';
 import { showDatabaseError } from '@/lib/errorModal';
 
@@ -146,6 +147,10 @@ export default function AddItemModal({
                     }
                 }
 
+                if (addedCount > 0) {
+                    launchGarmentConfetti();
+                }
+
                 useUiStore.getState().clearPendingUploadItem();
                 resetForm();
                 onClose();
@@ -221,6 +226,7 @@ export default function AddItemModal({
             }
 
             if (!isEditing) {
+                launchGarmentConfetti();
                 useUiStore.getState().clearPendingUploadItem();
                 resetForm();
             }

@@ -18,6 +18,7 @@ import { useTourStore } from '@/store/tourStore';
 import { syncNativeWidget, resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
 import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
 import { getGpsSettings } from '@/lib/location/locationSettings';
+import { useTranslation } from '@/lib/i18n';
 
 // Helper to format date as YYYY-MM-DD in exact local calendar timezone
 const formatDateToSQL = (date: Date) => {
@@ -61,6 +62,7 @@ export default function OutfitCalendar({
   onTodayAutoSelected?: () => void;
 }) {
   const { user, isPremium } = useUser();
+  const { tr, localeTag } = useTranslation();
   const { showModal, openPremiumModal, setTabBarHidden } = useUiStore();
   const isPro = isPremium();
   const [outfitSearchQuery, setOutfitSearchQuery] = useState('');
@@ -741,7 +743,7 @@ export default function OutfitCalendar({
                     <MapPin className="w-5 h-5" />
                   </span>
                   <span className="text-lg font-bold text-[var(--foreground)] truncate">
-                    {weatherCity || 'Añadir ciudad'}
+                    {weatherCity || tr('Añadir ciudad')}
                   </span>
                 </div>
                 {weatherCity && todayWeather ? (
@@ -760,7 +762,7 @@ export default function OutfitCalendar({
 
               <div className="flex justify-between items-center mb-4">
                 <h3 className="font-bold text-[var(--foreground)] text-xl">
-                  Outfit de Hoy
+                  {tr('Outfit de Hoy')}
                 </h3>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
@@ -809,7 +811,7 @@ export default function OutfitCalendar({
                   )}
                 </>
               ) : (
-                <span className="text-[var(--foreground-secondary)]">Añadir ciudad</span>
+                <span className="text-[var(--foreground-secondary)]">{tr('Añadir ciudad')}</span>
               )}
             </button>
           </div>
@@ -900,7 +902,7 @@ export default function OutfitCalendar({
                   className="w-full py-3.5 px-4 rounded-2xl bg-[var(--brand-pink)] text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-lg shadow-[var(--brand-pink)]/35 hover:shadow-[0_0_22px_rgba(255,102,196,0.5)] active:opacity-90 transition-all cursor-pointer"
                 >
                   <Plus className="w-5 h-5 stroke-[2.5]" />
-                  Añadir outfit para hoy
+                  {tr('Añadir outfit para hoy')}
                 </motion.button>
               ) : (
                 <motion.button
@@ -909,7 +911,7 @@ export default function OutfitCalendar({
                   className="w-full py-3.5 px-4 rounded-2xl bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700/60 text-zinc-400 dark:text-zinc-500 font-bold text-sm flex items-center justify-center gap-2 hover:border-[var(--brand-pink)]/50 hover:text-[var(--brand-pink)] transition-all cursor-pointer shadow-xs"
                 >
                   <Lock className="w-4 h-4 text-zinc-400 dark:text-zinc-500" />
-                  Añadir outfit para hoy (Klozet Pro)
+                  {tr('Añadir outfit para hoy')} (Klozet Pro)
                 </motion.button>
               )}
             </div>
@@ -959,7 +961,7 @@ export default function OutfitCalendar({
 
                 <div className="px-6 py-3.5 sm:py-4 flex items-center justify-between">
                   <h3 className="text-xl font-bold text-[var(--foreground)] capitalize">
-                    {selectedDate.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
+                    {selectedDate.toLocaleDateString(localeTag, { weekday: 'long', day: 'numeric', month: 'long' })}
                   </h3>
                   <button
                     type="button"
@@ -1033,7 +1035,7 @@ export default function OutfitCalendar({
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--foreground-secondary)] hover:text-[var(--brand-pink)] transition-colors cursor-pointer"
                     >
                       <MapPin className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                      <span>Añadir ciudad para ver el tiempo</span>
+                      <span>{tr('Añadir ciudad para ver el tiempo')}</span>
                     </button>
                   )}
                 </div>
@@ -1051,7 +1053,7 @@ export default function OutfitCalendar({
                     {selectedDayOutfits.length > 0 ? (
                       <>
                         <Plus className="w-5 h-5" />
-                        Añadir otro Outfit
+                        {tr('Añadir otro Outfit')}
                       </>
                     ) : (
                       <>
@@ -1125,8 +1127,8 @@ export default function OutfitCalendar({
                     <ChevronLeft className="w-6 h-6" />
                   </button>
                   <div>
-                    <h3 className="text-xl font-bold text-[var(--foreground)]">{outfitToSwap ? 'Cambiar Outfit' : 'Selecciona un Outfit'}</h3>
-                    <p className="text-sm text-[var(--foreground-secondary)]">Para el {selectedDate?.toLocaleDateString('es-ES')}</p>
+                    <h3 className="text-xl font-bold text-[var(--foreground)]">{outfitToSwap ? tr('Cambiar Outfit') : tr('Selecciona un Outfit')}</h3>
+                    <p className="text-sm text-[var(--foreground-secondary)]">{selectedDate?.toLocaleDateString(localeTag)}</p>
                   </div>
                 </div>
               </div>
@@ -1137,7 +1139,7 @@ export default function OutfitCalendar({
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--foreground-tertiary)]" />
                   <input
                     type="text"
-                    placeholder="Buscar outfit..."
+                    placeholder={tr('Buscar outfit...')}
                     value={outfitSearchQuery}
                     onChange={(e) => setOutfitSearchQuery(e.target.value)}
                     className="w-full pl-12 pr-4 py-3 bg-[var(--background-secondary)] rounded-2xl text-[var(--foreground)] outline-none border border-transparent focus:border-[var(--border-color)] transition-all placeholder-[var(--foreground-tertiary)] font-medium"
@@ -1207,7 +1209,7 @@ export default function OutfitCalendar({
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-[var(--brand-pink)]" />
-                  <h3 className="text-base font-bold text-[var(--foreground)]">Tu ciudad</h3>
+                  <h3 className="text-base font-bold text-[var(--foreground)]">{tr('Tu ciudad')}</h3>
                 </div>
                 <button
                   type="button"

@@ -70,7 +70,7 @@ export default function SettingsPage() {
         user?.subscriptionStatus === 'lifetime'
     );
     const { language, setLanguage } = useLanguageStore();
-    const { t } = useTranslation();
+    const { t, tr, localeTag } = useTranslation();
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [showFeedbackModal, setShowFeedbackModal] = useState(false);
     const [showCancelModal, setShowCancelModal] = useState(false);
@@ -104,13 +104,13 @@ export default function SettingsPage() {
             try {
                 const date = new Date(user.subscriptionPeriodEnd);
                 if (!isNaN(date.getTime())) {
-                    return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+                    return date.toLocaleDateString(localeTag, { day: 'numeric', month: 'long', year: 'numeric' });
                 }
             } catch {}
         }
         const base = user?.createdAt ? new Date(user.createdAt) : new Date();
         const nextYear = new Date(base.getTime() + 365 * 24 * 60 * 60 * 1000);
-        return nextYear.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+        return nextYear.toLocaleDateString(localeTag, { day: 'numeric', month: 'long', year: 'numeric' });
     };
     
     // Privacy and notification states
@@ -179,7 +179,7 @@ export default function SettingsPage() {
         if (nextEnabled) {
             const res = await requestDeviceGpsPermission();
             if (!res.ok) {
-                toast.info('Activa el permiso de ubicación en los ajustes de tu dispositivo.');
+                toast.info(tr('Activa el permiso de ubicación en los ajustes de tu dispositivo.'));
             }
         }
     };
@@ -214,7 +214,7 @@ export default function SettingsPage() {
     const [passwordSuccess, setPasswordSuccess] = useState(false);
 
     const handleDeleteAccount = async () => {
-        if (deleteInput.trim().toLowerCase() !== 'confirmar') return;
+        if (!['confirmar', 'confirm', 'confirmer', 'bestätigen', 'conferma'].includes(deleteInput.trim().toLowerCase())) return;
         setIsDeleting(true);
         setDeleteError(null);
         try {
@@ -256,7 +256,7 @@ export default function SettingsPage() {
             }
 
             await signOut().catch(() => {});
-            toast.success('Cuenta eliminada permanentemente');
+            toast.success(tr('Cuenta eliminada permanentemente'));
             window.location.replace('/auth');
         } catch (error: any) {
             console.error('Error deleting account:', error);
@@ -272,11 +272,11 @@ export default function SettingsPage() {
         setPasswordError(null);
         setPasswordSuccess(false);
         if (!oldPassword) {
-            setPasswordError('Por favor, introduce tu contraseña actual');
+            setPasswordError(tr('Por favor, introduce tu contraseña actual'));
             return;
         }
         if (!newPassword || newPassword.length < 6) {
-            setPasswordError('La nueva contraseña debe tener al menos 6 caracteres');
+            setPasswordError(tr('La nueva contraseña debe tener al menos 6 caracteres'));
             return;
         }
         setIsUpdatingPassword(true);
@@ -288,7 +288,7 @@ export default function SettingsPage() {
             });
             
             if (signInError) {
-                throw new Error('La contraseña actual es incorrecta');
+                throw new Error(tr('La contraseña actual es incorrecta'));
             }
 
             const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
@@ -303,7 +303,7 @@ export default function SettingsPage() {
             }, 1200);
         } catch (error: any) {
             console.error('Error updating password:', error);
-            setPasswordError(error.message || 'Error al actualizar la contraseña');
+            setPasswordError(error.message || tr('Error al actualizar la contraseña'));
         } finally {
             setIsUpdatingPassword(false);
         }
@@ -352,12 +352,12 @@ export default function SettingsPage() {
                 <Link
                     href="/profile"
                     className="touch-target-44 flex items-center justify-center -ml-2 text-[var(--foreground)] hover:text-[var(--brand-pink)] transition-colors"
-                    aria-label="Volver"
+                    aria-label={tr('Volver')}
                 >
                     <ChevronLeft className="w-6 h-6" />
                 </Link>
                 <h1 className="text-lg font-bold tracking-tight text-[var(--foreground)] absolute left-1/2 -translate-x-1/2 select-none">
-                    Configuración
+                    {tr('Configuración')}
                 </h1>
                 <div className="w-10" />
             </header>
@@ -373,13 +373,13 @@ export default function SettingsPage() {
                     <Link
                         href="/profile"
                         className="p-2 -ml-2 rounded-full text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--background-secondary)] transition-colors cursor-pointer"
-                        aria-label="Volver al perfil"
-                        title="Volver al perfil"
+                        aria-label={tr('Volver al perfil')}
+                        title={tr('Volver al perfil')}
                     >
                         <ChevronLeft className="w-6 h-6" />
                     </Link>
                     <h1 className="text-xl font-bold tracking-tight text-[var(--foreground)] absolute left-1/2 -translate-x-1/2 select-none">
-                        Configuración
+                        {tr('Configuración')}
                     </h1>
                     <div className="w-10" />
                 </motion.div>
@@ -411,25 +411,25 @@ export default function SettingsPage() {
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
                                     <span className="font-bold text-base text-[var(--foreground)] tracking-tight">
-                                        {isPro ? 'Klozet Pro' : 'Klozet Estándar'}
+                                        {isPro ? 'Klozet Pro' : tr('Klozet Estándar')}
                                     </span>
                                     {isPro && !user?.isWithinGracePeriod && (
                                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                            {isPermanentPro ? 'Permanente' : 'Activo'}
+                                            {isPermanentPro ? tr('Permanente') : tr('Activo')}
                                         </span>
                                     )}
                                     {user?.isWithinGracePeriod && (
                                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full">
                                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-                                            Periodo de gracia ({user.graceDaysRemaining ?? 1}d)
+                                            {tr(`Periodo de gracia (${user.graceDaysRemaining ?? 1}d)`)}
                                         </span>
                                     )}
                                 </div>
                                 <p className="text-xs text-[var(--foreground-secondary)] mt-0.5 leading-relaxed">
                                     {isPro 
-                                        ? 'Consultas ilimitadas con Kloe, análisis de fotos y calendario completo'
-                                        : 'Desbloquea estilista Kloe ilimitada, fotos y calendario'}
+                                        ? tr('Consultas ilimitadas con Kloe, análisis de fotos y calendario completo')
+                                        : tr('Desbloquea estilista Kloe ilimitada, fotos y calendario')}
                                 </p>
                             </div>
 
@@ -439,7 +439,7 @@ export default function SettingsPage() {
                                     onClick={() => openPremiumModal('yearly')}
                                     className="px-4 py-2 rounded-full kz-pink-surface border border-white/25 text-white text-xs font-bold shrink-0 hover:scale-[1.03] active:scale-[0.97] transition-all cursor-pointer shadow-sm"
                                 >
-                                    Mejorar
+                                    {tr('Mejorar')}
                                 </button>
                             )}
                         </div>
@@ -455,7 +455,7 @@ export default function SettingsPage() {
                                     onClick={handleOpenStripePortal}
                                     className="px-3.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] shrink-0 cursor-pointer shadow-sm self-start sm:self-auto"
                                 >
-                                    Actualizar tarjeta
+                                    {tr('Actualizar tarjeta')}
                                 </button>
                             </div>
                         )}
@@ -464,15 +464,15 @@ export default function SettingsPage() {
                         {isPro && isPermanentPro && (
                             <div className="mt-4 pt-3.5 border-t border-[var(--border-color)]/70 flex items-center gap-2 text-xs text-[var(--foreground-secondary)]">
                                 <InfinityIcon className="w-4 h-4 text-[var(--brand-pink)] shrink-0" />
-                                <span className="font-semibold text-[var(--foreground)]">Suscripción permanente</span>
-                                <span className="text-[var(--foreground-tertiary)]">· Sin cobros ni renovaciones</span>
+                                <span className="font-semibold text-[var(--foreground)]">{tr('Suscripción permanente')}</span>
+                                <span className="text-[var(--foreground-tertiary)]">{tr('· Sin cobros ni renovaciones')}</span>
                             </div>
                         )}
                         {isPro && !isPermanentPro && (
                             <div className="mt-4 pt-3.5 border-t border-[var(--border-color)]/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                                 <div className="flex items-center gap-2 text-xs text-[var(--foreground-secondary)]">
                                     <Calendar className="w-3.5 h-3.5 text-[var(--brand-pink)] shrink-0" />
-                                    <span className="text-[var(--foreground-tertiary)]">Próximo cobro:</span>
+                                    <span className="text-[var(--foreground-tertiary)]">{tr('Próximo cobro:')}</span>
                                     <span className="font-semibold text-[var(--foreground)]">
                                         {formatNextPaymentDate()}
                                     </span>
@@ -482,7 +482,7 @@ export default function SettingsPage() {
                                     onClick={() => setShowCancelModal(true)}
                                     className="text-xs font-medium text-[var(--foreground-tertiary)] hover:text-red-500 transition-colors text-left sm:text-right cursor-pointer underline underline-offset-2"
                                 >
-                                    Gestionar o cancelar suscripción
+                                    {tr('Gestionar o cancelar suscripción')}
                                 </button>
                             </div>
                         )}
@@ -495,8 +495,8 @@ export default function SettingsPage() {
                                     <Edit className="w-5 h-5 text-[var(--brand-pink)]" />
                                 </div>
                                 <div className="flex-1">
-                                    <div className="font-medium text-[var(--foreground)]">Datos personales y cómo eres</div>
-                                    <div className="text-xs text-[var(--foreground-tertiary)]">Avatar, nombre, bio, altura, tipo de cuerpo, ojos y pelo</div>
+                                    <div className="font-medium text-[var(--foreground)]">{tr('Datos personales y cómo eres')}</div>
+                                    <div className="text-xs text-[var(--foreground-tertiary)]">{tr('Avatar, nombre, bio, altura, tipo de cuerpo, ojos y pelo')}</div>
                                 </div>
                                 <ChevronLeft className="w-5 h-5 text-[var(--foreground-tertiary)] rotate-180" />
                             </div>
@@ -610,7 +610,7 @@ export default function SettingsPage() {
                                 href="/profile/settings/notifications"
                                 className="text-xs font-semibold text-[var(--brand-pink)] hover:underline flex items-center gap-1 cursor-pointer"
                             >
-                                Ver todas
+                                {tr('Ver todas')}
                                 <ChevronLeft className="w-4 h-4 rotate-180" />
                             </Link>
                         </div>
@@ -652,18 +652,18 @@ export default function SettingsPage() {
                                 <MapPin className="w-5 h-5 text-[var(--brand-pink)]" />
                             </div>
                             <div>
-                                <div className="font-medium text-[var(--foreground)]">Ubicación GPS</div>
+                                <div className="font-medium text-[var(--foreground)]">{tr('Ubicación GPS')}</div>
                                 <div className="text-xs text-[var(--foreground-tertiary)]">
-                                    Localización del móvil para clima y sugerencias
+                                    {tr('Localización del móvil para clima y sugerencias')}
                                 </div>
                             </div>
                         </div>
                         <div className="space-y-3">
                             <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--background-secondary)] cursor-pointer">
                                 <div className="min-w-0">
-                                    <div className="text-sm text-[var(--foreground)]">Ubicación GPS del móvil</div>
+                                    <div className="text-sm text-[var(--foreground)]">{tr('Ubicación GPS del móvil')}</div>
                                     <div className="text-[11px] text-[var(--foreground-tertiary)]">
-                                        Detecta tu ciudad automáticamente
+                                        {tr('Detecta tu ciudad automáticamente')}
                                     </div>
                                 </div>
                                 <div
@@ -677,9 +677,9 @@ export default function SettingsPage() {
                             </label>
                             <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--background-secondary)] cursor-pointer">
                                 <div className="min-w-0">
-                                    <div className="text-sm text-[var(--foreground)]">Clima automático en calendario y widget</div>
+                                    <div className="text-sm text-[var(--foreground)]">{tr('Clima automático en calendario y widget')}</div>
                                     <div className="text-[11px] text-[var(--foreground-tertiary)]">
-                                        Actualiza la temperatura según donde estés
+                                        {tr('Actualiza la temperatura según donde estés')}
                                     </div>
                                 </div>
                                 <div
@@ -708,12 +708,12 @@ export default function SettingsPage() {
                                 <div>
                                     <div className="font-semibold text-sm text-[var(--foreground)]">{t.profile.security}</div>
                                     <div className="text-xs text-[var(--foreground-tertiary)]">
-                                        Cambiar contraseña de acceso
+                                        {tr('Cambiar contraseña de acceso')}
                                     </div>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
-                                <span className="text-xs font-semibold text-[var(--brand-pink)] hidden sm:inline">Modificar</span>
+                                <span className="text-xs font-semibold text-[var(--brand-pink)] hidden sm:inline">{tr('Modificar')}</span>
                                 <ChevronRight className="w-4 h-4 text-[var(--foreground-tertiary)] group-hover:text-[var(--brand-pink)] transition-colors" />
                             </div>
                         </div>
@@ -745,14 +745,14 @@ export default function SettingsPage() {
                 <motion.div variants={itemVariants} className="mb-6">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <h2 className="text-sm font-semibold text-[var(--foreground-secondary)] uppercase tracking-wider">
-                            Tu Estilo
+                            {tr('Tu Estilo')}
                         </h2>
                         <Link
                             href="/onboarding/preferences?from=settings&step=styles"
                             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--brand-pink)] text-white text-xs font-semibold hover:opacity-90 transition-opacity"
                         >
                             <Edit className="w-3.5 h-3.5" />
-                            <span>Editar estilo</span>
+                            <span>{tr('Editar estilo')}</span>
                         </Link>
                     </div>
                     <Card className="p-5">
@@ -762,12 +762,12 @@ export default function SettingsPage() {
                                     {t.profile.accessories}
                                 </div>
                                 <div className="font-medium text-sm text-[var(--foreground)]">
-                                    {user.accessoriesStyle === 'minimalista' ? 'Minimalista' :
-                                     user.accessoriesStyle === 'clasico' ? 'Clásico / Elegante' :
-                                     user.accessoriesStyle === 'llamativo' ? 'Statement / Llamativo' :
-                                     user.accessoriesStyle === 'urbano' ? 'Urbano / Streetwear' :
-                                     user.accessoriesStyle === 'ninguno' ? 'Sin accesorios' :
-                                     user.usesAccessories ? 'Minimalista' : 'Sin accesorios'}
+                                    {user.accessoriesStyle === 'minimalista' ? tr('Minimalista') :
+                                     user.accessoriesStyle === 'clasico' ? tr('Clásico / Elegante') :
+                                     user.accessoriesStyle === 'llamativo' ? tr('Statement / Llamativo') :
+                                     user.accessoriesStyle === 'urbano' ? tr('Urbano / Streetwear') :
+                                     user.accessoriesStyle === 'ninguno' ? tr('Sin accesorios') :
+                                     user.usesAccessories ? tr('Minimalista') : tr('Sin accesorios')}
                                 </div>
                             </div>
 
@@ -782,14 +782,14 @@ export default function SettingsPage() {
                                                 key={idx}
                                                 className="px-3 py-1.5 rounded-full bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] text-xs font-medium"
                                             >
-                                                {styleNames[style] || style}
+                                                {tr(styleNames[style] || style)}
                                             </span>
                                         ))}
                                     </div>
                                 </div>
                             ) : (
                                 <p className="text-xs text-[var(--foreground-tertiary)]">
-                                    Todavía no has elegido tus estilos preferidos. Pulsa Editar estilo para definirlos.
+                                    {tr('Todavía no has elegido tus estilos preferidos. Pulsa Editar estilo para definirlos.')}
                                 </p>
                             )}
                         </div>
@@ -799,7 +799,7 @@ export default function SettingsPage() {
                 {/* SOPORTE Y REPORTES */}
                 <motion.div variants={itemVariants} className="mb-6">
                     <h2 className="text-sm font-semibold text-[var(--foreground-secondary)] uppercase tracking-wider mb-4">
-                        Soporte y Ayuda
+                        {tr('Soporte y Ayuda')}
                     </h2>
                     <Card className="overflow-hidden divide-y divide-[var(--border-color)]">
                         <button
@@ -811,9 +811,9 @@ export default function SettingsPage() {
                                 <HelpCircle className="w-5 h-5 text-[var(--brand-pink)]" />
                             </div>
                             <div className="flex-1">
-                                <div className="font-medium text-[var(--foreground)]">Reportar un problema o sugerencia</div>
+                                <div className="font-medium text-[var(--foreground)]">{tr('Reportar un problema o sugerencia')}</div>
                                 <div className="text-xs text-[var(--foreground-tertiary)]">
-                                    Envía comentarios o avisa de cualquier fallo directamente al equipo
+                                    {tr('Envía comentarios o avisa de cualquier fallo directamente al equipo')}
                                 </div>
                             </div>
                             <ChevronRight className="w-4 h-4 text-[var(--foreground-tertiary)] shrink-0" />
@@ -885,10 +885,10 @@ export default function SettingsPage() {
                                         </div>
                                         <div>
                                             <h3 className="text-base font-bold text-[var(--foreground)] tracking-tight">
-                                                Cambiar Contraseña
+                                                {tr('Cambiar Contraseña')}
                                             </h3>
                                             <p className="text-xs text-[var(--foreground-tertiary)]">
-                                                Seguridad de tu cuenta
+                                                {tr('Seguridad de tu cuenta')}
                                             </p>
                                         </div>
                                     </div>
@@ -908,7 +908,7 @@ export default function SettingsPage() {
                                 <div className="space-y-4">
                                     <div>
                                         <label className="block text-xs font-semibold text-[var(--foreground-secondary)] uppercase tracking-wider mb-2">
-                                            Contraseña actual
+                                            {tr('Contraseña actual')}
                                         </label>
                                         <div className="relative">
                                             <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-tertiary)] pointer-events-none" />
@@ -916,7 +916,7 @@ export default function SettingsPage() {
                                                 type={showOldPassword ? 'text' : 'password'}
                                                 value={oldPassword}
                                                 onChange={(e) => setOldPassword(e.target.value)}
-                                                placeholder="Introduce tu contraseña actual" 
+                                                placeholder={tr('Introduce tu contraseña actual')} 
                                                 className="w-full bg-[var(--background-secondary)] text-[var(--foreground)] pl-10 pr-11 py-3 rounded-2xl border border-[var(--border-color)] focus:border-[var(--brand-pink)] focus:ring-1 focus:ring-[var(--brand-pink)] outline-none text-sm transition-all placeholder:text-[var(--foreground-tertiary)]"
                                             />
                                             <button
@@ -931,7 +931,7 @@ export default function SettingsPage() {
 
                                     <div>
                                         <label className="block text-xs font-semibold text-[var(--foreground-secondary)] uppercase tracking-wider mb-2">
-                                            Nueva contraseña
+                                            {tr('Nueva contraseña')}
                                         </label>
                                         <div className="relative">
                                             <Key className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-tertiary)] pointer-events-none" />
@@ -939,7 +939,7 @@ export default function SettingsPage() {
                                                 type={showNewPassword ? 'text' : 'password'}
                                                 value={newPassword}
                                                 onChange={(e) => setNewPassword(e.target.value)}
-                                                placeholder="Mínimo 6 caracteres" 
+                                                placeholder={tr('Mínimo 6 caracteres')} 
                                                 className="w-full bg-[var(--background-secondary)] text-[var(--foreground)] pl-10 pr-11 py-3 rounded-2xl border border-[var(--border-color)] focus:border-[var(--brand-pink)] focus:ring-1 focus:ring-[var(--brand-pink)] outline-none text-sm transition-all placeholder:text-[var(--foreground-tertiary)]"
                                             />
                                             <button
@@ -959,7 +959,7 @@ export default function SettingsPage() {
                                     )}
                                     {passwordSuccess && (
                                         <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-xs font-semibold">
-                                            ¡Contraseña actualizada correctamente!
+                                            {tr('¡Contraseña actualizada correctamente!')}
                                         </div>
                                     )}
 
@@ -984,10 +984,10 @@ export default function SettingsPage() {
                                             {isUpdatingPassword ? (
                                                 <>
                                                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                    <span>Guardando...</span>
+                                                    <span>{tr('Guardando...')}</span>
                                                 </>
                                             ) : (
-                                                'Actualizar contraseña'
+                                                tr('Actualizar contraseña')
                                             )}
                                         </button>
                                     </div>
@@ -1022,13 +1022,13 @@ export default function SettingsPage() {
                                         {t.profile.deleteAccountConfirm}
                                     </h3>
                                     <p className="text-[var(--foreground-tertiary)] text-sm mb-4">
-                                        Esta acción no se puede deshacer. Por favor, escribe <strong>confirmar</strong> para eliminar tu cuenta y todos tus datos asociados.
+                                        {tr('Esta acción no se puede deshacer. Escribe')} <strong>{language === 'en' ? 'confirm' : language === 'fr' ? 'confirmer' : language === 'de' ? 'bestätigen' : language === 'it' ? 'conferma' : 'confirmar'}</strong>.
                                     </p>
                                     <input 
                                         type="text" 
                                         value={deleteInput}
                                         onChange={(e) => setDeleteInput(e.target.value)}
-                                        placeholder="Escribe confirmar" 
+                                        placeholder={tr('Escribe confirmar')} 
                                         className="w-full bg-[var(--background-secondary)] text-[var(--foreground)] px-4 py-3 rounded-xl border border-[var(--border-color)] focus:border-red-500 outline-none"
                                     />
                                     {deleteError && (
@@ -1088,7 +1088,7 @@ export default function SettingsPage() {
                                         </div>
                                         <div>
                                             <h3 className="text-base font-bold text-[var(--foreground)] tracking-tight">
-                                                Gestionar o cancelar suscripción
+                                                {tr('Gestionar o cancelar suscripción')}
                                             </h3>
                                             <p className="text-xs text-[var(--foreground-tertiary)]">
                                                 Klozet Pro
@@ -1108,10 +1108,10 @@ export default function SettingsPage() {
                                     <div className="p-4 rounded-2xl bg-[var(--background-secondary)]/80 border border-[var(--border-color)]/60">
                                         <h4 className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider mb-2 flex items-center gap-1.5">
                                             <Globe className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                                            <span>Pagos por Web (Stripe / Tarjeta)</span>
+                                            <span>{tr('Pagos por Web (Stripe / Tarjeta)')}</span>
                                         </h4>
                                         <p className="text-xs text-[var(--foreground-secondary)] leading-relaxed mb-3">
-                                            Si te suscribiste por web con tarjeta, Apple Pay o Google Pay, puedes cancelar o cambiar de plan en el portal de Stripe:
+                                            {tr('Si te suscribiste por web con tarjeta, Apple Pay o Google Pay, puedes cancelar o cambiar de plan en el portal de Stripe:')}
                                         </p>
                                         <button
                                             type="button"
@@ -1122,12 +1122,12 @@ export default function SettingsPage() {
                                             {isOpeningPortal ? (
                                                 <>
                                                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                    <span>Conectando con Stripe...</span>
+                                                    <span>{tr('Conectando con Stripe...')}</span>
                                                 </>
                                             ) : (
                                                 <>
                                                     <ExternalLink className="w-3.5 h-3.5" />
-                                                    <span>Abrir portal de suscripción en Stripe</span>
+                                                    <span>{tr('Abrir portal de suscripción en Stripe')}</span>
                                                 </>
                                             )}
                                         </button>
@@ -1136,11 +1136,11 @@ export default function SettingsPage() {
                                     <div className="p-4 rounded-2xl bg-[var(--background-secondary)]/80 border border-[var(--border-color)]/60">
                                         <h4 className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider mb-2 flex items-center gap-1.5">
                                             <Smartphone className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                                            <span>Pagos en Móvil (App Store / Google Play)</span>
+                                            <span>{tr('Pagos en Móvil (App Store / Google Play)')}</span>
                                         </h4>
                                         <div className="space-y-2.5 text-xs text-[var(--foreground-secondary)] leading-relaxed">
                                             <p>
-                                                Si te suscribiste desde tu iPhone o iPad, tu suscripción está vinculada a tu Apple ID y se cancela o modifica directamente en Apple:
+                                                {tr('Si te suscribiste desde tu iPhone o iPad, tu suscripción está vinculada a tu Apple ID y se cancela o modifica directamente en Apple:')}
                                             </p>
                                             <a
                                                 href="https://apps.apple.com/account/subscriptions"
@@ -1148,7 +1148,7 @@ export default function SettingsPage() {
                                                 rel="noopener noreferrer"
                                                 className="w-full py-2.5 px-4 rounded-full bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold hover:opacity-90 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm text-center"
                                             >
-                                                <span>Abrir suscripciones de Apple ID</span>
+                                                <span>{tr('Abrir suscripciones de Apple ID')}</span>
                                                 <ExternalLink className="w-3.5 h-3.5" />
                                             </a>
                                             <p className="text-[11px] text-[var(--foreground-tertiary)] pt-1">
@@ -1166,7 +1166,7 @@ export default function SettingsPage() {
                                         onClick={() => setShowCancelModal(false)}
                                         className="w-full py-3 px-4 rounded-full bg-[var(--background-secondary)] text-[var(--foreground)] text-xs font-semibold hover:bg-[var(--border-color)] transition-colors cursor-pointer"
                                     >
-                                        Cerrar
+                                        {tr('Cerrar')}
                                     </button>
                                 </div>
                             </motion.div>
@@ -1182,21 +1182,21 @@ export default function SettingsPage() {
                 {/* Version & Legal Footer */}
                 <motion.div variants={itemVariants} className="text-center mt-8 pb-4">
                     <p className="text-[11px] text-[var(--foreground-tertiary)] mb-3 leading-relaxed">
-                        Al usar Klozet, aceptas nuestros <br className="sm:hidden" />
+                        {tr('Al usar Klozet, aceptas nuestros')} <br className="sm:hidden" />
                         <button
                             type="button"
                             onClick={() => setLegalModal('terms')}
                             className="underline hover:text-[var(--foreground)] transition-colors cursor-pointer"
                         >
-                            Términos de Servicio
+                            {tr('Términos de Servicio')}
                         </button>{' '}
-                        y{' '}
+                        &amp;{' '}
                         <button
                             type="button"
                             onClick={() => setLegalModal('privacy')}
                             className="underline hover:text-[var(--foreground)] transition-colors cursor-pointer"
                         >
-                            Política de Privacidad
+                            {tr('Política de Privacidad')}
                         </button>
                         .
                     </p>

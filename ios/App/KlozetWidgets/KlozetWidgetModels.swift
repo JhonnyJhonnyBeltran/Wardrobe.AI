@@ -195,7 +195,7 @@ struct KlozetWidgetSnapshot: Codable {
                         let scale = max(0.35, min(2.4, CGFloat(entry.item.scale ?? 1.0)))
                         let rotDeg = CGFloat(entry.item.rotation ?? 0.0)
 
-                        let targetBoxW = canvasSize.width * 0.56 * scale
+                        let targetBoxW = canvasSize.width * 0.48 * scale
                         let targetBoxH = targetBoxW * (4.0 / 3.0)
                         let imgSize = entry.image.size
                         let aspect = imgSize.width / max(1.0, imgSize.height)

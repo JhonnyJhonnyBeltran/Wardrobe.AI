@@ -35,6 +35,7 @@ import { Button, LogoMark } from '@/components';
 import { useUser } from '@/store/userStore';
 import { useTourStore } from '@/store/tourStore';
 import { useSocial } from '@/lib/hooks/useSocial';
+import { useTranslation } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase/client';
 import { showDatabaseError } from '@/lib/errorModal';
 import { requestSystemNotificationPermission } from '@/lib/notifications/desktopNotification';
@@ -202,6 +203,7 @@ function PreferencesContent() {
 
     const { user, setUser, isLoading: isLoadingUser } = useUser();
     const { checkUsernameAvailability } = useSocial();
+    const { tr } = useTranslation();
 
     // Identity state (only shown if OAuth user without custom handle on first onboarding)
     const [fullName, setFullName] = useState('');
@@ -361,7 +363,7 @@ function PreferencesContent() {
         }
 
         if (clean.length < 3) {
-            if (clean.length > 0) setUsernameError('Mínimo 3 caracteres');
+            if (clean.length > 0) setUsernameError(tr('Mínimo 3 caracteres'));
             return;
         }
 
@@ -371,7 +373,7 @@ function PreferencesContent() {
         setIsUsernameAvailable(available);
 
         if (!available) {
-            setUsernameError('Este nombre de usuario ya está cogido');
+            setUsernameError(tr('Este nombre de usuario ya está cogido'));
         }
     };
 
@@ -706,10 +708,10 @@ function PreferencesContent() {
 
                             <div className="text-center space-y-1.5">
                                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
-                                    {firstName && !needsIdentityInput ? `¡Hola, ${firstName}! ¿Qué buscas vestir?` : '¿Qué enfoque de moda buscas?'}
+                                    {firstName && !needsIdentityInput ? tr(`¡Hola, ${firstName}! ¿Qué buscas vestir?`) : tr('¿Qué enfoque de moda buscas?')}
                                 </h1>
                                 <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
-                                    Kloe adaptará prendas, cortes y siluetas para tu estilo.
+                                    {tr('Kloe adaptará prendas, cortes y siluetas para tu estilo.')}
                                 </p>
                             </div>
 
@@ -719,7 +721,7 @@ function PreferencesContent() {
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div className="space-y-1.5">
                                             <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 block">
-                                                Tu nombre
+                                                {tr('Tu nombre')}
                                             </label>
                                             <div className="relative">
                                                 <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
@@ -736,7 +738,7 @@ function PreferencesContent() {
 
                                         <div className="space-y-1.5">
                                             <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 block">
-                                                @usuario único
+                                                {tr('@usuario único')}
                                             </label>
                                             <div className="relative">
                                                 <AtSign className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
@@ -791,12 +793,12 @@ function PreferencesContent() {
                                         >
                                             <div className="flex items-center gap-1.5">
                                                 <span className={`text-sm sm:text-base font-bold ${isSelected ? 'text-[var(--brand-pink)]' : 'text-zinc-900'}`}>
-                                                    {option.label}
+                                                    {tr(option.label)}
                                                 </span>
                                                 {isSelected && <Check className="w-3.5 h-3.5 text-[var(--brand-pink)]" strokeWidth={3} />}
                                             </div>
                                             <span className="text-[11px] sm:text-xs text-zinc-400 line-clamp-1 leading-tight">
-                                                {option.sublabel}
+                                                {tr(option.sublabel)}
                                             </span>
                                         </button>
                                     );
@@ -819,10 +821,10 @@ function PreferencesContent() {
 
                             <div className="text-center space-y-1.5">
                                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
-                                    Tus medidas y proporciones
+                                    {tr('Tus medidas y proporciones')}
                                 </h1>
                                 <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
-                                    Kloe calcula la caída y proporciones de tus prendas a tu medida.
+                                    {tr('Kloe calcula la caída y proporciones de tus prendas a tu medida.')}
                                 </p>
                             </div>
 
@@ -832,7 +834,7 @@ function PreferencesContent() {
                                     <div className="flex items-center justify-between">
                                         <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1">
                                             <Ruler className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                                            Tu altura
+                                            {tr('Tu altura')}
                                         </span>
                                         <span className="text-2xl font-bold text-zinc-900 tabular-nums">
                                             {height} <span className="text-xs font-medium text-zinc-400">cm</span>
@@ -890,10 +892,10 @@ function PreferencesContent() {
                                 <div className="space-y-3 sm:pl-4">
                                     <div className="flex items-center justify-between">
                                         <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-                                            Tu edad
+                                            {tr('Tu edad')}
                                         </span>
                                         <span className="text-2xl font-bold text-[var(--brand-pink)] tabular-nums">
-                                            {age} <span className="text-xs font-medium text-zinc-400">años</span>
+                                            {age} <span className="text-xs font-medium text-zinc-400">{tr('años')}</span>
                                         </span>
                                     </div>
                                     <div className="flex items-center gap-2.5">
@@ -961,10 +963,10 @@ function PreferencesContent() {
 
                             <div className="text-center space-y-1.5">
                                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
-                                    ¿Cuál es tu silueta?
+                                    {tr('¿Cuál es tu silueta?')}
                                 </h1>
                                 <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
-                                    Así Kloe equilibra prendas superiores e inferiores según tu morfología.
+                                    {tr('Así Kloe equilibra prendas superiores e inferiores según tu morfología.')}
                                 </p>
                             </div>
 
@@ -984,9 +986,9 @@ function PreferencesContent() {
                                                 }`}
                                             >
                                                 <div className="min-w-0">
-                                                    <div className="text-sm font-bold">{opt.label}</div>
+                                                    <div className="text-sm font-bold">{tr(opt.label)}</div>
                                                     <div className="text-xs text-[var(--foreground-secondary)] mt-0.5 leading-snug">
-                                                        {opt.desc}
+                                                        {tr(opt.desc)}
                                                     </div>
                                                 </div>
                                                 <div
@@ -1010,7 +1012,7 @@ function PreferencesContent() {
                                         onClick={() => setShowSkipSilhouetteModal(true)}
                                         className="text-xs sm:text-sm font-semibold text-[var(--foreground-secondary)] hover:text-[var(--brand-pink)] transition-colors underline decoration-dotted underline-offset-4 cursor-pointer py-1 px-3"
                                     >
-                                        Prefiero no decirlo
+                                        {tr('Prefiero no decirlo')}
                                     </button>
                                 </div>
 
@@ -1023,10 +1025,10 @@ function PreferencesContent() {
                                     >
                                         <span className="flex items-center gap-2">
                                             <Palette className="w-4 h-4 text-[var(--brand-pink)]" />
-                                            <span>Afinar colorimetría: ojos y pelo (opcional)</span>
+                                            <span>{tr('Afinar colorimetría: ojos y pelo (opcional)')}</span>
                                         </span>
                                         <span className="text-xs text-[var(--brand-pink)] font-bold">
-                                            {showColorimetry ? 'Ocultar' : 'Personalizar +'}
+                                            {showColorimetry ? tr('Ocultar') : tr('Personalizar +')}
                                         </span>
                                     </button>
 
@@ -1041,7 +1043,7 @@ function PreferencesContent() {
                                                 <div className="space-y-2">
                                                     <label className="text-xs font-semibold text-[var(--foreground-secondary)] flex items-center gap-1.5">
                                                         <Eye className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                                                        Color de ojos
+                                                        {tr('Color de ojos')}
                                                     </label>
                                                     <div className="flex flex-wrap gap-2">
                                                         {EYE_COLOR_OPTIONS.map((eye) => {
@@ -1071,7 +1073,7 @@ function PreferencesContent() {
                                                 <div className="space-y-2">
                                                     <label className="text-xs font-semibold text-[var(--foreground-secondary)] flex items-center gap-1.5">
                                                         <Palette className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                                                        Color de pelo
+                                                        {tr('Color de pelo')}
                                                     </label>
                                                     <div className="flex flex-wrap gap-2">
                                                         {HAIR_COLOR_OPTIONS.map((hair) => {
@@ -1119,10 +1121,10 @@ function PreferencesContent() {
 
                             <div className="text-center space-y-1.5">
                                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
-                                    Tus estilos clave
+                                    {tr('Tus estilos clave')}
                                 </h1>
                                 <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
-                                    Selecciona al menos 1 estilo para que Kloe afine tus recomendaciones.
+                                    {tr('Selecciona al menos 1 estilo para que Kloe afine tus recomendaciones.')}
                                 </p>
                             </div>
 
@@ -1134,7 +1136,7 @@ function PreferencesContent() {
                                         type="text"
                                         value={styleSearch}
                                         onChange={(e) => setStyleSearch(e.target.value)}
-                                        placeholder="Buscar estilos (ej. Streetwear, Old Money, Coquette...)"
+                                        placeholder={tr('Buscar estilos (ej. Streetwear, Old Money, Coquette...)')}
                                         className="w-full bg-[var(--card-bg)] text-[var(--foreground)] pl-11 pr-10 py-3 rounded-full border border-[var(--border-color)] focus:border-[var(--brand-pink)] transition-all outline-none text-xs sm:text-sm font-medium shadow-xs"
                                     />
                                     {styleSearch && (
@@ -1150,7 +1152,7 @@ function PreferencesContent() {
 
                                 <div className="flex items-center justify-between px-1 text-xs">
                                     <span className="text-[var(--foreground-tertiary)]">
-                                        Mostrando {displayedStyles.length} estilos
+                                        {tr(`Mostrando ${displayedStyles.length} estilos`)}
                                     </span>
                                     {gender !== 'other' && (
                                         <button
@@ -1159,7 +1161,7 @@ function PreferencesContent() {
                                             className="text-[var(--brand-pink)] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
                                         >
                                             <SlidersHorizontal className="w-3 h-3" />
-                                            <span>{showAllGenderStyles ? 'Volver a filtrar por género' : 'Ver todos (sin filtro de género)'}</span>
+                                            <span>{showAllGenderStyles ? tr('Volver a filtrar por género') : tr('Ver todos (sin filtro de género)')}</span>
                                         </button>
                                     )}
                                 </div>
@@ -1186,10 +1188,10 @@ function PreferencesContent() {
                                         return (
                                             <div key={categoryName} className="space-y-2.5">
                                                 <div className="flex items-center justify-between text-xs font-bold text-[var(--foreground-secondary)] uppercase tracking-wider px-1">
-                                                    <span>{categoryName}</span>
+                                                    <span>{tr(categoryName)}</span>
                                                     {selectedInCategory > 0 && (
                                                         <span className="text-[11px] font-bold text-[var(--brand-pink)]">
-                                                            {selectedInCategory} elegidos
+                                                            {tr(`${selectedInCategory} elegidos`)}
                                                         </span>
                                                     )}
                                                 </div>
@@ -1224,9 +1226,9 @@ function PreferencesContent() {
                             <div className="bg-[var(--card-bg)] border border-[var(--border-color)] rounded-3xl p-4 sm:p-5 space-y-3 shadow-xs mt-2">
                                 <div className="flex items-center justify-between">
                                     <span className="text-xs font-bold uppercase tracking-wider text-[var(--foreground-secondary)]">
-                                        Nivel de accesorios que sueles llevar
+                                        {tr('Nivel de accesorios que sueles llevar')}
                                     </span>
-                                    <span className="text-[11px] text-[var(--foreground-tertiary)]">Opcional</span>
+                                    <span className="text-[11px] text-[var(--foreground-tertiary)]">{tr('Opcional')}</span>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
                                     {ACCESSORY_OPTIONS.map((opt) => {
@@ -1242,7 +1244,7 @@ function PreferencesContent() {
                                                         : 'bg-[var(--background-secondary)] text-[var(--foreground-secondary)] border-[var(--border-color)] hover:text-[var(--foreground)]'
                                                 }`}
                                             >
-                                                {opt.name}
+                                                {tr(opt.name)}
                                             </button>
                                         );
                                     })}
@@ -1265,10 +1267,10 @@ function PreferencesContent() {
 
                             <div className="text-center space-y-1.5">
                                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
-                                    ¿Activar notificaciones?
+                                    {tr('¿Activar notificaciones?')}
                                 </h1>
                                 <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
-                                    Recibe tu outfit recomendado del día según el clima antes de salir de casa.
+                                    {tr('Recibe tu outfit recomendado del día según el clima antes de salir de casa.')}
                                 </p>
                             </div>
 
@@ -1281,10 +1283,10 @@ function PreferencesContent() {
                                         </div>
                                         <div>
                                             <div className="font-bold text-sm text-zinc-900">
-                                                Activar notificaciones
+                                                {tr('Activar notificaciones')}
                                             </div>
                                             <div className="text-xs text-zinc-400">
-                                                Outfit de hoy y actividad de tu armario
+                                                {tr('Outfit de hoy y actividad de tu armario')}
                                             </div>
                                         </div>
                                     </div>
@@ -1323,10 +1325,10 @@ function PreferencesContent() {
 
                             <div className="text-center space-y-1.5">
                                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
-                                    ¿Activar tu ubicación?
+                                    {tr('¿Activar tu ubicación?')}
                                 </h1>
                                 <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
-                                    Usamos tu ubicación GPS para mostrar el tiempo real de tu ciudad en el calendario y el widget.
+                                    {tr('Usamos tu ubicación GPS para mostrar el tiempo real de tu ciudad en el calendario y el widget.')}
                                 </p>
                             </div>
 
@@ -1338,10 +1340,10 @@ function PreferencesContent() {
                                         </div>
                                         <div>
                                             <div className="font-bold text-sm text-zinc-900">
-                                                Ubicación automática (GPS)
+                                                {tr('Ubicación automática (GPS)')}
                                             </div>
                                             <div className="text-xs text-zinc-400">
-                                                Clima local para tus outfits diarios
+                                                {tr('Clima local para tus outfits diarios')}
                                             </div>
                                         </div>
                                     </div>
@@ -1401,13 +1403,13 @@ function PreferencesContent() {
                             <div className="space-y-2">
                                 <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-900">
                                     {gender === 'man'
-                                        ? '¡Estás listo!'
+                                        ? tr('¡Estás listo!')
                                         : gender === 'woman'
-                                        ? '¡Estás lista!'
-                                        : '¡Todo listo!'}
+                                        ? tr('¡Estás lista!')
+                                        : tr('¡Todo listo!')}
                                 </h1>
                                 <p className="text-sm sm:text-base text-zinc-500 max-w-xs mx-auto leading-relaxed">
-                                    Tu armario y Kloe ya están preparados para ti.
+                                    {tr('Tu armario y Kloe ya están preparados para ti.')}
                                 </p>
                             </div>
                         </motion.div>
@@ -1434,10 +1436,10 @@ function PreferencesContent() {
                         type="button"
                     >
                         {isSaving
-                            ? 'Preparando tu armario...'
+                            ? tr('Preparando tu armario...')
                             : step === maxStepIndex
-                            ? (isFromSettings ? 'Guardar cambios' : 'Continuar')
-                            : 'Continuar'}
+                            ? (isFromSettings ? tr('Guardar cambios') : tr('Continuar'))
+                            : tr('Continuar')}
                         {!isSaving && <ChevronRight className="w-5 h-5 ml-1.5" />}
                     </Button>
                 </div>
@@ -1467,13 +1469,13 @@ function PreferencesContent() {
 
                             <div className="space-y-2">
                                 <h3 className="text-xl font-bold text-zinc-900 tracking-tight">
-                                    ¿Omitir tu silueta?
+                                    {tr('¿Omitir tu silueta?')}
                                 </h3>
                                 <p className="text-sm text-zinc-600 leading-relaxed">
-                                    Kloe necesita conocer tu silueta para calcular tiros de pantalón, caídas de tejido y proporciones a tu medida.
+                                    {tr('Kloe necesita conocer tu silueta para calcular tiros de pantalón, caídas de tejido y proporciones a tu medida.')}
                                 </p>
                                 <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-2xl text-xs text-amber-800 text-left font-medium leading-normal">
-                                    ⚠️ Sin esta información, las recomendaciones de outfits de Kloe perderán precisión.
+                                    ⚠️ {tr('Sin esta información, las recomendaciones de outfits de Kloe perderán precisión.')}
                                 </div>
                             </div>
 
@@ -1484,7 +1486,7 @@ function PreferencesContent() {
                                     onClick={() => setShowSkipSilhouetteModal(false)}
                                     type="button"
                                 >
-                                    Elegir mi silueta
+                                    {tr('Elegir mi silueta')}
                                 </Button>
                                 <button
                                     type="button"
@@ -1496,7 +1498,7 @@ function PreferencesContent() {
                                     }}
                                     className="w-full py-2.5 text-xs sm:text-sm font-semibold text-zinc-500 hover:text-zinc-800 transition-colors cursor-pointer"
                                 >
-                                    Omitir de todos modos
+                                    {tr('Omitir de todos modos')}
                                 </button>
                             </div>
                         </motion.div>

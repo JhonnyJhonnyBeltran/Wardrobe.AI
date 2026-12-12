@@ -117,7 +117,7 @@ export async function POST(request: NextRequest) {
       .eq('id', user.id)
       .maybeSingle();
 
-    const subResult = validateUserSubscription(profile);
+    const subResult = validateUserSubscription(profile, user.email);
     const isPremium = subResult.isPremium;
     if (subResult.isExpired) {
       syncExpiredProfileIfNecessary(user.id, subResult).catch(() => {});

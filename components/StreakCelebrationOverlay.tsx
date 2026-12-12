@@ -12,6 +12,7 @@ import {
 } from '@/lib/streak';
 import { triggerHaptic } from '@/lib/haptic';
 import { useTranslation } from '@/lib/i18n';
+import { launchStreakConfetti } from '@/lib/confetti';
 
 export interface StreakCelebrationDetail {
   prevStreak: number;
@@ -107,7 +108,15 @@ function getCelebrationCopy(
           subtitle:
             code === 'en'
               ? '100 days of consistent style'
-              : '100 días seguidos con Klozet',
+              : code === 'fr'
+                ? '100 jours d\'affilée avec Klozet'
+                : code === 'de'
+                  ? '100 Tage am Stück mit Klozet'
+                  : code === 'it'
+                    ? '100 giorni di fila con Klozet'
+                    : code === 'pt'
+                      ? '100 dias seguidos com Klozet'
+                      : '100 días seguidos con Klozet',
           cta,
         };
       case 'blue':
@@ -127,7 +136,15 @@ function getCelebrationCopy(
           subtitle:
             code === 'en'
               ? `${rem ?? 50} more days to golden flame`
-              : `${rem ?? 50} días más para la llama dorada`,
+              : code === 'fr'
+                ? `Encore ${rem ?? 50} jours pour la flamme dorée`
+                : code === 'de'
+                  ? `Noch ${rem ?? 50} Tage bis zur goldenen Flamme`
+                  : code === 'it'
+                    ? `Altri ${rem ?? 50} giorni per la fiamma dorata`
+                    : code === 'pt'
+                      ? `Mais ${rem ?? 50} dias para a chama dourada`
+                      : `${rem ?? 50} días más para la llama dorada`,
           cta,
         };
       case 'green':
@@ -147,7 +164,15 @@ function getCelebrationCopy(
           subtitle:
             code === 'en'
               ? `${rem ?? 20} more days to blue flame`
-              : `${rem ?? 20} días más para la llama azul`,
+              : code === 'fr'
+                ? `Encore ${rem ?? 20} jours pour la flamme bleue`
+                : code === 'de'
+                  ? `Noch ${rem ?? 20} Tage bis zur blauen Flamme`
+                  : code === 'it'
+                    ? `Altri ${rem ?? 20} giorni per la fiamma blu`
+                    : code === 'pt'
+                      ? `Mais ${rem ?? 20} dias para a chama azul`
+                      : `${rem ?? 20} días más para la llama azul`,
           cta,
         };
       case 'red':
@@ -167,7 +192,15 @@ function getCelebrationCopy(
           subtitle:
             code === 'en'
               ? `${rem ?? 23} more days to glowing green flame`
-              : `${rem ?? 23} días más para mejorar tu llama`,
+              : code === 'fr'
+                ? `Encore ${rem ?? 23} jours pour améliorer ta flamme`
+                : code === 'de'
+                  ? `Noch ${rem ?? 23} Tage bis zur nächsten Flamme`
+                  : code === 'it'
+                    ? `Altri ${rem ?? 23} giorni per evolvere la fiamma`
+                    : code === 'pt'
+                      ? `Mais ${rem ?? 23} dias para evoluir sua chama`
+                      : `${rem ?? 23} días más para mejorar tu llama`,
           cta,
         };
       case 'pink':
@@ -189,7 +222,15 @@ function getCelebrationCopy(
             rem !== null
               ? code === 'en'
                 ? `${rem} more ${rem === 1 ? 'day' : 'days'} to upgrade your flame`
-                : `${rem} ${rem === 1 ? 'día' : 'días'} más para mejorar tu llama`
+                : code === 'fr'
+                  ? `Encore ${rem} ${rem === 1 ? 'jour' : 'jours'} pour améliorer ta flamme`
+                  : code === 'de'
+                    ? `Noch ${rem} ${rem === 1 ? 'Tag' : 'Tage'} bis zur nächsten Flamme`
+                    : code === 'it'
+                      ? `Altri ${rem} ${rem === 1 ? 'giorno' : 'giorni'} per evolvere la fiamma`
+                      : code === 'pt'
+                        ? `Mais ${rem} ${rem === 1 ? 'dia' : 'dias'} para evoluir sua chama`
+                        : `${rem} ${rem === 1 ? 'día' : 'días'} más para mejorar tu llama`
               : '',
           cta,
         };
@@ -213,10 +254,26 @@ function getCelebrationCopy(
       rem !== null
         ? code === 'en'
           ? `${rem} more ${rem === 1 ? 'day' : 'days'} to upgrade your flame`
-          : `${rem} ${rem === 1 ? 'día' : 'días'} más para mejorar tu llama`
+          : code === 'fr'
+            ? `Encore ${rem} ${rem === 1 ? 'jour' : 'jours'} pour améliorer ta flamme`
+            : code === 'de'
+              ? `Noch ${rem} ${rem === 1 ? 'Tag' : 'Tage'} bis zur nächsten Flamme`
+              : code === 'it'
+                ? `Altri ${rem} ${rem === 1 ? 'giorno' : 'giorni'} per evolvere la fiamma`
+                : code === 'pt'
+                  ? `Mais ${rem} ${rem === 1 ? 'dia' : 'dias'} para evoluir sua chama`
+                  : `${rem} ${rem === 1 ? 'día' : 'días'} más para mejorar tu llama`
         : code === 'en'
           ? 'Golden flame at max level'
-          : 'Llama dorada al máximo',
+          : code === 'fr'
+            ? 'Flamme dorée au niveau max'
+            : code === 'de'
+              ? 'Goldene Flamme auf Maximalstufe'
+              : code === 'it'
+                ? 'Fiamma dorata al livello massimo'
+                : code === 'pt'
+                  ? 'Chama dourada no nível máximo'
+                  : 'Llama dorada al máximo',
     cta,
   };
 }
@@ -285,6 +342,10 @@ export default function StreakCelebrationOverlay() {
           try {
             triggerHaptic('heavy');
           } catch {}
+          launchStreakConfetti({
+            isEvolution: true,
+            accentColor: getStreakVisualForTier(payload.nextTier).color,
+          });
         }, 720);
 
         const tSettleHaptic = window.setTimeout(() => {
@@ -305,6 +366,10 @@ export default function StreakCelebrationOverlay() {
           try {
             triggerHaptic('medium');
           } catch {}
+          launchStreakConfetti({
+            isEvolution: false,
+            accentColor: getStreakVisualForTier(payload.nextTier).color,
+          });
         }, 440);
 
         const tSettleHaptic = window.setTimeout(() => {
