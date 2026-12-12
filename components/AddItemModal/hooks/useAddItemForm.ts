@@ -127,14 +127,24 @@ export function useAddItemForm({
         });
     }, []);
 
-    // Helper to remove item from batch
+    // Helper to remove item from batch (also clears or updates pendingUploadItem so deleted items never reappear)
     const removeBatchItem = useCallback((index: number) => {
         setBatchItems(prev => {
             const next = prev.filter((_, idx) => idx !== index);
             if (next.length === 0) {
+                useUiStore.getState().clearPendingUploadItem();
                 resetForm();
-            } else if (currentBatchIndex >= next.length) {
-                setCurrentBatchIndex(Math.max(0, next.length - 1));
+            } else {
+                if (currentBatchIndex >= next.length) {
+                    setCurrentBatchIndex(Math.max(0, next.length - 1));
+                }
+                useUiStore.getState().setPendingUploadItem({
+                    batchItems: next,
+                    formData: next[0]?.formData || DEFAULT_FORM_DATA,
+                    image: next[0]?.image || '',
+                    originalImage: next[0]?.originalImage || '',
+                    name: next[0]?.formData?.name || '',
+                });
             }
             return next;
         });
@@ -456,7 +466,7 @@ export function useAddItemForm({
                 formData: initialItems[0]?.formData || DEFAULT_FORM_DATA,
                 image: initialItems[0]?.image || '',
                 originalImage: initialItems[0]?.originalImage || '',
-                name: `Subida múltiple (${initialItems.length} prendas)`
+                name: initialItems[0]?.formData?.name || ''
             });
 
             // Process items smoothly sequentially to prevent CPU/memory freezes
@@ -506,14 +516,18 @@ export function useAddItemForm({
                         };
                     }
 
-                    // Keep pending store updated in background
-                    useUiStore.getState().setPendingUploadItem({
-                        batchItems: updated,
-                        formData: updated[0]?.formData || DEFAULT_FORM_DATA,
-                        image: updated[0]?.image || '',
-                        originalImage: updated[0]?.originalImage || '',
-                        name: `Subida múltiple (${updated.length} prendas)`
-                    });
+                    // Keep pending store updated in background only if items still remain
+                    if (updated.length === 0) {
+                        useUiStore.getState().clearPendingUploadItem();
+                    } else {
+                        useUiStore.getState().setPendingUploadItem({
+                            batchItems: updated,
+                            formData: updated[0]?.formData || DEFAULT_FORM_DATA,
+                            image: updated[0]?.image || '',
+                            originalImage: updated[0]?.originalImage || '',
+                            name: updated[0]?.formData?.name || '',
+                        });
+                    }
 
                     return updated;
                 });

@@ -115,13 +115,22 @@ export async function processClothingImage(
             onProgress?.('removing-background', 5, 'Analizando contraste y luminosidad...');
             await yieldToBrowser();
 
-            // Pre-analysis: Detect light garments and contrast challenges
+            // Pre-analysis: Detect light or dark low-contrast garments
             const preAnalysis = await analyzeGarmentInput(inputBlob);
             let inputForRemoval = inputBlob;
 
             if (preAnalysis.riskLevel === 'high') {
-                onProgress?.('removing-background', 15, 'Protegiendo tejido claro frente al fondo...');
-                inputForRemoval = await enhanceLightGarmentForSegmentation(inputBlob);
+                onProgress?.(
+                    'removing-background',
+                    15,
+                    preAnalysis.isDarkGarment
+                        ? 'Realzando silueta oscura frente al fondo...'
+                        : 'Protegiendo tejido claro frente al fondo...'
+                );
+                inputForRemoval = await enhanceLightGarmentForSegmentation(
+                    inputBlob,
+                    preAnalysis.isDarkGarment ? 'dark' : 'light'
+                );
             }
 
             onProgress?.('removing-background', 25, 'Eliminando fondo con IA...');

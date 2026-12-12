@@ -53,6 +53,8 @@ interface UiStore {
     pendingUploadItem: PendingUploadItem | null;
     setPendingUploadItem: (item: PendingUploadItem | null) => void;
     clearPendingUploadItem: () => void;
+    isAddItemModalOpen: boolean;
+    setAddItemModalOpen: (isOpen: boolean) => void;
 
     // Global Save Toast
     saveToast: SaveToast | null;
@@ -215,6 +217,8 @@ export const useUiStore = create<UiStore>((set) => ({
             }
         }
     },
+    isAddItemModalOpen: false,
+    setAddItemModalOpen: (isOpen) => set({ isAddItemModalOpen: isOpen }),
 
     saveToast: null,
     showSaveToast: (toast) => set({ saveToast: toast }),

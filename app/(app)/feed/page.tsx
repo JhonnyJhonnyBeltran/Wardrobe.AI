@@ -389,9 +389,11 @@ export default function FeedPage() {
               {isOnlySuggested && posts.length > 0 && (
                 <div className="mb-3.5 p-3.5 rounded-2xl bg-[var(--card-bg)] border border-[var(--border-color)] flex items-center justify-between gap-3 shadow-xs">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-full bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] flex items-center justify-center shrink-0">
-                      <Sparkles className="w-4 h-4" />
-                    </div>
+                    <img
+                      src="/kloe-blink-open.png"
+                      alt="Kloe"
+                      className="w-7 h-7 object-contain shrink-0 select-none"
+                    />
                     <p className="text-xs text-[var(--foreground-secondary)] line-clamp-2">
                       Inspiración de la comunidad mientras comienzas a seguir a tus primeros creadores.
                     </p>

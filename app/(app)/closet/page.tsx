@@ -36,14 +36,12 @@ import { resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
 import Image from 'next/image';
 
 const KLOE_PROMPTS = [
-  '¿Esto combina?',
-  '¿Esto se lleva?',
-  '¿No sabes qué ponerte?',
-  '¿Qué me pongo hoy?',
-  '¿Look con lo que ya tienes?',
-  '¿Montamos un outfit juntos?',
-  '¿Outfit según el tiempo?',
-  '¿Cómo combino esta prenda?',
+  'Te ayudo a elegir',
+  '¿Qué te pones hoy?',
+  'Te combino un look',
+  '¿Te ayudo con el look?',
+  'Armamos tu outfit',
+  'Dime qué plan tienes',
 ];
 
 function KloeHeroBanner() {

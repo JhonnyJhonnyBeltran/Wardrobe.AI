@@ -28,7 +28,7 @@ interface AppLayoutProps {
 
 export default function AppLayout({ children }: AppLayoutProps) {
   const router = useRouter();
-  const { pendingUploadItem, clearPendingUploadItem, showModal, saveToast, hideSaveToast, isSelectionMode } = useUiStore();
+  const { pendingUploadItem, clearPendingUploadItem, isAddItemModalOpen, showModal, saveToast, hideSaveToast, isSelectionMode } = useUiStore();
 
   // Native iOS/Android deep-link handler (e.g. tapping the iOS Widget: klozet://closet?tab=calendar&day=today)
   useEffect(() => {
@@ -140,16 +140,18 @@ export default function AppLayout({ children }: AppLayoutProps) {
       {/* Floating Create Button (Desktop + Mobile /feed) */}
       <FloatingCreateButton />
 
-      {/* Floating Pending Upload Bubble */}
+      {/* Floating Pending Upload Bubble — hidden while AddItemModal is open, lifted cleanly above navbar */}
       <AnimatePresence>
-        {pendingUploadItem && (
+        {pendingUploadItem && !isAddItemModalOpen && (
           <motion.div
             initial={{ opacity: 0, y: 24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 400, damping: 30 }}
             style={{
-              bottom: isSelectionMode ? 'calc(var(--tabbar-height) + 112px)' : 'calc(var(--tabbar-height) + 20px)'
+              bottom: isSelectionMode
+                ? 'calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px) + 128px)'
+                : 'calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px) + 34px)'
             }}
             className="fixed left-1/2 -translate-x-1/2 w-[92vw] max-w-md sm:max-w-lg bg-[var(--card-bg)]/95 backdrop-blur-2xl border border-[var(--border-color)] rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.18)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.5)] p-2.5 sm:p-3 flex items-center justify-between gap-3 z-[4990] transition-[bottom] duration-300"
           >
@@ -184,14 +186,19 @@ export default function AppLayout({ children }: AppLayoutProps) {
                 <div className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[var(--brand-pink)] animate-ping" />
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-pink)]">
-                    {pendingUploadItem.batchItems && pendingUploadItem.batchItems.length > 1
-                      ? `Subida múltiple (${pendingUploadItem.batchItems.length})`
-                      : 'Subida pendiente'}
+                    Subida pendiente
                   </span>
                 </div>
-                <p className="text-sm font-semibold text-[var(--foreground)] truncate mt-0.5">
-                  {pendingUploadItem.name || pendingUploadItem.formData?.name || (pendingUploadItem.batchItems?.length ? `${pendingUploadItem.batchItems.length} prendas en lote` : 'Prenda en progreso')}
-                </p>
+                {(() => {
+                  const rawName = (pendingUploadItem.name || pendingUploadItem.formData?.name || '').trim();
+                  const cleanName = /^subida m[úu]ltiple/i.test(rawName) ? '' : rawName;
+                  if (!cleanName) return null;
+                  return (
+                    <p className="text-sm font-semibold text-[var(--foreground)] truncate mt-0.5">
+                      {cleanName}
+                    </p>
+                  );
+                })()}
               </div>
             </Link>
 

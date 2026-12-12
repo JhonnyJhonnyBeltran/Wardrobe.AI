@@ -1154,6 +1154,12 @@ export const EXACT_UI_TRANSLATIONS: Record<string, TranslationTuple> = {
   'Urbano & Outdoor': ['Urban & Outdoor', 'Urbain & Outdoor', 'Urban & Outdoor', 'Urbano & Outdoor', 'Urbano & Outdoor'],
   'Aesthetic & Subculturas': ['Aesthetic & Subcultures', 'Aesthetic & Sous-cultures', 'Aesthetic & Subkulturen', 'Aesthetic & Sottoculture', 'Aesthetic & Subculturas'],
   'Vintage & Ocasiones': ['Vintage & Occasions', 'Vintage & Occasions', 'Vintage & Anlässe', 'Vintage & Occasioni', 'Vintage & Ocasiões'],
+  'Te ayudo a elegir': ['Let me help you pick', 'Je t’aide à choisir', 'Ich helfe dir beim Auswählen', 'Ti aiuto a scegliere', 'Ajudo-te a escolher'],
+  '¿Qué te pones hoy?': ['What are you wearing today?', 'Que portes-tu aujourd’hui ?', 'Was ziehst du heute an?', 'Cosa indossi oggi?', 'O que vais vestir hoje?'],
+  'Te combino un look': ['Let me style a look', 'Je te compose un look', 'Ich stelle dir ein Outfit zusammen', 'Ti abbino un look', 'Combino-te um look'],
+  '¿Te ayudo con el look?': ['Need help with your look?', 'Besoin d’aide pour ton look ?', 'Hilfe beim Outfit?', 'Ti aiuto con il look?', 'Ajudo-te com o look?'],
+  'Armamos tu outfit': ['Let’s build your outfit', 'On prépare ta tenue', 'Lass uns dein Outfit bauen', 'Creiamo il tuo outfit', 'Vamos montar o teu look'],
+  'Dime qué plan tienes': ['Tell me your plans', 'Dis-moi ton programme', 'Sag mir, was du vorhast', 'Dimmi che programmi hai', 'Diz-me o teu plano'],
 };
 
 // Build a lowercase lookup map once so case variations ("prendas", "PRENDAS", "Usuario", etc.) match automatically

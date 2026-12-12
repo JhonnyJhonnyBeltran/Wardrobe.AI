@@ -14,7 +14,7 @@
  * This file is the orchestrator that composes all pieces together.
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Loader2, Check, Plus } from 'lucide-react';
 import { Button, AdvisorModal } from '@/components';
@@ -282,6 +282,14 @@ export default function AddItemModal({
         setShowAdvisor(false);
     };
 
+    // Keep global UI store synced so Pending Upload bar never overlaps this modal
+    useEffect(() => {
+        useUiStore.getState().setAddItemModalOpen(isOpen);
+        return () => {
+            useUiStore.getState().setAddItemModalOpen(false);
+        };
+    }, [isOpen]);
+
     // ─── Derived flags ────────────────────────────────────────────────────────
 
     // In edit mode the image is always pre-filled; allow submit as long as there is one
@@ -304,41 +312,33 @@ export default function AddItemModal({
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.25 }}
-                        className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-3 sm:p-4"
+                        className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center px-3 pt-[max(calc(env(safe-area-inset-top,0px)+16px),20px)] pb-[max(calc(env(safe-area-inset-bottom,0px)+16px),20px)] sm:p-4"
                         onClick={handleBackdropClick}
                     >
                         <motion.div
                             key="add-item-content"
-                            layout
                             initial={{ y: 20, opacity: 0, scale: 0.95 }}
                             animate={{ y: 0, opacity: 1, scale: 1 }}
                             exit={{ y: 20, opacity: 0, scale: 0.95 }}
                             transition={{ type: 'spring', damping: 28, stiffness: 300 }}
                             onClick={(e) => e.stopPropagation()}
-                            className={`w-full bg-[var(--background)] rounded-3xl overflow-hidden flex flex-col shadow-2xl border border-[var(--border-color)] transition-all duration-300 ${
+                            className={`w-full bg-[var(--background)] rounded-3xl overflow-hidden flex flex-col shadow-2xl border border-[var(--border-color)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-40px)] ${
                                 isBatch
-                                    ? 'max-w-md md:max-w-lg max-h-[90vh] h-auto'
+                                    ? 'max-w-md md:max-w-lg'
                                     : mode === 'quick' && !isEditing
-                                    ? 'max-w-md max-h-[85vh] h-auto'
-                                    : 'max-w-2xl max-h-[88vh] h-[88vh] md:h-auto md:max-h-[85vh]'
+                                    ? 'max-w-md'
+                                    : 'max-w-2xl'
                             }`}
                         >
                             {/* ── Header with Title and Close Button ── */}
-                            <div className="sticky top-0 z-50 flex items-center justify-between px-6 pt-5 pb-2 bg-[var(--background)] border-b border-[var(--border-color)]/40">
-                                <div>
-                                    <h3 className="text-base font-bold text-[var(--foreground)]">
-                                        {isEditing ? 'Editar prenda' : isBatch ? 'Subir prendas' : 'Subir nueva prenda'}
-                                    </h3>
-                                    {isBatch && (
-                                        <p className="text-xs text-[var(--foreground-tertiary)]">
-                                            Subida múltiple ({batchItems.length} prendas seleccionadas)
-                                        </p>
-                                    )}
-                                </div>
+                            <div className="shrink-0 flex items-center justify-between px-5 pt-4 pb-3 bg-[var(--background)] border-b border-[var(--border-color)]/40">
+                                <h3 className="text-base font-bold text-[var(--foreground)]">
+                                    {isEditing ? 'Editar prenda' : isBatch ? 'Subir prendas' : 'Subir nueva prenda'}
+                                </h3>
                                 <button
                                     type="button"
                                     onClick={handleHeaderCloseClick}
-                                    className="w-9 h-9 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] border border-[var(--border-color)] flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
+                                    className="w-9 h-9 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] border border-[var(--border-color)] flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer shrink-0"
                                     aria-label="Cerrar"
                                 >
                                     <X className="w-4 h-4" />
@@ -346,7 +346,7 @@ export default function AddItemModal({
                             </div>
 
                             {/* ── Scrollable Content ── */}
-                            <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-4 md:px-6 py-4 custom-scrollbar scroll-smooth space-y-4">
+                            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-4 md:px-6 py-4 custom-scrollbar space-y-4">
 
                                 {/* Mode Toggle — only relevant when CREATING a new item and not in multi-batch */}
                                 {!isEditing && !isBatch && (
