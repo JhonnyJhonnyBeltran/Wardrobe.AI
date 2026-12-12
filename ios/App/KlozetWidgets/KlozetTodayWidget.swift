@@ -3,92 +3,22 @@ import WidgetKit
 import UIKit
 
 private let klozetPink = Color(red: 1.0, green: 102.0 / 255.0, blue: 196.0 / 255.0)
-private let klozetPinkDeep = Color(red: 217.0 / 255.0, green: 50.0 / 255.0, blue: 138.0 / 255.0)
+private let streakRed = Color(red: 1.0, green: 59.0 / 255.0, blue: 48.0 / 255.0)
+private let streakGreen = Color(red: 34.0 / 255.0, green: 197.0 / 255.0, blue: 94.0 / 255.0)
+private let streakBlue = Color(red: 0.0, green: 122.0 / 255.0, blue: 1.0)
+private let streakGold = Color(red: 245.0 / 255.0, green: 158.0 / 255.0, blue: 11.0 / 255.0)
 
-private let streakRedOuter = Color(red: 229.0 / 255.0, green: 57.0 / 255.0, blue: 53.0 / 255.0)
-private let streakRedInner = Color(red: 1.0, green: 138.0 / 255.0, blue: 128.0 / 255.0)
-
-private let streakGreenOuter = Color(red: 22.0 / 255.0, green: 163.0 / 255.0, blue: 74.0 / 255.0)
-private let streakGreenInner = Color(red: 134.0 / 255.0, green: 239.0 / 255.0, blue: 172.0 / 255.0)
-
-private let streakBlueOuter = Color(red: 0.0, green: 102.0 / 255.0, blue: 230.0 / 255.0)
-private let streakBlueInner = Color(red: 124.0 / 255.0, green: 196.0 / 255.0, blue: 1.0)
-
-private let streakGoldOuter = Color(red: 217.0 / 255.0, green: 119.0 / 255.0, blue: 6.0 / 255.0)
-private let streakGoldInner = Color(red: 253.0 / 255.0, green: 214.0 / 255.0, blue: 102.0 / 255.0)
-
-/// Custom two-tone flame silhouette matching the app's StreakFlameButton SVG 1:1
-struct KlozetOuterFlameShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width
-        let h = rect.height
-        var p = Path()
-        p.move(to: CGPoint(x: w * 0.52, y: h * 0.04))
-        p.addCurve(
-            to: CGPoint(x: w * 0.14, y: h * 0.62),
-            control1: CGPoint(x: w * 0.36, y: h * 0.25),
-            control2: CGPoint(x: w * 0.14, y: h * 0.40)
-        )
-        p.addCurve(
-            to: CGPoint(x: w * 0.50, y: h * 0.96),
-            control1: CGPoint(x: w * 0.14, y: h * 0.82),
-            control2: CGPoint(x: w * 0.30, y: h * 0.96)
-        )
-        p.addCurve(
-            to: CGPoint(x: w * 0.86, y: h * 0.62),
-            control1: CGPoint(x: w * 0.70, y: h * 0.96),
-            control2: CGPoint(x: w * 0.86, y: h * 0.82)
-        )
-        p.addCurve(
-            to: CGPoint(x: w * 0.52, y: h * 0.04),
-            control1: CGPoint(x: w * 0.86, y: h * 0.38),
-            control2: CGPoint(x: w * 0.68, y: h * 0.20)
-        )
-        p.closeSubpath()
-        return p
-    }
-}
-
-struct KlozetInnerFlameShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width
-        let h = rect.height
-        var p = Path()
-        p.move(to: CGPoint(x: w * 0.51, y: h * 0.34))
-        p.addCurve(
-            to: CGPoint(x: w * 0.28, y: h * 0.68),
-            control1: CGPoint(x: w * 0.42, y: h * 0.46),
-            control2: CGPoint(x: w * 0.28, y: h * 0.56)
-        )
-        p.addCurve(
-            to: CGPoint(x: w * 0.50, y: h * 0.88),
-            control1: CGPoint(x: w * 0.28, y: h * 0.80),
-            control2: CGPoint(x: w * 0.38, y: h * 0.88)
-        )
-        p.addCurve(
-            to: CGPoint(x: w * 0.72, y: h * 0.68),
-            control1: CGPoint(x: w * 0.62, y: h * 0.88),
-            control2: CGPoint(x: w * 0.72, y: h * 0.80)
-        )
-        p.addCurve(
-            to: CGPoint(x: w * 0.51, y: h * 0.34),
-            control1: CGPoint(x: w * 0.72, y: h * 0.54),
-            control2: CGPoint(x: w * 0.60, y: h * 0.44)
-        )
-        p.closeSubpath()
-        return p
-    }
-}
-
-/// Apple WidgetKit Widget styled per Apple HIG & Klozet Brand Kit:
-/// - Full-bleed layout (.contentMarginsDisabled)
-/// - Two-tone custom FlameShape matching the app (pink + second pink, or tier colors) with crisp high-contrast streak number
-/// - Empty state: top-left K, top-right horizontal [weather icon + temp] + location right below,
-///   centered two-tone flame with readable number inside, and centered crisp prompt respecting margins.
-/// - Active outfit state: top-left K, bottom-left compact horizontal [weather icon + temp] (icon always left of temp),
-///   large borderless vertical outfit on the right with two-tone flame + readable number overlaid at bottom-left corner.
+/// Small-only Klozet Widget replicating the exact final launch mockups:
+/// - Empty state (no outfit today):
+///   Top-left weather icon + temp + city underneath;
+///   Bottom-left oversized pink K mascot peeking from the corner;
+///   Center-right large Flame PNG + streak number + crisp short prompt below.
+/// - Active state (outfit assigned today):
+///   Top-left weather icon + temp + city underneath;
+///   Middle-left colored Flame PNG + streak number;
+///   Bottom-left oversized monochrome K mascot (black in light mode, white in dark mode) peeking from the corner;
+///   Right half full-height borderless transparent composed outfit.
 struct KlozetTodayWidgetView: View {
-    @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var colorScheme
     let entry: KlozetTodayEntry
 
@@ -110,54 +40,36 @@ struct KlozetTodayWidgetView: View {
         return active && streakDays > 0
     }
 
-    /// 6-tier two-tone progressive streak colors matching the web app 1:1:
-    /// 0/inactive = two-tone gray disabled, 1+ two-tone pink, 7+ red, 30+ green (glow), 50+ blue (glow), 100+ gold (glow)
-    private var streakStyle: (outer: Color, inner: Color, hasGlow: Bool) {
+    /// 6-tier progressive streak colors matching the web app 1:1:
+    /// 0/inactive = gray disabled, 1+ pink, 7+ red, 30+ green (glow), 50+ blue (glow), 100+ gold (glow)
+    private var streakStyle: (color: Color, hasGlow: Bool) {
         guard isStreakLit else {
-            if colorScheme == .dark {
-                return (Color(white: 0.40), Color(white: 0.56), false)
-            } else {
-                return (Color(white: 0.62), Color(white: 0.78), false)
-            }
+            let disabledGray = colorScheme == .dark
+                ? Color(white: 0.48)
+                : Color(white: 0.68)
+            return (disabledGray, false)
         }
-        if streakDays >= 100 { return (streakGoldOuter, streakGoldInner, true) }
-        if streakDays >= 50 { return (streakBlueOuter, streakBlueInner, true) }
-        if streakDays >= 30 { return (streakGreenOuter, streakGreenInner, true) }
-        if streakDays >= 7 { return (streakRedOuter, streakRedInner, false) }
-        // 1-6 days: Klozet two-tone pink (signature pink outer + deep rose inner core for crisp number contrast)
-        return (klozetPink, klozetPinkDeep, false)
+        if streakDays >= 100 { return (streakGold, true) }
+        if streakDays >= 50 { return (streakBlue, true) }
+        if streakDays >= 30 { return (streakGreen, true) }
+        if streakDays >= 7 { return (streakRed, false) }
+        return (klozetPink, false)
     }
 
-    /// High-contrast number inside the flame (crisp white on rich colored core; white/black adaptive when disabled)
-    private var flameNumberColor: Color {
-        if !isStreakLit {
-            return colorScheme == .dark ? Color.black : Color.white
-        }
-        return Color.white
-    }
-
-    private var flameNumberShadow: Color {
-        if !isStreakLit && colorScheme == .dark {
-            return Color.white.opacity(0.25)
-        }
-        return Color.black.opacity(isStreakLit ? 0.38 : 0.22)
-    }
-
-    /// Sharp, punchy, localized short prompts (zero weak clichés, always centered cleanly)
+    /// Sharp localized short prompts
     private var widgetPrompt: String {
         let lang = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "es"
         let promptsByLang: [String: [String]] = [
-            "en": ["What’s the fit today?", "Keep your streak alive", "Pick today’s look", "Plan your outfit", "Save time getting dressed"],
-            "fr": ["Quel look aujourd’hui ?", "Garde ta série intacte", "Choisis ta tenue", "Prépare ton outfit", "Gagne du temps ce matin"],
-            "de": ["Was ziehst du an?", "Halt deine Serie aktiv", "Wähl dein Outfit", "Plan deinen Look", "Spar heute Zeit"],
-            "it": ["Che look scegli oggi?", "Non rompere la serie", "Scegli il tuo outfit", "Pianifica il tuo look", "Risparmia tempo oggi"],
-            "pt": ["Qual é o look de hoje?", "Mantém a tua série", "Escolhe o teu outfit", "Planeia o teu look", "Poupa tempo hoje"],
+            "en": ["What’s the fit today?", "Keep your streak", "Pick today’s look", "Plan your outfit"],
+            "fr": ["Quel look aujourd’hui ?", "Garde ta série", "Choisis ta tenue", "Prépare ton look"],
+            "de": ["Was ziehst du an?", "Halt deine Serie", "Wähl dein Outfit", "Plan deinen Look"],
+            "it": ["Che look scegli oggi?", "Salva la serie", "Scegli il tuo look", "Pianifica l’outfit"],
+            "pt": ["Qual o look de hoje?", "Mantém a série", "Escolhe o teu look", "Planeia o outfit"],
         ]
         let prompts = promptsByLang[String(lang)] ?? [
             "¿Qué te pones hoy?",
             "No rompas la racha",
             "Elige tu look hoy",
-            "Hoy toca estilazo",
             "Planea tu outfit"
         ]
         let hour = Calendar.current.component(.hour, from: entry.date)
@@ -167,21 +79,19 @@ struct KlozetTodayWidgetView: View {
     }
 
     var body: some View {
-        // Tapping the widget always opens the Calendar directly with today selected
         let deepLink = URL(string: "klozet://closet?tab=calendar&day=today")!
 
         Group {
-            switch family {
-            case .systemMedium:
-                mediumLayout
-            default:
-                smallLayout
+            if snap.hasOutfitToday {
+                activeOutfitLayout
+            } else {
+                emptyStateLayout
             }
         }
         .widgetURL(deepLink)
     }
 
-    // MARK: - Weather Icon Dynamic Resolver (live day/night + condition)
+    // MARK: - Live Weather Symbol Resolver (day & night)
     private var weatherSymbolData: (name: String, color: Color) {
         let cond = snap.condition?.lowercased() ?? "sunny"
         let isDay = snap.isDay ?? true
@@ -198,259 +108,191 @@ struct KlozetTodayWidgetView: View {
             return ("cloud.fill", .gray)
         case "clear_night":
             return ("moon.stars.fill", .indigo)
-        default: // sunny / clear
-            return isDay ? ("sun.max.fill", .orange) : ("moon.stars.fill", .indigo)
+        default:
+            return isDay ? ("sun.max.fill", .yellow) : ("moon.stars.fill", .indigo)
         }
     }
 
+    /// Top-left Weather + Temp (icon always compact on the left) + City directly underneath
     @ViewBuilder
-    private func weatherIcon(size: CGFloat) -> some View {
+    private func weatherHeaderBlock(iconSize: CGFloat, tempSize: CGFloat, degreeSize: CGFloat, citySize: CGFloat) -> some View {
         let sym = weatherSymbolData
-        Image(systemName: sym.name)
-            .font(.system(size: size, weight: .semibold))
-            .foregroundStyle(sym.color)
-            .symbolRenderingMode(.multicolor)
-            .fixedSize()
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 4) {
+                Image(systemName: sym.name)
+                    .font(.system(size: iconSize, weight: .regular))
+                    .foregroundStyle(sym.color)
+                    .symbolRenderingMode(.multicolor)
+                    .fixedSize()
+
+                HStack(alignment: .top, spacing: 0) {
+                    Text(tempNumberText)
+                        .font(.system(size: tempSize, weight: .regular, design: .rounded))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                    Text("°")
+                        .font(.system(size: degreeSize, weight: .regular, design: .rounded))
+                        .lineLimit(1)
+                        .padding(.top, 1)
+                }
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+
+            Text(snap.city)
+                .font(.system(size: citySize, weight: .regular, design: .rounded))
+                .foregroundStyle(.primary.opacity(0.82))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.leading, iconSize * 0.75)
+                .offset(y: -2)
+        }
     }
 
-    /// Always-horizontal weather icon (left, compact) + temperature number + superscript ° (never stacked!)
+    /// Exact PNG Flame silhouette + side-by-side plain streak number (zero "d")
     @ViewBuilder
-    private func temperatureView(numberSize: CGFloat, degreeSize: CGFloat, iconSize: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 3) {
-            weatherIcon(size: iconSize)
+    private func flameWithNumberRow(flameW: CGFloat, flameH: CGFloat, numberSize: CGFloat, spacing: CGFloat) -> some View {
+        let style = streakStyle
+        HStack(alignment: .center, spacing: spacing) {
+            ZStack {
+                if style.hasGlow {
+                    Image("StreakFlame")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: flameW * 1.1, height: flameH * 1.1)
+                        .foregroundStyle(style.color.opacity(0.45))
+                        .blur(radius: 5)
+                }
 
-            HStack(alignment: .top, spacing: 0) {
-                Text(tempNumberText)
-                    .font(.system(size: numberSize, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                Text("°")
-                    .font(.system(size: degreeSize, weight: .bold, design: .rounded))
-                    .lineLimit(1)
-                    .padding(.top, 1)
+                Image("StreakFlame")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: flameW, height: flameH)
+                    .foregroundStyle(style.color)
+                    .shadow(color: style.hasGlow ? style.color.opacity(0.55) : .clear, radius: style.hasGlow ? 5 : 0)
             }
-            .foregroundStyle(.primary)
-            .fixedSize(horizontal: true, vertical: false)
+
+            Text("\(streakDays)")
+                .font(.system(size: numberSize, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(style.color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
         }
         .fixedSize(horizontal: true, vertical: false)
-        .layoutPriority(10)
     }
 
-    /// Two-tone custom Flame matching the app with clearly visible centered streak number (zero "d")
-    @ViewBuilder
-    private func streakFlameView(flameSize: CGFloat, numberSize: CGFloat) -> some View {
-        let style = streakStyle
-        let digitsCount = "\(streakDays)".count
-        let adaptiveNumberSize: CGFloat = digitsCount >= 3 ? numberSize * 0.76 : (digitsCount == 2 ? numberSize * 0.88 : numberSize)
+    // MARK: - 1. EMPTY STATE (No outfit assigned today — matches Mockup 1)
+    private var emptyStateLayout: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
 
-        ZStack {
-            if style.hasGlow {
-                KlozetOuterFlameShape()
-                    .fill(style.outer.opacity(0.5))
-                    .frame(width: flameSize * 1.08, height: flameSize * 1.16)
-                    .blur(radius: flameSize * 0.16)
-            }
+            ZStack(alignment: .topLeading) {
+                // Bottom-left giant peeking Pink K mascot
+                Image("KloeMascotPink")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: w * 0.64, height: h * 0.68)
+                    .rotationEffect(.degrees(-8))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .offset(x: -w * 0.14, y: h * 0.16)
 
-            // Outer flame (solid brand/tier tone)
-            KlozetOuterFlameShape()
-                .fill(style.outer)
-                .frame(width: flameSize, height: flameSize * 1.08)
-                .shadow(color: style.hasGlow ? style.outer.opacity(0.6) : .clear, radius: style.hasGlow ? 6 : 0, x: 0, y: 0)
+                // Top-left Weather + Temp + City
+                weatherHeaderBlock(iconSize: 19, tempSize: 24, degreeSize: 16, citySize: 11)
+                    .padding(.top, 9)
+                    .padding(.leading, 10)
 
-            // Inner two-tone flame core (matching app SVG)
-            KlozetInnerFlameShape()
-                .fill(style.inner)
-                .frame(width: flameSize, height: flameSize * 1.08)
+                // Center-right large Flame PNG + Streak Number + Prompt underneath
+                VStack(alignment: .trailing, spacing: 4) {
+                    Spacer(minLength: h * 0.24)
 
-            // Crisp, unmistakably readable streak number centered in the flame belly
-            Text("\(streakDays)")
-                .font(.system(size: adaptiveNumberSize, weight: .black, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(flameNumberColor)
-                .shadow(color: flameNumberShadow, radius: 1.8, x: 0, y: 0.8)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .offset(y: flameSize * 0.14)
-        }
-        .frame(width: flameSize, height: flameSize * 1.08)
-    }
+                    flameWithNumberRow(
+                        flameW: w * 0.30,
+                        flameH: w * 0.35,
+                        numberSize: w * 0.30,
+                        spacing: 4
+                    )
+                    .padding(.trailing, 8)
 
-    // MARK: - Square (2x2 systemSmall) — Full-bleed expanded layout
-    @ViewBuilder
-    private var smallLayout: some View {
-        if snap.hasOutfitToday {
-            // ACTIVE OUTFIT:
-            // Left = K top-left + compact horizontal [icon + temp] bottom-left
-            // Right = Large borderless vertical outfit with two-tone streak flame + readable number overlaid at bottom-left corner
-            HStack(alignment: .center, spacing: 4) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Image("KloeMascotPink")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 34, height: 34)
-
-                    Spacer(minLength: 4)
-
-                    temperatureView(numberSize: 22, degreeSize: 14, iconSize: 13)
-                }
-                .frame(maxHeight: .infinity, alignment: .leading)
-                .layoutPriority(2)
-
-                // Right: Large borderless outfit + two-tone streak flame overlaid in bottom-left corner
-                outfitPreviewBox(cornerRadius: 16, innerPadding: 0)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay(alignment: .bottomLeading) {
-                        streakFlameView(flameSize: 36, numberSize: 14.5)
-                            .padding(.leading, 3)
-                            .padding(.bottom, 3)
-                    }
-            }
-            .padding(.top, 9)
-            .padding(.bottom, 9)
-            .padding(.leading, 10)
-            .padding(.trailing, 7)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .widgetBackground(Color(.systemBackground))
-        } else {
-            // EMPTY STATE:
-            // Top-left K | Top-right horizontal [icon + temp] + location right underneath
-            // Middle: centered big two-tone flame with readable streak number inside
-            // Bottom: centered crisp prompt respecting margins
-            VStack(alignment: .center, spacing: 0) {
-                HStack(alignment: .top, spacing: 4) {
-                    Image("KloeMascotPink")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 34, height: 34)
-
-                    Spacer(minLength: 4)
-
-                    VStack(alignment: .trailing, spacing: 2) {
-                        temperatureView(numberSize: 22, degreeSize: 14, iconSize: 13)
-
-                        HStack(spacing: 2.5) {
-                            Image(systemName: "location.fill")
-                                .font(.system(size: 8, weight: .semibold))
-                                .foregroundStyle(klozetPink)
-                            Text(snap.city)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                        }
-                    }
-                }
-
-                Spacer(minLength: 2)
-
-                streakFlameView(flameSize: 52, numberSize: 19)
-
-                Spacer(minLength: 2)
-
-                Text(widgetPrompt)
-                    .font(.system(size: 13.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.82)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.horizontal, 4)
-            }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .widgetBackground(Color(.systemBackground))
-        }
-    }
-
-    // MARK: - Wide / Elongated (4x2 systemMedium) — Full-bleed expanded layout
-    private var mediumLayout: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: 6) {
-                    Image("KloeMascotPink")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 38, height: 38)
-
-                    Spacer(minLength: 4)
-
-                    VStack(alignment: .trailing, spacing: 2) {
-                        temperatureView(numberSize: 28, degreeSize: 18, iconSize: 18)
-
-                        HStack(spacing: 3) {
-                            Image(systemName: "location.fill")
-                                .font(.system(size: 9, weight: .semibold))
-                                .foregroundStyle(klozetPink)
-                            Text(snap.city)
-                                .font(.system(size: 11.5, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                        }
-                    }
-                }
-
-                Spacer(minLength: 6)
-
-                if !snap.hasOutfitToday {
                     Text(widgetPrompt)
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
-                        .multilineTextAlignment(.center)
+                        .multilineTextAlignment(.trailing)
                         .lineLimit(2)
-                        .minimumScaleFactor(0.85)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.horizontal, 4)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: w * 0.62, alignment: .trailing)
+                        .padding(.trailing, 8)
 
-            // Right side: Large borderless outfit (with bottom-left flame overlay) or centered streak flame
-            Group {
-                if snap.hasOutfitToday {
-                    outfitPreviewBox(cornerRadius: 16, innerPadding: 0)
-                        .overlay(alignment: .bottomLeading) {
-                            streakFlameView(flameSize: 40, numberSize: 16)
-                                .padding(.leading, 4)
-                                .padding(.bottom, 4)
-                        }
-                } else {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(Color(.secondarySystemBackground))
-                        streakFlameView(flameSize: 60, numberSize: 22)
-                    }
+                    Spacer(minLength: 6)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
             }
-            .frame(width: 124)
-            .frame(maxHeight: .infinity)
+            .frame(width: w, height: h)
+            .clipped()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .widgetBackground(Color(.systemBackground))
     }
 
-    // MARK: - Borderless Outfit Preview Box (Maximized size, zero border)
-    @ViewBuilder
-    private func outfitPreviewBox(cornerRadius: CGFloat = 16, innerPadding: CGFloat = 0) -> some View {
-        let resolvedImage: UIImage? = entry.outfitImage ?? KlozetWidgetSnapshot.loadCachedImage()
+    // MARK: - 2. ACTIVE STATE (Outfit assigned today — matches Mockup 2)
+    private var activeOutfitLayout: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let resolvedImage: UIImage? = entry.outfitImage ?? KlozetWidgetSnapshot.loadCachedImage()
+            let mascotAssetName = colorScheme == .dark ? "KloeMascotWhite" : "KloeMascotBlack"
 
-        ZStack {
-            Color.white
-            if let uiImage = resolvedImage {
-                Image(uiImage: uiImage)
+            ZStack(alignment: .topLeading) {
+                // Bottom-left giant peeking Monochrome K mascot (Black in light mode, White in dark mode)
+                Image(mascotAssetName)
                     .resizable()
                     .scaledToFit()
-                    .padding(innerPadding)
-            } else {
-                Image(systemName: "tshirt.fill")
-                    .font(.system(size: 28))
-                    .foregroundStyle(klozetPink)
+                    .frame(width: w * 0.64, height: h * 0.68)
+                    .rotationEffect(.degrees(-8))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .offset(x: -w * 0.14, y: h * 0.16)
+
+                // Left column: Top-left Weather + City, then Colored Flame + Streak Number
+                VStack(alignment: .leading, spacing: 5) {
+                    weatherHeaderBlock(iconSize: 17, tempSize: 22, degreeSize: 15, citySize: 10.5)
+
+                    flameWithNumberRow(
+                        flameW: 25,
+                        flameH: 30,
+                        numberSize: 26,
+                        spacing: 3
+                    )
+                    .padding(.leading, 4)
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, 9)
+                .padding(.leading, 9)
+                .frame(width: w * 0.54, height: h, alignment: .topLeading)
+
+                // Right half: Full-height borderless transparent composed outfit
+                Group {
+                    if let uiImage = resolvedImage {
+                        Image(uiImage: uiImage)
+                            .resizable()
+                            .scaledToFit()
+                    } else {
+                        Image(systemName: "tshirt.fill")
+                            .font(.system(size: 30))
+                            .foregroundStyle(klozetPink)
+                    }
+                }
+                .frame(width: w * 0.46, height: h - 12, alignment: .center)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .padding(.trailing, 5)
             }
+            .frame(width: w, height: h)
+            .clipped()
         }
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .widgetBackground(Color(.systemBackground))
     }
 }
 
@@ -463,7 +305,7 @@ struct KlozetTodayWidget: Widget {
         }
         .configurationDisplayName("Kloe · Outfit y Clima")
         .description("Mira tu look del día, tu racha y el tiempo de tu ciudad.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }
 }

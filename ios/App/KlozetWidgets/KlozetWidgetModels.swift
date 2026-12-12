@@ -55,9 +55,9 @@ struct KlozetWidgetSnapshot: Codable {
 
     static var widgetImageURL: URL? {
         if let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: KlozetWidgetShared.appGroupId) {
-            return containerURL.appendingPathComponent("widget_outfit_today.jpg")
+            return containerURL.appendingPathComponent("widget_outfit_today_v2.png")
         }
-        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("widget_outfit_today.jpg")
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("widget_outfit_today_v2.png")
     }
 
     /// Safely downsamples any image format (WebP, PNG, JPEG, HEIC) directly via ImageIO
@@ -176,15 +176,14 @@ struct KlozetWidgetSnapshot: Codable {
                 return false
             }
 
-            let canvasSize = CGSize(width: 260, height: 360)
+            let canvasSize = CGSize(width: 220, height: 380)
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1.0
-            format.opaque = true
+            format.opaque = false
             let renderer = UIGraphicsImageRenderer(size: canvasSize, format: format)
 
             let composed = renderer.image { ctx in
-                UIColor.white.setFill()
-                ctx.fill(CGRect(origin: .zero, size: canvasSize))
+                ctx.cgContext.clear(CGRect(origin: .zero, size: canvasSize))
 
                 if hasExplicitLayout {
                     let sorted = loadedEntries.sorted {
@@ -196,7 +195,7 @@ struct KlozetWidgetSnapshot: Codable {
                         let scale = max(0.35, min(2.4, CGFloat(entry.item.scale ?? 1.0)))
                         let rotDeg = CGFloat(entry.item.rotation ?? 0.0)
 
-                        let targetBoxW = canvasSize.width * 0.42 * scale
+                        let targetBoxW = canvasSize.width * 0.46 * scale
                         let targetBoxH = targetBoxW * (4.0 / 3.0)
                         let imgSize = entry.image.size
                         let aspect = imgSize.width / max(1.0, imgSize.height)
@@ -219,13 +218,13 @@ struct KlozetWidgetSnapshot: Codable {
                         cg.restoreGState()
                     }
                 } else {
-                    // Auto head-to-toe vertical stack
+                    // Auto head-to-toe vertical stack with transparent background
                     let sorted = loadedEntries.sorted {
                         verticalCategoryRank(category: $0.item.category, name: $0.item.name) <
                         verticalCategoryRank(category: $1.item.category, name: $1.item.name)
                     }
                     let count = sorted.count
-                    let padX: CGFloat = 4
+                    let padX: CGFloat = 2
                     let padY: CGFloat = 4
                     let availW = canvasSize.width - padX * 2
                     let availH = canvasSize.height - padY * 2
@@ -234,7 +233,7 @@ struct KlozetWidgetSnapshot: Codable {
                     for (idx, entry) in sorted.enumerated() {
                         let imgSize = entry.image.size
                         let aspect = imgSize.width / max(1.0, imgSize.height)
-                        let maxH = slotH * (count == 1 ? 0.98 : 1.15)
+                        let maxH = slotH * (count == 1 ? 0.96 : 1.14)
                         let maxW = availW * 0.98
                         let drawW: CGFloat
                         let drawH: CGFloat
@@ -263,8 +262,9 @@ struct KlozetWidgetSnapshot: Codable {
 
     static func loadCachedImage() -> UIImage? {
         guard let fileURL = widgetImageURL,
-              let data = try? Data(contentsOf: fileURL) else { return nil }
-        return downsampleImage(data: data, maxPixelSize: 320)
+              let data = try? Data(contentsOf: fileURL),
+              data.count > 64 else { return nil }
+        return downsampleImage(data: data, maxPixelSize: 380)
     }
 
     static func clearCachedImage() {
@@ -390,7 +390,7 @@ struct KlozetWidgetSnapshot: Codable {
             let saveAndFinish: (UIImage?) -> Void = { finalImg in
                 if let img = finalImg,
                    let fileURL = KlozetWidgetSnapshot.widgetImageURL,
-                   let compactData = img.jpegData(compressionQuality: 0.88) {
+                   let compactData = img.pngData() {
                     try? compactData.write(to: fileURL)
                 }
                 completion(snapshot, finalImg ?? KlozetWidgetSnapshot.loadCachedImage())

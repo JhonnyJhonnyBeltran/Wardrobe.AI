@@ -169,7 +169,7 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
         />
       )}
 
-      {/* Large two-tone Flame Icon with bounce celebration */}
+      {/* Exact Flame PNG silhouette tinted to active tier color with bounce celebration */}
       <motion.span
         key={`flame-bounce-${bounceCount}`}
         initial={false}
@@ -188,20 +188,21 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
           filter: visual.hasGlow ? `drop-shadow(${visual.glowShadow})` : undefined,
         }}
       >
-        <svg
-          viewBox="0 0 24 24"
-          className="w-9 h-9 sm:w-10 sm:h-10 transition-colors duration-300"
+        <span
           aria-hidden="true"
-        >
-          <path
-            d="M12.76 2.38c-.32-.36-.9-.23-1.03.24-.48 1.72-1.46 3.16-2.85 4.44C6.79 8.98 5.25 11.12 5.25 14.1c0 3.92 3.04 7.15 6.75 7.15s6.75-3.23 6.75-7.15c0-3.19-1.89-6.64-4.18-9.36a18.2 18.2 0 0 0-1.81-2.36Z"
-            fill={visual.color}
-          />
-          <path
-            d="M12 19.2c-1.76 0-3.1-1.36-3.1-3.12 0-1.38.77-2.46 1.88-3.44.58-.51 1.02-1.1 1.27-1.76.12-.31.55-.35.73-.07.88 1.38 2.32 3.02 2.32 5.27 0 1.76-1.34 3.12-3.1 3.12Z"
-            fill={visual.innerColor}
-          />
-        </svg>
+          className="block w-9 h-9 sm:w-10 sm:h-10 transition-colors duration-300"
+          style={{
+            backgroundColor: visual.color,
+            WebkitMaskImage: "url('/streak-flame.png')",
+            maskImage: "url('/streak-flame.png')",
+            WebkitMaskRepeat: 'no-repeat',
+            maskRepeat: 'no-repeat',
+            WebkitMaskPosition: 'center',
+            maskPosition: 'center',
+            WebkitMaskSize: 'contain',
+            maskSize: 'contain',
+          }}
+        />
       </motion.span>
 
       {/* Plain puffy rounded number tightly paired with flame */}

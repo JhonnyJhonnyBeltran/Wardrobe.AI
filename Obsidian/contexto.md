@@ -4844,3 +4844,16 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 
 ### 4. Llama Bicolor de Alto Contraste en Widget iOS (`ios/App/KlozetWidgets/KlozetTodayWidget.swift`)
 - `KlozetOuterFlameShape` + `KlozetInnerFlameShape` con dos tonos de rosa (`#FF66C4` exterior + `#D9328A` núcleo interior, y parejas bicolor en los 6 niveles) y número en `weight: .black, design: .rounded` blanco de alto contraste (blanco/negro adaptativo en gris disabled) perfectamente legible.
+
+---
+
+## 127. Widgets Finales de Lanzamiento (Solo Pequeño) e Icono de Llama PNG Oficial (Diciembre 2026)
+
+### 1. Icono Oficial de Llama PNG (`public/streak-flame.png`, `ios/App/KlozetWidgets/Assets.xcassets/StreakFlame.imageset`)
+- Integrado el PNG oficial de la llama como máscara tintable en `components/StreakFlameButton.tsx` (CSS `mask-image`) y como asset template en WidgetKit (`StreakFlame.imageset`), respetando los 6 colores progresivos (0 gris disabled, 1+ rosa, 7+ rojo, 30+ verde+brillo, 50+ azul+brillo, 100+ dorado+brillo).
+
+### 2. Rediseño Definitivo de los 2 Estados del Widget iOS — Solo `.systemSmall` (`KlozetTodayWidget.swift`, `KlozetWidgetModels.swift`, `AppDelegate.swift`)
+- Eliminado el widget grande/mediano: `.supportedFamilies([.systemSmall])` exclusivo.
+- Añadidos assets `KloeMascotBlack` y `KloeMascotWhite` para el modo claro/oscuro.
+- **Sin outfit hoy:** clima + temperatura + ciudad arriba izquierda, mascota K rosa gigante asomando en la esquina inferior izquierda, llama PNG grande + número al lado en centro-derecha y texto corto en negrita justo debajo.
+- **Con outfit hoy:** clima + temperatura + ciudad arriba izquierda, llama PNG + número coloreado debajo, mascota K negra (o blanca en tema oscuro) asomando abajo izquierda, y outfit vertical compuesto sobre lienzo **PNG transparente** (`220×380`, `widget_outfit_today_v2.png`) flotando sin borde en toda la mitad derecha.

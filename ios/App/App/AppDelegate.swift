@@ -120,41 +120,16 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
 
         let widgetImageURL: URL? = {
             if let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupId) {
-                return containerURL.appendingPathComponent("widget_outfit_today.jpg")
+                return containerURL.appendingPathComponent("widget_outfit_today_v2.png")
             }
-            return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("widget_outfit_today.jpg")
+            return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("widget_outfit_today_v2.png")
         }()
 
-        if hasOutfit, let imgUrlStr = outfitImageUrl, let imgUrl = URL(string: imgUrlStr) {
-            var req = URLRequest(url: imgUrl)
-            req.timeoutInterval = 10
-            URLSession.shared.dataTask(with: req) { data, _, _ in
-                if let data = data, data.count > 64, let fileURL = widgetImageURL,
-                   let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) {
-                    // Downsample to <= 320px JPEG before writing so WidgetKit never stalls on oversized or 0-byte images
-                    let opts: [CFString: Any] = [
-                        kCGImageSourceCreateThumbnailFromImageAlways: true,
-                        kCGImageSourceShouldCacheImmediately: true,
-                        kCGImageSourceCreateThumbnailWithTransform: true,
-                        kCGImageSourceThumbnailMaxPixelSize: 320
-                    ]
-                    if let cgImg = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary),
-                       let compact = UIImage(cgImage: cgImg).jpegData(compressionQuality: 0.86),
-                       compact.count > 64 {
-                        try? compact.write(to: fileURL)
-                    }
-                }
-                if #available(iOS 14.0, *) {
-                    WidgetCenter.shared.reloadAllTimelines()
-                }
-            }.resume()
-        } else {
-            if !hasOutfit, let fileURL = widgetImageURL {
-                try? FileManager.default.removeItem(at: fileURL)
-            }
-            if #available(iOS 14.0, *) {
-                WidgetCenter.shared.reloadAllTimelines()
-            }
+        if !hasOutfit, let fileURL = widgetImageURL {
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+        if #available(iOS 14.0, *) {
+            WidgetCenter.shared.reloadAllTimelines()
         }
 
         call.resolve(["success": true])
