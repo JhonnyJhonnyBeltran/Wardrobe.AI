@@ -2,7 +2,6 @@ import UIKit
 import Capacitor
 import UserNotifications
 import ImageIO
-import PhotosUI
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
@@ -272,13 +271,12 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Presents Apple's real native iOS UIAlertController(.actionSheet):
-    /// - "Fototeca" opens Apple's native PHPickerViewController directly (no double sheet).
+    /// - "Fototeca" opens Apple's native UIImagePickerController (.photoLibrary) directly (no double sheet).
     /// - "Hacer foto" resolves choice="camera" so JS opens Klozet's floating CameraModal.
     @objc func presentPhotoSourceSheet(_ call: CAPPluginCall) {
         let libraryLabel = call.getString("libraryLabel") ?? "Fototeca"
         let cameraLabel = call.getString("cameraLabel") ?? "Hacer foto"
         let cancelLabel = call.getString("cancelLabel") ?? "Cancelar"
-        let limit = max(1, min(call.getInt("limit") ?? 20, 20))
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self, let vc = self.bridge?.viewController else {
@@ -293,11 +291,10 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
                     call.resolve(["choice": "library"])
                     return
                 }
-                if #available(iOS 14.0, *) {
-                    var config = PHPickerConfiguration(photoLibrary: .shared())
-                    config.selectionLimit = limit
-                    config.filter = .images
-                    let picker = PHPickerViewController(configuration: config)
+                if UIImagePickerController.isSourceTypeAvailable(.photoLibrary) {
+                    let picker = UIImagePickerController()
+                    picker.sourceType = .photoLibrary
+                    picker.allowsEditing = false
                     picker.delegate = self
                     self.pendingPhotoPickerCall = call
                     presenter.present(picker, animated: true)
@@ -343,43 +340,39 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-@available(iOS 14.0, *)
-extension KlozetWidgetBridge: PHPickerViewControllerDelegate {
-    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+extension KlozetWidgetBridge: UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    public func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        picker.dismiss(animated: true)
+        guard let call = pendingPhotoPickerCall else { return }
+        pendingPhotoPickerCall = nil
+        call.resolve(["choice": "cancel"])
+    }
+
+    public func imagePickerController(
+        _ picker: UIImagePickerController,
+        didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
+    ) {
         picker.dismiss(animated: true)
         guard let call = pendingPhotoPickerCall else { return }
         pendingPhotoPickerCall = nil
 
-        if results.isEmpty {
+        guard let image = (info[.originalImage] as? UIImage) ?? (info[.editedImage] as? UIImage) else {
             call.resolve(["choice": "cancel"])
             return
         }
 
-        let group = DispatchGroup()
-        let lock = NSLock()
-        var ordered: [Int: String] = [:]
-
-        for (index, result) in results.enumerated() {
-            let provider = result.itemProvider
-            if provider.canLoadObject(ofClass: UIImage.self) {
-                group.enter()
-                provider.loadObject(ofClass: UIImage.self) { object, _ in
-                    defer { group.leave() }
-                    guard let uiImage = object as? UIImage,
-                          let dataUrl = Self.normalizedJpegDataUrl(from: uiImage) else { return }
-                    lock.lock()
-                    ordered[index] = dataUrl
-                    lock.unlock()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let dataUrl = Self.normalizedJpegDataUrl(from: image)
+            DispatchQueue.main.async {
+                if let dataUrl = dataUrl {
+                    call.resolve([
+                        "choice": "library_files",
+                        "images": [dataUrl]
+                    ])
+                } else {
+                    call.resolve(["choice": "cancel"])
                 }
             }
-        }
-
-        group.notify(queue: .main) {
-            let images = ordered.keys.sorted().compactMap { ordered[$0] }
-            call.resolve([
-                "choice": "library_files",
-                "images": images
-            ])
         }
     }
 }
