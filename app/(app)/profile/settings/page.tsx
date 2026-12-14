@@ -11,6 +11,7 @@ import { Capacitor } from '@capacitor/core';
 import { useUser } from '@/store/userStore';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { supabase } from '@/lib/supabase/client';
+import { clearNativeOfflineVault } from '@/lib/offline/syncOfflineVault';
 import { Card, Button } from '@/components';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -266,6 +267,9 @@ export default function SettingsPage() {
                     console.warn('Error clearing storage:', e);
                 }
             }
+
+            // Permanently wipe native iOS Offline Vault, cached garment images, URLCache & widget snapshot
+            await clearNativeOfflineVault().catch(() => {});
 
             await signOut().catch(() => {});
             toast.success(tr('Cuenta eliminada permanentemente'));

@@ -16,6 +16,7 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "updateWidgetSnapshot", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveOfflineCache", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getOfflineCache", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearOfflineCache", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "presentPhotoSourceSheet", returnType: CAPPluginReturnPromise)
     ]
 
@@ -266,6 +267,36 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
                     "vault": vault,
                     "images": imagesMap
                 ])
+            }
+        }
+    }
+
+    /// Completely wipes the native iOS Offline Vault, cached garment thumbnails,
+    /// WKWebView URLCache, and App Group widget snapshot (used on sign-out / account deletion).
+    @objc func clearOfflineCache(_ call: CAPPluginCall) {
+        Self.offlineQueue.async {
+            if let vaultURL = Self.offlineVaultURL {
+                try? FileManager.default.removeItem(at: vaultURL)
+            }
+            if let dir = Self.offlineImagesDir {
+                try? FileManager.default.removeItem(at: dir)
+            }
+            URLCache.shared.removeAllCachedResponses()
+
+            if let sharedDefaults = UserDefaults(suiteName: "group.es.klozet.app") {
+                sharedDefaults.removeObject(forKey: "klozet_user_id")
+                sharedDefaults.removeObject(forKey: "klozet_widget_snapshot")
+                sharedDefaults.removeObject(forKey: "klozet_widget_outfit_image")
+                sharedDefaults.synchronize()
+            }
+
+            DispatchQueue.main.async {
+                #if canImport(WidgetKit)
+                if #available(iOS 14.0, *) {
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+                #endif
+                call.resolve(["cleared": true])
             }
         }
     }

@@ -177,7 +177,47 @@ export async function POST(req: NextRequest) {
 
     await safeDelete(db.from('clothing_items').delete().eq('user_id', userId), 'clothing_items');
 
-    // 6. Delete user profile & legacy users table
+    // 5b. Delete preferences, streaks, device push tokens, Kloe conversations & feedback
+    await Promise.all([
+      safeDelete(db.from('user_preferences').delete().eq('user_id', userId), 'user_preferences'),
+      safeDelete(db.from('user_streaks').delete().eq('user_id', userId), 'user_streaks'),
+      safeDelete(db.from('device_tokens').delete().eq('user_id', userId), 'device_tokens'),
+      safeDelete(db.from('push_tokens').delete().eq('user_id', userId), 'push_tokens'),
+      safeDelete(db.from('user_devices').delete().eq('user_id', userId), 'user_devices'),
+      safeDelete(db.from('closy_messages').delete().eq('user_id', userId), 'closy_messages'),
+      safeDelete(db.from('closy_conversations').delete().eq('user_id', userId), 'closy_conversations'),
+      safeDelete(db.from('feedback').delete().eq('user_id', userId), 'feedback'),
+    ]);
+
+    // 6. Reset onboarding & preferences BEFORE deleting profile/users (guarantees full re-onboarding
+    //    even if RLS blocks row DELETE on profiles or auth.users deletion is skipped)
+    await safeDelete(
+      (db.from('profiles') as any)
+        .update({
+          style_completed: false,
+          username: null,
+          full_name: null,
+          avatar_url: null,
+          bio: null,
+          gender: null,
+          visual_style_preferences: null,
+          notification_preferences: null,
+        })
+        .eq('id', userId),
+      'profiles.reset_onboarding'
+    );
+    await safeDelete(
+      (db.from('users') as any)
+        .update({
+          style_completed: false,
+          visual_style_preferences: null,
+          notification_preferences: null,
+        })
+        .eq('id', userId),
+      'users.reset_onboarding'
+    );
+
+    // Delete user profile & legacy users table
     await safeDelete(db.from('profiles').delete().eq('id', userId), 'profiles');
     await safeDelete(db.from('users').delete().eq('id', userId), 'users.id');
     if (callerUser?.email) {

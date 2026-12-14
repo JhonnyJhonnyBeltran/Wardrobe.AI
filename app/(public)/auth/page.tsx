@@ -373,10 +373,11 @@ export default function AuthPage() {
                     if (authUser) {
                         const { data: prof } = await supabase
                             .from('profiles')
-                            .select('style_completed')
+                            .select('style_completed, username')
                             .eq('id', authUser.id)
                             .maybeSingle();
-                        if (prof && prof.style_completed === false) {
+                        const hasValidUsername = Boolean(prof?.username && !prof.username.startsWith('user_'));
+                        if (!prof || prof.style_completed !== true || !hasValidUsername) {
                             router.push('/onboarding/preferences');
                             return;
                         }

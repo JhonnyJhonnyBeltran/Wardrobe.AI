@@ -8,6 +8,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useRe
 import { useRouter } from 'next/navigation';
 import { UserProfile, SubscriptionTier, UserPreferences } from '@/types';
 import { supabase } from '@/lib/supabase/client';
+import { clearNativeOfflineVault } from '@/lib/offline/syncOfflineVault';
 import { User as SupabaseUser, Session } from '@supabase/supabase-js';
 import { useLanguageStore } from './languageStore';
 
@@ -359,7 +360,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT' || event === 'USER_DELETED') {
         userIdRef.current = null;
         setUser(null);
+        setPreferences({});
         if (typeof window !== 'undefined') localStorage.removeItem('wardrobe_user_profile');
+        clearNativeOfflineVault().catch(() => {});
         router.refresh();
       } else if (event === 'INITIAL_SESSION' && !session) {
         if (!hadCachedUserRef.current) {

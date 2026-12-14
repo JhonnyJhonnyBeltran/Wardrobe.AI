@@ -45,3 +45,21 @@ export function syncOfflineVaultSection(
     // Non-blocking background sync
   }
 }
+
+/**
+ * Permanently wipes the native iOS Offline Vault, cached images, URLCache, and widget snapshot.
+ * Must be called on account deletion and sign-out so previous user data never flashes offline.
+ */
+export async function clearNativeOfflineVault(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  if (!Capacitor.isNativePlatform()) return;
+
+  try {
+    const bridge = (window as any).Capacitor?.Plugins?.KlozetWidgetBridge;
+    if (bridge && typeof bridge.clearOfflineCache === 'function') {
+      await bridge.clearOfflineCache().catch(() => null);
+    }
+  } catch {
+    // Ignore bridge errors on cleanup
+  }
+}
