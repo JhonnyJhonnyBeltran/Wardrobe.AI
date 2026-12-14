@@ -26,7 +26,7 @@ import { useUser } from '@/store/userStore';
 import { toast } from 'sonner';
 import { showDatabaseError } from '@/lib/errorModal';
 import { haptics } from '@/lib/haptic';
-import { initNativeOAuthListener, signInWithGoogleNativeOrWeb } from '@/lib/auth/nativeOAuth';
+import { initNativeOAuthListener, signInWithGoogleNativeOrWeb, signInWithAppleNativeOrWeb } from '@/lib/auth/nativeOAuth';
 
 interface ShowcaseLook {
     id: string;
@@ -449,6 +449,31 @@ export default function AuthPage() {
                 setLoading(false);
                 isSubmittingRef.current = false;
             }
+        }
+    };
+
+    const handleAppleLogin = async () => {
+        if (loading || isSubmittingRef.current) return;
+        setFieldErrors({});
+        isSubmittingRef.current = true;
+        setLoading(true);
+        try {
+            const res = await signInWithAppleNativeOrWeb();
+            if (res.success) {
+                if (typeof res.needsOnboarding === 'boolean') {
+                    router.push(res.needsOnboarding ? '/onboarding/preferences' : '/closet');
+                }
+            } else {
+                if (!res.canceled && res.error) {
+                    triggerFieldShake('general', res.error);
+                }
+                setLoading(false);
+                isSubmittingRef.current = false;
+            }
+        } catch (err: any) {
+            triggerFieldShake('general', 'Error al conectar con Apple.');
+            setLoading(false);
+            isSubmittingRef.current = false;
         }
     };
 
@@ -1095,7 +1120,20 @@ export default function AuthPage() {
                                     <span className="flex-1 border-b border-black/[0.08]" />
                                 </div>
 
-                                <div className="mt-4">
+                                <div className="mt-4 flex flex-col gap-2.5">
+                                    <button
+                                        type="button"
+                                        onClick={handleAppleLogin}
+                                        disabled={loading}
+                                        aria-label="Continuar con Apple"
+                                        className="w-full flex items-center justify-center gap-2.5 h-12 rounded-full bg-black hover:bg-zinc-900 text-white text-sm font-semibold transition-colors disabled:opacity-60 cursor-pointer active:scale-[0.98]"
+                                    >
+                                        <svg viewBox="0 0 24 24" className="w-4.5 h-4.5 shrink-0 fill-current" aria-hidden="true">
+                                            <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+                                        </svg>
+                                        Continuar con Apple
+                                    </button>
+
                                     <button
                                         type="button"
                                         onClick={handleGoogleLogin}

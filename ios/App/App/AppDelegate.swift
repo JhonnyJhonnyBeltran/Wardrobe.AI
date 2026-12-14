@@ -2,6 +2,8 @@ import UIKit
 import Capacitor
 import UserNotifications
 import ImageIO
+import AuthenticationServices
+import CryptoKit
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
@@ -17,11 +19,14 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "saveOfflineCache", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getOfflineCache", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearOfflineCache", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "presentPhotoSourceSheet", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "presentPhotoSourceSheet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "signInWithApple", returnType: CAPPluginReturnPromise)
     ]
 
     private static let offlineQueue = DispatchQueue(label: "es.klozet.offlineVaultQueue", qos: .utility)
     private var pendingPhotoPickerCall: CAPPluginCall?
+    private var pendingAppleSignInCall: CAPPluginCall?
+    private var pendingAppleRawNonce: String?
 
     private static var offlineVaultURL: URL? {
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
@@ -405,6 +410,107 @@ extension KlozetWidgetBridge: UIImagePickerControllerDelegate, UINavigationContr
                 }
             }
         }
+    }
+}
+
+// MARK: - Native Sign in with Apple (ASAuthorizationAppleIDProvider)
+extension KlozetWidgetBridge: ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    private static func randomNonceString(length: Int = 32) -> String {
+        precondition(length > 0)
+        var randomBytes = [UInt8](repeating: 0, count: length)
+        let errorCode = SecRandomCopyBytes(kSecRandomDefault, randomBytes.count, &randomBytes)
+        if errorCode != errSecSuccess {
+            return UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        }
+        let charset: [Character] = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
+        return String(randomBytes.map { byte in charset[Int(byte) % charset.count] })
+    }
+
+    private static func sha256Hex(_ input: String) -> String {
+        let inputData = Data(input.utf8)
+        let hashed = SHA256.hash(data: inputData)
+        return hashed.compactMap { String(format: "%02x", $0) }.joined()
+    }
+
+    @objc func signInWithApple(_ call: CAPPluginCall) {
+        let rawNonce = Self.randomNonceString()
+        let hashedNonce = Self.sha256Hex(rawNonce)
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else {
+                call.reject("Bridge unavailable")
+                return
+            }
+            self.pendingAppleSignInCall = call
+            self.pendingAppleRawNonce = rawNonce
+
+            let provider = ASAuthorizationAppleIDProvider()
+            let request = provider.createRequest()
+            request.requestedScopes = [.fullName, .email]
+            request.nonce = hashedNonce
+
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = self
+            controller.presentationContextProvider = self
+            controller.performRequests()
+        }
+    }
+
+    public func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        if let window = self.bridge?.viewController?.view.window {
+            return window
+        }
+        return UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .first { $0.isKeyWindow } ?? ASPresentationAnchor()
+    }
+
+    public func authorizationController(
+        controller: ASAuthorizationController,
+        didCompleteWithAuthorization authorization: ASAuthorization
+    ) {
+        guard let call = pendingAppleSignInCall else { return }
+        let rawNonce = pendingAppleRawNonce ?? ""
+        pendingAppleSignInCall = nil
+        pendingAppleRawNonce = nil
+
+        guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let tokenData = credential.identityToken,
+              let identityToken = String(data: tokenData, encoding: .utf8) else {
+            call.reject("No se pudo obtener el token de Apple.")
+            return
+        }
+
+        var result: [String: Any] = [
+            "identityToken": identityToken,
+            "rawNonce": rawNonce
+        ]
+        if let email = credential.email {
+            result["email"] = email
+        }
+        if let given = credential.fullName?.givenName {
+            result["givenName"] = given
+        }
+        if let family = credential.fullName?.familyName {
+            result["familyName"] = family
+        }
+        call.resolve(result)
+    }
+
+    public func authorizationController(
+        controller: ASAuthorizationController,
+        didCompleteWithError error: Error
+    ) {
+        guard let call = pendingAppleSignInCall else { return }
+        pendingAppleSignInCall = nil
+        pendingAppleRawNonce = nil
+
+        if let authError = error as? ASAuthorizationError, authError.code == .canceled {
+            call.resolve(["canceled": true])
+            return
+        }
+        call.reject(error.localizedDescription)
     }
 }
 

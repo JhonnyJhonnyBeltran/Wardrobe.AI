@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, ChevronLeft, Loader2, Star } from 'lucide-react';
 import { haptics } from '@/lib/haptic';
-import { signInWithGoogleNativeOrWeb, initNativeOAuthListener } from '@/lib/auth/nativeOAuth';
+import { signInWithGoogleNativeOrWeb, signInWithAppleNativeOrWeb, initNativeOAuthListener } from '@/lib/auth/nativeOAuth';
 import { useRouter } from 'next/navigation';
 import { LANDING_TRANSLATIONS } from '@/lib/i18n/landingTranslations';
 import { useLanguageStore } from '@/store/languageStore';
@@ -61,6 +61,7 @@ export default function IosNativeLanding() {
 
   const [activeSlide, setActiveSlide] = useState(0);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
   const [legalModalType, setLegalModalType] = useState<LegalDocumentType>(null);
   const totalSlides = 5;
 
@@ -92,7 +93,7 @@ export default function IosNativeLanding() {
   };
 
   const handleGoogleLogin = async () => {
-    if (googleLoading) return;
+    if (googleLoading || appleLoading) return;
     setGoogleLoading(true);
     try {
       try { haptics.tap(); } catch {}
@@ -102,6 +103,24 @@ export default function IosNativeLanding() {
       }
     } catch {
       setGoogleLoading(false);
+    }
+  };
+
+  const handleAppleLogin = async () => {
+    if (appleLoading || googleLoading) return;
+    setAppleLoading(true);
+    try {
+      try { haptics.tap(); } catch {}
+      const res = await signInWithAppleNativeOrWeb();
+      if (res.success) {
+        if (typeof res.needsOnboarding === 'boolean') {
+          router.push(res.needsOnboarding ? '/onboarding/preferences' : '/closet');
+        }
+      } else {
+        setAppleLoading(false);
+      }
+    } catch {
+      setAppleLoading(false);
     }
   };
 
@@ -621,13 +640,29 @@ export default function IosNativeLanding() {
             </button>
           </div>
         ) : (
-          /* Slide 4 (Final): Continuar con Google on top + Atrás (left) & Empezar gratis (right) */
-          <div className="w-full max-w-xs sm:max-w-sm flex flex-col gap-2.5">
+          /* Slide 4 (Final): Continuar con Apple + Continuar con Google + Atrás (left) & Empezar gratis (right) */
+          <div className="w-full max-w-xs sm:max-w-sm flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={handleAppleLogin}
+              disabled={appleLoading || googleLoading}
+              className="w-full h-12 sm:h-13 rounded-full bg-black hover:bg-zinc-900 text-white shadow-sm flex items-center justify-center gap-2.5 text-xs sm:text-sm font-bold transition-all active:scale-[0.98] cursor-pointer disabled:opacity-60"
+            >
+              {appleLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin text-white" />
+              ) : (
+                <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+                </svg>
+              )}
+              <span>Continuar con Apple</span>
+            </button>
+
             <button
               type="button"
               onClick={handleGoogleLogin}
-              disabled={googleLoading}
-              className="w-full h-12 sm:h-13 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200 shadow-sm flex items-center justify-center gap-3 text-xs sm:text-sm font-bold text-zinc-900 transition-all active:scale-[0.98] cursor-pointer"
+              disabled={googleLoading || appleLoading}
+              className="w-full h-12 sm:h-13 rounded-full bg-white hover:bg-zinc-50 border border-zinc-200 shadow-sm flex items-center justify-center gap-3 text-xs sm:text-sm font-bold text-zinc-900 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-60"
             >
               {googleLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-zinc-600" />
