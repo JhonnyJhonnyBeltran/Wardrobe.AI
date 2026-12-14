@@ -509,8 +509,12 @@ export default function CreatePostPage() {
 
     return (
         <div className="min-h-screen bg-[var(--background)] flex flex-col">
-            {/* Header */}
-            <header className="sticky top-0 z-30 bg-[var(--background)]/80 backdrop-blur-md border-b border-[var(--border-color)] px-4 pt-[env(safe-area-inset-top,0px)] min-h-[calc(4rem+env(safe-area-inset-top,0px))] flex items-center justify-between">
+            {/* Fixed Header respecting notch safe-area */}
+            <header
+                className="fixed top-0 left-0 right-0 z-50 bg-[var(--background)]/92 backdrop-blur-xl border-b border-[var(--border-color)]"
+                style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+            >
+                <div className="h-14 w-full px-4 flex items-center justify-between">
                 <div className="flex items-center gap-4">
                     <button
                         onClick={() => {
@@ -545,10 +549,14 @@ export default function CreatePostPage() {
                         Crear Nuevo
                     </button>
                 )}
+                </div>
             </header>
 
             {/* Main Content */}
-            <main className="flex-1 w-full max-w-5xl mx-auto pb-12">
+            <main
+                className="flex-1 w-full max-w-5xl mx-auto pb-12"
+                style={{ paddingTop: 'calc(3.5rem + env(safe-area-inset-top, 0px))' }}
+            >
 
                 {/* COMPOSE MODE */}
                 {mode === 'compose' && (

@@ -38,6 +38,20 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
     const [itemStates, setItemStates] = useState<Record<string, ItemState>>({});
     const [maxZIndex, setMaxZIndex] = useState(10);
 
+    // Live transform registry for 120fps pinch-to-zoom without React re-renders mid-gesture
+    const liveScaleAppliersRef = useRef<Map<string, (scale: number) => void>>(new Map());
+    const registerLiveTransform = useCallback((id: string, fn: ((scale: number) => void) | null) => {
+        if (fn) {
+            liveScaleAppliersRef.current.set(id, fn);
+        } else {
+            liveScaleAppliersRef.current.delete(id);
+        }
+    }, []);
+
+    // Track selectedId in a ref for native touch event listeners
+    const selectedIdRef = useRef<string | null>(null);
+    selectedIdRef.current = selectedId;
+
     // Keep track of latest state in ref for instantaneous commits
     const latestItemStatesRef = useRef<Record<string, ItemState>>({});
     latestItemStatesRef.current = itemStates;
@@ -202,32 +216,141 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
 
     const handleSelect = (id: string) => {
         setSelectedId(id);
+        const currentZ = latestItemStatesRef.current[id]?.zIndex ?? 0;
+        if (currentZ >= maxZIndex) return;
         // Bring to front
         const nextZ = maxZIndex + 1;
         setMaxZIndex(nextZ);
         updateState(id, { zIndex: nextZ });
     };
 
-    const updateState = (id: string, updates: Partial<ItemState>) => {
+    const updateState = useCallback((id: string, updates: Partial<ItemState>) => {
+        const current = latestItemStatesRef.current[id];
+        if (!current) return;
+        const merged = { ...current, ...updates };
         latestItemStatesRef.current = {
             ...latestItemStatesRef.current,
-            [id]: { ...latestItemStatesRef.current[id], ...updates }
+            [id]: merged
         };
         setItemStates(prev => ({
             ...prev,
-            [id]: { ...prev[id], ...updates }
+            [id]: prev[id] ? { ...prev[id], ...updates } : merged
         }));
-    };
+    }, []);
 
-    const handleCommit = () => {
+    const handleCommit = useCallback(() => {
         commitToHistory();
-    };
+    }, [commitToHistory]);
+
+    // 2-finger pinch-to-zoom + anti-iOS-loupe on the canvas container
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+
+        let pinchActive = false;
+        let pinchItemId: string | null = null;
+        let pinchStartDist = 1;
+        let pinchStartScale = 1;
+        let pinchLastScale = 1;
+
+        const getTouchDistance = (t1: Touch, t2: Touch) =>
+            Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+        const resolveTargetItemId = (e: TouchEvent): string | null => {
+            if (selectedIdRef.current && latestItemStatesRef.current[selectedIdRef.current]) {
+                return selectedIdRef.current;
+            }
+            for (let i = 0; i < e.touches.length; i++) {
+                const target = e.touches[i].target as HTMLElement | null;
+                const itemEl = target?.closest?.('[data-canvas-item-id]') as HTMLElement | null;
+                const id = itemEl?.getAttribute('data-canvas-item-id');
+                if (id && latestItemStatesRef.current[id]) {
+                    setSelectedId(id);
+                    selectedIdRef.current = id;
+                    return id;
+                }
+            }
+            return null;
+        };
+
+        const onTouchStart = (e: TouchEvent) => {
+            const target = e.target as HTMLElement | null;
+            if (target?.closest('button[data-canvas-action="remove"]')) return;
+
+            // Block iOS long-press magnifying glass & Safari page zoom
+            if (e.touches.length >= 2) {
+                e.preventDefault();
+                const targetId = resolveTargetItemId(e);
+                if (!targetId) return;
+                const itemState = latestItemStatesRef.current[targetId];
+                if (!itemState) return;
+                pinchActive = true;
+                pinchItemId = targetId;
+                pinchStartDist = Math.max(10, getTouchDistance(e.touches[0], e.touches[1]));
+                pinchStartScale = itemState.scale ?? 1;
+                pinchLastScale = pinchStartScale;
+            }
+        };
+
+        const onTouchMove = (e: TouchEvent) => {
+            if (!pinchActive || !pinchItemId) return;
+            if (e.touches.length < 2) return;
+            e.preventDefault();
+
+            const dist = getTouchDistance(e.touches[0], e.touches[1]);
+            const ratio = dist / pinchStartDist;
+            const nextScale = Math.max(0.3, Math.min(3.5, Number((pinchStartScale * ratio).toFixed(3))));
+            pinchLastScale = nextScale;
+
+            const applyLive = liveScaleAppliersRef.current.get(pinchItemId);
+            if (applyLive) {
+                applyLive(nextScale);
+            }
+        };
+
+        const finishPinch = () => {
+            if (!pinchActive || !pinchItemId) return;
+            const committedId = pinchItemId;
+            const committedScale = pinchLastScale;
+            pinchActive = false;
+            pinchItemId = null;
+
+            updateState(committedId, { scale: committedScale });
+            commitToHistory();
+        };
+
+        const onTouchEnd = (e: TouchEvent) => {
+            if (pinchActive && e.touches.length < 2) {
+                finishPinch();
+            }
+        };
+
+        container.addEventListener('touchstart', onTouchStart, { passive: false });
+        container.addEventListener('touchmove', onTouchMove, { passive: false });
+        container.addEventListener('touchend', onTouchEnd, { passive: true });
+        container.addEventListener('touchcancel', finishPinch, { passive: true });
+
+        return () => {
+            container.removeEventListener('touchstart', onTouchStart);
+            container.removeEventListener('touchmove', onTouchMove);
+            container.removeEventListener('touchend', onTouchEnd);
+            container.removeEventListener('touchcancel', finishPinch);
+        };
+    }, [updateState, commitToHistory]);
 
     return (
         <div
             className="w-full h-full min-h-[320px] bg-white overflow-hidden relative touch-none select-none"
             ref={containerRef}
             onClick={() => setSelectedId(null)} // Click background to deselect
+            onContextMenu={(e) => e.preventDefault()}
+            style={{
+                touchAction: 'none',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
+                WebkitTapHighlightColor: 'transparent',
+            }}
         >
             {/* Grid pattern background */}
             <div
@@ -250,6 +373,7 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
                         onCommit={handleCommit}
                         onRemove={() => onRemoveItem?.(item.id)}
                         containerRef={containerRef}
+                        registerLiveTransform={registerLiveTransform}
                     />
                 );
             })}

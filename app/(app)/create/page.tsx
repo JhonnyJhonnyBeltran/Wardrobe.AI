@@ -37,6 +37,7 @@ import {
     Snowflake,
     Calendar,
     Lock,
+    Unlock,
     Undo2,
     Redo2
 } from 'lucide-react';
@@ -92,6 +93,27 @@ function CreateOutfitContent() {
     // Mobile flow: 1. selection → 2. canvas → 3. details
     const [mobileStep, setMobileStep] = useState<'selection' | 'canvas' | 'details'>('selection');
 
+    // Track desktop breakpoint so mobile & desktop FreeDragCanvas never mount simultaneously
+    // and clobber each other's saved positions
+    const [isDesktop, setIsDesktop] = useState(false);
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const mq = window.matchMedia('(min-width: 1024px)');
+        const update = () => setIsDesktop(mq.matches);
+        update();
+        mq.addEventListener('change', update);
+        return () => mq.removeEventListener('change', update);
+    }, []);
+
+    // Helper: local YYYY-MM-DD for default today date in calendar switch
+    const getTodayLocalSql = useCallback(() => {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }, []);
+
+    // Ref for auto-scrolling the floating selected garments carousel on Step 1
+    const selectedCarouselRef = useRef<HTMLDivElement>(null);
+
     // History state for Undo / Redo
     const [canUndo, setCanUndo] = useState(false);
     const [canRedo, setCanRedo] = useState(false);
@@ -118,6 +140,25 @@ function CreateOutfitContent() {
     // Canvas refs (separate for mobile and desktop to avoid DOM ref conflicts)
     const mobileCanvasRef = useRef<FreeDragCanvasRef>(null);
     const desktopCanvasRef = useRef<FreeDragCanvasRef>(null);
+    const exportedImageRef = useRef<string | null>(null);
+
+    // Snapshot live canvas positions (and preview image when moving to details) before leaving canvas
+    const goToMobileStep = useCallback(async (nextStep: 'selection' | 'canvas' | 'details') => {
+        if (mobileStep === 'canvas' && mobileCanvasRef.current) {
+            const snapshot = mobileCanvasRef.current.getItemsState();
+            if (snapshot && Object.keys(snapshot).length > 0) {
+                setCanvasState(prev => ({ ...prev, ...snapshot }));
+            }
+            if (nextStep === 'details') {
+                try {
+                    exportedImageRef.current = await mobileCanvasRef.current.exportToImage();
+                } catch {
+                    exportedImageRef.current = null;
+                }
+            }
+        }
+        setMobileStep(nextStep);
+    }, [mobileStep]);
 
     const getActiveCanvas = useCallback(() => {
         if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
@@ -152,6 +193,18 @@ function CreateOutfitContent() {
     const flatItems = useMemo(() => {
         return Object.values(selections).flat();
     }, [selections]);
+
+    // Auto-scroll floating selected garments carousel to the latest added garment
+    const prevFlatCountRef = useRef(0);
+    useEffect(() => {
+        if (flatItems.length > prevFlatCountRef.current && selectedCarouselRef.current) {
+            selectedCarouselRef.current.scrollTo({
+                left: selectedCarouselRef.current.scrollWidth,
+                behavior: 'smooth',
+            });
+        }
+        prevFlatCountRef.current = flatItems.length;
+    }, [flatItems.length]);
     
     const savedOutfitIdRef = useRef<string | null>(null);
 
@@ -505,8 +558,8 @@ function CreateOutfitContent() {
                 return;
             }
 
-            // 1. Generate Image from the active canvas
-            const finalImage = await getActiveCanvas()?.exportToImage() || null;
+            // 1. Generate Image from the active canvas (or pre-captured mobile canvas snapshot)
+            const finalImage = (await getActiveCanvas()?.exportToImage()) || exportedImageRef.current || null;
 
             // 2. Upload Image to Storage
             let publicImageUrl = null;
@@ -663,9 +716,13 @@ function CreateOutfitContent() {
     };
 
     return (
-        <div className="min-h-screen bg-[var(--background)] flex flex-col">
-            {/* Header */}
-            <header className="sticky top-0 z-30 bg-[var(--background)]/90 backdrop-blur-md border-b border-[var(--border-color)] w-full px-4 lg:px-8 pt-[env(safe-area-inset-top,0px)] min-h-[calc(4rem+env(safe-area-inset-top,0px))] flex items-center justify-between">
+        <div className="h-[100dvh] bg-[var(--background)] flex flex-col overflow-hidden">
+            {/* Fixed Header respecting iPhone notch safe-area on all Create screens */}
+            <header
+                className="fixed top-0 left-0 right-0 z-50 bg-[var(--background)]/92 backdrop-blur-xl border-b border-[var(--border-color)] w-full"
+                style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+            >
+                <div className="h-14 w-full px-4 lg:px-8 flex items-center justify-between">
                 {/* Mobile Step 1: Selection Header */}
                 <div className={`w-full flex items-center justify-between lg:hidden ${mobileStep !== 'selection' ? 'hidden' : ''}`}>
                     <div className="flex items-center gap-3">
@@ -683,7 +740,7 @@ function CreateOutfitContent() {
                     </div>
                     {totalSelected > 0 && (
                         <button
-                            onClick={() => setMobileStep('canvas')}
+                            onClick={() => goToMobileStep('canvas')}
                             className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full kz-pink-surface text-white shadow-xs active:scale-95 transition-all cursor-pointer"
                         >
                             <span>Lienzo</span>
@@ -696,7 +753,7 @@ function CreateOutfitContent() {
                 <div className={`w-full flex items-center justify-between lg:hidden ${mobileStep !== 'canvas' ? 'hidden' : ''}`}>
                     <div className="flex items-center gap-1.5">
                         <button
-                            onClick={() => setMobileStep('selection')}
+                            onClick={() => goToMobileStep('selection')}
                             className="p-2 -ml-2 hover:bg-[var(--background-secondary)] rounded-full transition-colors active:scale-95 cursor-pointer"
                             title="Volver a elegir prendas"
                             aria-label="Volver a elegir prendas"
@@ -734,7 +791,7 @@ function CreateOutfitContent() {
 
                     <div className="flex items-center">
                         <button
-                            onClick={() => setMobileStep('details')}
+                            onClick={() => goToMobileStep('details')}
                             className="flex items-center gap-1 text-xs font-semibold px-3.5 py-1.5 rounded-full kz-pink-surface text-white shadow-xs active:scale-95 transition-all cursor-pointer"
                         >
                             <span>Continuar</span>
@@ -747,7 +804,7 @@ function CreateOutfitContent() {
                 <div className={`w-full flex items-center justify-between lg:hidden ${mobileStep !== 'details' ? 'hidden' : ''}`}>
                     <div className="flex items-center gap-3">
                         <button
-                            onClick={() => setMobileStep('canvas')}
+                            onClick={() => goToMobileStep('canvas')}
                             className="p-2 -ml-2 hover:bg-[var(--background-secondary)] rounded-full transition-colors active:scale-95 cursor-pointer"
                             aria-label="Volver al lienzo"
                         >
@@ -780,10 +837,14 @@ function CreateOutfitContent() {
                         </span>
                     </div>
                 </div>
+                </div>
             </header>
 
             {/* Main Content */}
-            <main className="flex-1 flex flex-col lg:flex-row w-full px-4 lg:px-8 py-5 lg:gap-8 overflow-hidden h-[calc(100vh-4rem-env(safe-area-inset-top,0px))]">
+            <main
+                className="flex-1 min-h-0 flex flex-col lg:flex-row w-full px-4 lg:px-8 pb-4 lg:py-5 lg:gap-8 overflow-hidden"
+                style={{ paddingTop: 'calc(3.5rem + env(safe-area-inset-top, 0px))' }}
+            >
 
                 {/* MOBILE: 3-Step Flow */}
                 <div className="flex-1 flex flex-col lg:hidden relative h-full">
@@ -878,35 +939,37 @@ function CreateOutfitContent() {
                                 initial={{ opacity: 0, x: 20 }}
                                 animate={{ opacity: 1, x: 0 }}
                                 exit={{ opacity: 0, x: -20 }}
-                                className="flex-1 flex flex-col justify-between items-center p-4 pb-6 overflow-hidden touch-none select-none h-[calc(100dvh-64px)]"
+                                className="flex-1 min-h-0 flex flex-col justify-between items-center py-3 pb-[calc(16px+env(safe-area-inset-bottom,0px))] overflow-hidden touch-none select-none"
                             >
                                 {/* Subtle hint */}
                                 <div className="text-center py-0.5">
                                     <p className="text-xs text-[var(--foreground-secondary)] font-medium">
-                                        Arrastra y coloca tus prendas en el look
+                                        Arrastra, rota o pellizca tus prendas
                                     </p>
                                 </div>
 
                                 {/* Fixed Canvas Container - Not taking whole screen */}
-                                <div className="w-full max-w-[340px] sm:max-w-[370px] aspect-[4/5] max-h-[52vh] sm:max-h-[56vh] bg-white rounded-3xl shadow-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.12] my-auto flex-shrink-0 touch-none relative">
-                                    <FreeDragCanvas
-                                        ref={mobileCanvasRef}
-                                        items={flatItems}
-                                        onRemoveItem={handleRemoveItem}
-                                        initialState={canvasState}
-                                        onStateChange={setCanvasState}
-                                        onHistoryChange={(u, r) => {
-                                            setCanUndo(u);
-                                            setCanRedo(r);
-                                        }}
-                                    />
+                                <div className="w-full max-w-[340px] sm:max-w-[370px] aspect-[4/5] max-h-[56vh] bg-white rounded-3xl shadow-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.12] my-auto flex-shrink-0 touch-none relative">
+                                    {!isDesktop && (
+                                        <FreeDragCanvas
+                                            ref={mobileCanvasRef}
+                                            items={flatItems}
+                                            onRemoveItem={handleRemoveItem}
+                                            initialState={canvasState}
+                                            onStateChange={setCanvasState}
+                                            onHistoryChange={(u, r) => {
+                                                setCanUndo(u);
+                                                setCanRedo(r);
+                                            }}
+                                        />
+                                    )}
                                 </div>
 
                                 {/* Bottom helper bar */}
                                 <div className="w-full max-w-[340px] flex flex-col gap-2 pt-2">
                                     <button
                                         type="button"
-                                        onClick={() => setMobileStep('selection')}
+                                        onClick={() => goToMobileStep('selection')}
                                         className="w-full py-2.5 px-4 rounded-2xl border border-[var(--border-color)] bg-[var(--card-bg)] text-[var(--foreground)] text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[var(--background-secondary)] active:scale-[0.98] transition-all shadow-xs cursor-pointer"
                                     >
                                         <div className="w-5 h-5 rounded-full bg-[var(--brand-pink)]/10 flex items-center justify-center">
@@ -977,37 +1040,70 @@ function CreateOutfitContent() {
                                     </div>
                                 </div>
 
-                                {/* Mobile Calendar Scheduling */}
+                                {/* Mobile Calendar Scheduling (Switch disabled by default -> defaults to today when enabled) */}
                                 {isPro ? (
-                                    <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--border-color)] shadow-xs space-y-3">
-                                        <div className="flex items-center justify-between">
-                                            <div className="flex items-center gap-2.5">
-                                                <div className="w-8 h-8 rounded-xl bg-[var(--brand-pink)]/10 flex items-center justify-center text-[var(--brand-pink)]">
+                                    <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--border-color)] shadow-xs overflow-hidden">
+                                        <div className="flex items-center justify-between gap-3">
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <motion.div
+                                                    animate={{
+                                                        backgroundColor: scheduledDate ? 'rgba(255, 102, 196, 0.14)' : 'rgba(161, 161, 170, 0.14)',
+                                                        color: scheduledDate ? 'var(--brand-pink)' : 'var(--foreground-secondary)',
+                                                    }}
+                                                    transition={{ duration: 0.2 }}
+                                                    className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                                                >
                                                     <Calendar className="w-4 h-4" />
-                                                </div>
-                                                <div>
+                                                </motion.div>
+                                                <div className="min-w-0">
                                                     <p className="text-xs font-bold text-[var(--foreground)]">Programar en Calendario</p>
-                                                    <p className="text-[10px] text-[var(--foreground-tertiary)]">Asigna el día para lucir este outfit</p>
+                                                    <p className="text-[10px] text-[var(--foreground-tertiary)]">
+                                                        {scheduledDate ? 'Guardado en tu calendario' : 'Activa para asignar un día'}
+                                                    </p>
                                                 </div>
                                             </div>
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                aria-checked={Boolean(scheduledDate)}
+                                                onClick={() => {
+                                                    try { haptics.selection(); } catch {}
+                                                    if (scheduledDate) {
+                                                        setScheduledDate('');
+                                                    } else {
+                                                        setScheduledDate(getTodayLocalSql());
+                                                    }
+                                                }}
+                                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 cursor-pointer shrink-0 ${scheduledDate ? 'bg-[var(--brand-pink)]' : 'bg-zinc-300 dark:bg-zinc-700'}`}
+                                            >
+                                                <motion.span
+                                                    layout
+                                                    transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+                                                    className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm ${scheduledDate ? 'translate-x-[22px]' : 'translate-x-[2px]'}`}
+                                                />
+                                            </button>
+                                        </div>
+                                        <AnimatePresence initial={false}>
                                             {scheduledDate && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setScheduledDate('')}
-                                                    className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] hover:bg-[var(--brand-pink)]/20 transition-all cursor-pointer"
+                                                <motion.div
+                                                    key="mobile-calendar-picker"
+                                                    initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                                                    animate={{ opacity: 1, height: 'auto', marginTop: 12 }}
+                                                    exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                                                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                                                    className="overflow-hidden"
                                                 >
-                                                    Quitar
-                                                </button>
+                                                    <div className="relative flex items-center bg-[var(--background-secondary)] rounded-2xl border border-[var(--border-color)] hover:border-[var(--brand-pink)]/40 focus-within:border-[var(--brand-pink)] transition-all px-3.5 py-2.5">
+                                                        <input
+                                                            type="date"
+                                                            value={scheduledDate}
+                                                            onChange={(e) => setScheduledDate(e.target.value || getTodayLocalSql())}
+                                                            className="w-full bg-transparent text-xs text-[var(--foreground)] font-medium outline-none cursor-pointer scheme-light dark:scheme-dark"
+                                                        />
+                                                    </div>
+                                                </motion.div>
                                             )}
-                                        </div>
-                                        <div className="relative flex items-center bg-[var(--background-secondary)] rounded-2xl border border-[var(--border-color)] hover:border-[var(--brand-pink)]/40 focus-within:border-[var(--brand-pink)] focus-within:ring-2 focus-within:ring-[var(--brand-pink)]/15 transition-all px-3.5 py-2.5">
-                                            <input
-                                                type="date"
-                                                value={scheduledDate}
-                                                onChange={(e) => setScheduledDate(e.target.value)}
-                                                className="w-full bg-transparent text-xs text-[var(--foreground)] font-medium outline-none cursor-pointer scheme-light dark:scheme-dark"
-                                            />
-                                        </div>
+                                        </AnimatePresence>
                                     </div>
                                 ) : (
                                     <div 
@@ -1038,18 +1134,65 @@ function CreateOutfitContent() {
                                     </div>
                                 )}
 
-                                {/* Mobile Public Toggle */}
-                                <div className="bg-[var(--card-bg)] px-5 py-4 rounded-2xl border border-[var(--border-color)] flex items-center justify-between shadow-xs">
-                                    <div>
-                                        <p className="text-sm font-bold text-[var(--foreground)]">Outfit Público</p>
-                                        <p className="text-[11px] text-[var(--foreground-secondary)] mt-0.5">Visible para todos en tu perfil</p>
+                                {/* Mobile Public Toggle with animated Open/Closed Lock icon */}
+                                <div className="bg-[var(--card-bg)] px-4 py-4 rounded-2xl border border-[var(--border-color)] flex items-center justify-between gap-3 shadow-xs">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <motion.div
+                                            animate={{
+                                                backgroundColor: isPublic ? 'rgba(255, 102, 196, 0.14)' : 'rgba(161, 161, 170, 0.14)',
+                                                color: isPublic ? 'var(--brand-pink)' : 'var(--foreground-secondary)',
+                                            }}
+                                            transition={{ duration: 0.2 }}
+                                            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                                        >
+                                            <AnimatePresence mode="wait" initial={false}>
+                                                {isPublic ? (
+                                                    <motion.span
+                                                        key="mobile-unlock"
+                                                        initial={{ scale: 0.65, rotate: -14, opacity: 0 }}
+                                                        animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                                                        exit={{ scale: 0.65, rotate: 14, opacity: 0 }}
+                                                        transition={{ duration: 0.16 }}
+                                                        className="flex items-center justify-center"
+                                                    >
+                                                        <Unlock className="w-4 h-4" />
+                                                    </motion.span>
+                                                ) : (
+                                                    <motion.span
+                                                        key="mobile-lock"
+                                                        initial={{ scale: 0.65, rotate: 14, opacity: 0 }}
+                                                        animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                                                        exit={{ scale: 0.65, rotate: -14, opacity: 0 }}
+                                                        transition={{ duration: 0.16 }}
+                                                        className="flex items-center justify-center"
+                                                    >
+                                                        <Lock className="w-4 h-4" />
+                                                    </motion.span>
+                                                )}
+                                            </AnimatePresence>
+                                        </motion.div>
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-bold text-[var(--foreground)]">Outfit Público</p>
+                                            <p className="text-[11px] text-[var(--foreground-secondary)] mt-0.5">
+                                                {isPublic ? 'Visible para todos en tu perfil' : 'Solo visible para ti'}
+                                            </p>
+                                        </div>
                                     </div>
                                     <button 
                                         type="button"
-                                        onClick={() => setIsPublic(!isPublic)}
-                                        className={`relative inline-flex h-6 w-12 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${isPublic ? 'bg-[var(--brand-pink)]' : 'bg-gray-300 dark:bg-gray-700'}`}
+                                        role="switch"
+                                        aria-checked={isPublic}
+                                        onClick={() => {
+                                            try { haptics.selection(); } catch {}
+                                            setIsPublic(!isPublic);
+                                        }}
+                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 focus:outline-none cursor-pointer shrink-0 ${isPublic ? 'bg-[var(--brand-pink)]' : 'bg-zinc-300 dark:bg-zinc-700'}`}
                                     >
-                                        <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${isPublic ? 'translate-x-6' : 'translate-x-1'}`} />
+                                        <motion.span
+                                            layout
+                                            transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+                                            className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm ${isPublic ? 'translate-x-[22px]' : 'translate-x-[2px]'}`}
+                                        />
                                     </button>
                                 </div>
 
@@ -1185,17 +1328,19 @@ function CreateOutfitContent() {
 
                         {/* 2. Desktop Canvas (TOP POSITION, ASPECT 3:4, NOT SQUARE!) */}
                         <div className="w-full aspect-[3/4] max-h-[540px] min-h-[440px] overflow-hidden shadow-sm bg-white dark:bg-zinc-950 border border-[var(--border-color)] rounded-3xl relative shrink-0">
-                            <FreeDragCanvas
-                                ref={desktopCanvasRef}
-                                items={flatItems}
-                                onRemoveItem={handleRemoveItem}
-                                initialState={canvasState}
-                                onStateChange={setCanvasState}
-                                onHistoryChange={(u, r) => {
-                                    setCanUndo(u);
-                                    setCanRedo(r);
-                                }}
-                            />
+                            {isDesktop && (
+                                <FreeDragCanvas
+                                    ref={desktopCanvasRef}
+                                    items={flatItems}
+                                    onRemoveItem={handleRemoveItem}
+                                    initialState={canvasState}
+                                    onStateChange={setCanvasState}
+                                    onHistoryChange={(u, r) => {
+                                        setCanUndo(u);
+                                        setCanRedo(r);
+                                    }}
+                                />
+                            )}
                         </div>
 
                         {/* 3. Outfit Name & Occasion (BELOW Canvas) */}
@@ -1248,37 +1393,69 @@ function CreateOutfitContent() {
                             </div>
                         </div>
 
-                        {/* 4. Desktop Calendar Scheduling */}
+                        {/* 4. Desktop Calendar Scheduling (Switch disabled by default -> defaults to today when enabled) */}
                         {isPro ? (
-                            <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--border-color)] shadow-xs space-y-3 shrink-0">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2.5">
-                                        <div className="w-8 h-8 rounded-xl bg-[var(--brand-pink)]/10 flex items-center justify-center text-[var(--brand-pink)]">
+                            <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--border-color)] shadow-xs overflow-hidden shrink-0">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <motion.div
+                                            animate={{
+                                                backgroundColor: scheduledDate ? 'rgba(255, 102, 196, 0.14)' : 'rgba(161, 161, 170, 0.14)',
+                                                color: scheduledDate ? 'var(--brand-pink)' : 'var(--foreground-secondary)',
+                                            }}
+                                            transition={{ duration: 0.2 }}
+                                            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                                        >
                                             <Calendar className="w-4 h-4" />
-                                        </div>
-                                        <div>
+                                        </motion.div>
+                                        <div className="min-w-0">
                                             <p className="text-xs font-bold text-[var(--foreground)]">Programar en Calendario</p>
-                                            <p className="text-[10px] text-[var(--foreground-tertiary)]">Asigna el día para lucir este outfit</p>
+                                            <p className="text-[10px] text-[var(--foreground-tertiary)]">
+                                                {scheduledDate ? 'Guardado en tu calendario' : 'Activa para asignar un día'}
+                                            </p>
                                         </div>
                                     </div>
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={Boolean(scheduledDate)}
+                                        onClick={() => {
+                                            if (scheduledDate) {
+                                                setScheduledDate('');
+                                            } else {
+                                                setScheduledDate(getTodayLocalSql());
+                                            }
+                                        }}
+                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 cursor-pointer shrink-0 ${scheduledDate ? 'bg-[var(--brand-pink)]' : 'bg-zinc-300 dark:bg-zinc-700'}`}
+                                    >
+                                        <motion.span
+                                            layout
+                                            transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+                                            className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm ${scheduledDate ? 'translate-x-[22px]' : 'translate-x-[2px]'}`}
+                                        />
+                                    </button>
+                                </div>
+                                <AnimatePresence initial={false}>
                                     {scheduledDate && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setScheduledDate('')}
-                                            className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--brand-pink)]/10 text-[var(--brand-pink)] hover:bg-[var(--brand-pink)]/20 transition-all cursor-pointer"
+                                        <motion.div
+                                            key="desktop-calendar-picker"
+                                            initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                                            animate={{ opacity: 1, height: 'auto', marginTop: 12 }}
+                                            exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                                            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                                            className="overflow-hidden"
                                         >
-                                            Quitar
-                                        </button>
+                                            <div className="relative flex items-center bg-[var(--background-secondary)] rounded-2xl border border-[var(--border-color)] hover:border-[var(--brand-pink)]/40 focus-within:border-[var(--brand-pink)] transition-all px-3.5 py-2.5">
+                                                <input
+                                                    type="date"
+                                                    value={scheduledDate}
+                                                    onChange={(e) => setScheduledDate(e.target.value || getTodayLocalSql())}
+                                                    className="w-full bg-transparent text-xs text-[var(--foreground)] font-medium outline-none cursor-pointer scheme-light dark:scheme-dark"
+                                                />
+                                            </div>
+                                        </motion.div>
                                     )}
-                                </div>
-                                <div className="relative flex items-center bg-[var(--background-secondary)] rounded-2xl border border-[var(--border-color)] hover:border-[var(--brand-pink)]/40 focus-within:border-[var(--brand-pink)] focus-within:ring-2 focus-within:ring-[var(--brand-pink)]/15 transition-all px-3.5 py-2.5">
-                                    <input
-                                        type="date"
-                                        value={scheduledDate}
-                                        onChange={(e) => setScheduledDate(e.target.value)}
-                                        className="w-full bg-transparent text-xs text-[var(--foreground)] font-medium outline-none cursor-pointer scheme-light dark:scheme-dark"
-                                    />
-                                </div>
+                                </AnimatePresence>
                             </div>
                         ) : (
                             <div 
@@ -1309,18 +1486,62 @@ function CreateOutfitContent() {
                             </div>
                         )}
 
-                        {/* 5. Desktop Public Toggle */}
-                        <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--border-color)] shadow-xs flex items-center justify-between shrink-0">
-                            <div>
-                                <p className="text-sm font-bold text-[var(--foreground)]">Outfit Público</p>
-                                <p className="text-[11px] text-[var(--foreground-secondary)] mt-0.5">Visible para todos en tu perfil</p>
+                        {/* 5. Desktop Public Toggle with animated Open/Closed Lock icon */}
+                        <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--border-color)] shadow-xs flex items-center justify-between gap-3 shrink-0">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <motion.div
+                                    animate={{
+                                        backgroundColor: isPublic ? 'rgba(255, 102, 196, 0.14)' : 'rgba(161, 161, 170, 0.14)',
+                                        color: isPublic ? 'var(--brand-pink)' : 'var(--foreground-secondary)',
+                                    }}
+                                    transition={{ duration: 0.2 }}
+                                    className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                                >
+                                    <AnimatePresence mode="wait" initial={false}>
+                                        {isPublic ? (
+                                            <motion.span
+                                                key="desktop-unlock"
+                                                initial={{ scale: 0.65, rotate: -14, opacity: 0 }}
+                                                animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                                                exit={{ scale: 0.65, rotate: 14, opacity: 0 }}
+                                                transition={{ duration: 0.16 }}
+                                                className="flex items-center justify-center"
+                                            >
+                                                <Unlock className="w-4 h-4" />
+                                            </motion.span>
+                                        ) : (
+                                            <motion.span
+                                                key="desktop-lock"
+                                                initial={{ scale: 0.65, rotate: 14, opacity: 0 }}
+                                                animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                                                exit={{ scale: 0.65, rotate: -14, opacity: 0 }}
+                                                transition={{ duration: 0.16 }}
+                                                className="flex items-center justify-center"
+                                            >
+                                                <Lock className="w-4 h-4" />
+                                            </motion.span>
+                                        )}
+                                    </AnimatePresence>
+                                </motion.div>
+                                <div className="min-w-0">
+                                    <p className="text-sm font-bold text-[var(--foreground)]">Outfit Público</p>
+                                    <p className="text-[11px] text-[var(--foreground-secondary)] mt-0.5">
+                                        {isPublic ? 'Visible para todos en tu perfil' : 'Solo visible para ti'}
+                                    </p>
+                                </div>
                             </div>
                             <button 
                                 type="button"
+                                role="switch"
+                                aria-checked={isPublic}
                                 onClick={() => setIsPublic(!isPublic)}
-                                className={`relative inline-flex h-6 w-12 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${isPublic ? 'bg-[var(--brand-pink)]' : 'bg-gray-300 dark:bg-gray-700'}`}
+                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 focus:outline-none cursor-pointer shrink-0 ${isPublic ? 'bg-[var(--brand-pink)]' : 'bg-zinc-300 dark:bg-zinc-700'}`}
                             >
-                                <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${isPublic ? 'translate-x-6' : 'translate-x-1'}`} />
+                                <motion.span
+                                    layout
+                                    transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+                                    className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm ${isPublic ? 'translate-x-[22px]' : 'translate-x-[2px]'}`}
+                                />
                             </button>
                         </div>
 
@@ -1364,84 +1585,65 @@ function CreateOutfitContent() {
 
             </main>
 
-            {/* Floating Selected Garments Bar (Mobile Selection Step Only) */}
+            {/* Floating Stacked Garments Carousel + Continue CTA (Mobile Selection Step Only — zero modal box) */}
             <AnimatePresence>
                 {mobileStep === 'selection' && totalSelected > 0 && (
                     <motion.div
-                        initial={{ opacity: 0, y: 40, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 40, scale: 0.95 }}
-                        className="fixed bottom-[calc(16px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2.5 w-[92vw] sm:w-auto sm:max-w-lg md:max-w-xl lg:hidden pointer-events-auto"
+                        initial={{ opacity: 0, y: 36 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 36 }}
+                        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                        className="fixed bottom-[calc(14px+env(safe-area-inset-bottom,0px))] inset-x-0 z-50 flex flex-col items-center gap-2.5 px-4 lg:hidden pointer-events-none"
                     >
-                        {/* Selected Items Summary Container */}
-                        <div className="w-full bg-[var(--card-bg)]/95 backdrop-blur-2xl border border-[var(--border-color)] rounded-2xl p-2.5 sm:p-3 shadow-[0_16px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.6)] flex flex-col gap-2">
-                            {/* Header Info */}
-                            <div className="flex items-center justify-between px-1 gap-2">
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                    <span className="w-2 h-2 rounded-full bg-[var(--brand-pink)] animate-pulse shrink-0" />
-                                    <span className="text-xs font-bold text-[var(--foreground)] tracking-wide truncate">
-                                        Prendas en el outfit ({totalSelected})
-                                    </span>
-                                </div>
-                                <span className="text-[10px] text-[var(--foreground-tertiary)] shrink-0">
-                                    Toca × para quitar
-                                </span>
-                            </div>
-
-                            {/* Rectangular Cards Horizontal Scroll */}
-                            <div className="flex items-center gap-2 overflow-x-auto py-0.5 px-0.5 no-scrollbar scroll-smooth">
-                                {flatItems.map((item, idx) => (
-                                    <div
-                                        key={`${item.id}-${idx}`}
-                                        className="flex items-center gap-2 pl-1.5 pr-2 py-1 bg-[var(--background-secondary)]/90 hover:bg-[var(--background-secondary)] border border-[var(--border-color)] hover:border-[var(--brand-pink)]/40 rounded-xl shadow-xs shrink-0 transition-all group max-w-[155px] sm:max-w-[175px]"
-                                    >
-                                        {/* Image Thumbnail */}
-                                        <div className="relative w-8 h-8 rounded-lg bg-white border border-[var(--border-color)] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
+                        {/* Floating overlapping infinite-style garment carousel (no card, no "Toca para quitar") */}
+                        <div
+                            ref={selectedCarouselRef}
+                            className="w-full max-w-[96vw] flex items-center justify-start overflow-x-auto no-scrollbar py-1.5 px-3 pointer-events-auto"
+                            style={{ WebkitOverflowScrolling: 'touch' }}
+                        >
+                            <div className="flex items-center -space-x-3 mx-auto">
+                                <AnimatePresence mode="popLayout">
+                                    {flatItems.map((item, idx) => (
+                                        <motion.button
+                                            key={item.id}
+                                            layout
+                                            type="button"
+                                            initial={{ opacity: 0, scale: 0.55, y: 18 }}
+                                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                                            exit={{ opacity: 0, scale: 0.45, y: 14 }}
+                                            transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+                                            whileTap={{ scale: 0.88 }}
+                                            onClick={() => {
+                                                try { haptics.tap(); } catch {}
+                                                handleRemoveItem(item.id);
+                                            }}
+                                            style={{ zIndex: idx + 1 }}
+                                            className="relative w-14 h-14 shrink-0 rounded-2xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border border-black/10 dark:border-white/15 shadow-[0_8px_20px_rgba(0,0,0,0.22)] p-1.5 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+                                            aria-label={`Quitar ${item.name || 'prenda'}`}
+                                        >
                                             <img
                                                 src={item.imageUrl}
                                                 alt={item.name}
-                                                className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                                                className="w-full h-full object-contain pointer-events-none select-none"
+                                                draggable={false}
                                                 loading="lazy"
                                             />
-                                        </div>
-
-                                        {/* Garment Name & Category */}
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-[11px] font-bold text-[var(--foreground)] truncate leading-tight">
-                                                {item.name || 'Prenda'}
-                                            </p>
-                                            <p className="text-[9px] font-medium text-[var(--foreground-tertiary)] capitalize truncate mt-0.5">
-                                                {item.category || item.color || 'Armario'}
-                                            </p>
-                                        </div>
-
-                                        {/* Remove Button */}
-                                        <button
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleRemoveItem(item.id);
-                                            }}
-                                            className="w-5 h-5 rounded-full bg-[var(--foreground-tertiary)]/15 hover:bg-red-500 hover:text-white text-[var(--foreground-secondary)] flex items-center justify-center transition-all cursor-pointer shrink-0 ml-0.5"
-                                            title={`Quitar ${item.name}`}
-                                            aria-label={`Quitar ${item.name}`}
-                                        >
-                                            <X className="w-3 h-3" />
-                                        </button>
-                                    </div>
-                                ))}
+                                        </motion.button>
+                                    ))}
+                                </AnimatePresence>
                             </div>
                         </div>
 
                         {/* Next Button Pill to go to Canvas */}
-                        <div className="w-full">
+                        <div className="w-full max-w-[92vw] pointer-events-auto">
                             <Button
-                                onClick={() => setMobileStep('canvas')}
+                                onClick={() => goToMobileStep('canvas')}
                                 glow={true}
-                                className="w-full rounded-2xl py-3.5 text-sm font-semibold overflow-hidden shadow-xl kz-pink-surface text-white"
+                                className="w-full rounded-full py-3.5 text-sm font-semibold overflow-hidden shadow-xl kz-pink-surface text-white"
                             >
                                 <motion.span
                                     key={totalSelected}
-                                    initial={{ y: -15, opacity: 0 }}
+                                    initial={{ y: -12, opacity: 0 }}
                                     animate={{ y: 0, opacity: 1 }}
                                     className="inline-block"
                                 >
