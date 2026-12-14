@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Shirt, Layers, Camera, Check, Plus, Image as ImageIcon, X, ChevronLeft, ChevronRight, Edit2, Search, Heart } from 'lucide-react';
+import { ArrowLeft, Shirt, Layers, Camera, Check, Plus, Image as ImageIcon, X, ChevronLeft, ChevronRight, Search, Heart } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
 import Image from 'next/image';
@@ -830,23 +830,14 @@ export default function CreatePostPage() {
                                             <p className="font-bold text-[var(--foreground)] truncate text-base">{selectedOutfit.name}</p>
                                             <div className="flex gap-4 text-xs font-semibold mt-1">
                                                 <button
+                                                    type="button"
                                                     onClick={() => {
                                                         setMode('select-outfit');
                                                         fetchOutfits();
                                                     }}
-                                                    className="text-[var(--foreground-secondary)] hover:text-[var(--brand-pink)] transition-colors"
+                                                    className="text-[var(--brand-pink)] hover:text-[var(--brand-pink)]/80 transition-colors cursor-pointer"
                                                 >
                                                     Cambiar
-                                                </button>
-                                                <button
-                                                    onClick={() => {
-                                                        saveDraft();
-                                                        router.push(`/create?outfitId=${selectedOutfit.id}&returnTo=/create-post${editingPostId ? `%3FpostId=${editingPostId}` : ''}`);
-                                                    }}
-                                                    className="text-[var(--brand-pink)] hover:text-[var(--brand-pink)]/80 flex items-center"
-                                                >
-                                                    <Edit2 className="w-3.5 h-3.5 mr-1" />
-                                                    Editar
                                                 </button>
                                             </div>
                                         </div>

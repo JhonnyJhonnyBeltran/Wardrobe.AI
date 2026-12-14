@@ -1449,8 +1449,8 @@ export default function PostDetailPage() {
                                 )}
                             </div>
 
-                            {/* Comment Input in Overlay - Sticky at bottom */}
-                            <div className="border-t border-neutral-100 dark:border-neutral-800 bg-white dark:bg-[#121214] pb-[max(env(safe-area-inset-bottom),14px)]">
+                            {/* Comment Input in Overlay - Flush to keyboard when open */}
+                            <div className="border-t border-neutral-100 dark:border-neutral-800 bg-white dark:bg-[#121214] pb-[max(var(--kb-safe-bottom,env(safe-area-inset-bottom,0px)),8px)]">
                                 {replyingTo && (
                                     <div className="flex items-center justify-between px-6 py-2 bg-neutral-50 dark:bg-neutral-900/60 border-b border-neutral-100 dark:border-neutral-800 text-xs text-neutral-500">
                                         <span>Respondiendo a <strong className="text-[var(--brand-pink)] font-semibold">@{replyingTo.username}</strong></span>

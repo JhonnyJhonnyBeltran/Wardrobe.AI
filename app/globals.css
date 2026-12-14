@@ -133,6 +133,13 @@ html {
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+  --kb-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --kb-height: 0px;
+}
+
+/* Collapse home-indicator bottom padding while iOS virtual keyboard is open so bottom inputs sit flush */
+html[data-keyboard-open="true"] {
+  --kb-safe-bottom: 0px;
 }
 
 .pt-safe {
