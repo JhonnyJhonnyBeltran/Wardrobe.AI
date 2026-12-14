@@ -1502,7 +1502,10 @@ export default function KloePage() {
       </div>
 
       {/* Bottom Input Bar - Flush to bottom & keyboard (TabBar hidden on Kloe) */}
-      <div className="shrink-0 w-full px-3 sm:px-4 md:px-6 pt-2 pb-[max(var(--kb-safe-bottom,env(safe-area-inset-bottom,0px)),8px)] md:pb-5 z-30 flex flex-col items-center bg-[var(--background)]/95 backdrop-blur-xl border-t border-[var(--border-color)]/30">
+      <div
+        className="shrink-0 w-full px-3 sm:px-4 md:px-6 pt-2 md:pb-5 z-30 flex flex-col items-center bg-[var(--background)]/95 backdrop-blur-xl border-t border-[var(--border-color)]/30 transition-[padding] duration-200"
+        style={{ paddingBottom: 'calc(var(--kb-height, 0px) + max(var(--kb-safe-bottom, env(safe-area-inset-bottom, 0px)), 8px))' }}
+      >
         
         {/* Floating Attachment Cards Strip */}
         <AnimatePresence>

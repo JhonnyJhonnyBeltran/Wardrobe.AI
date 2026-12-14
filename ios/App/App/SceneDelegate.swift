@@ -5,10 +5,9 @@ import Capacitor
 
 /// Custom Bridge ViewController that registers Klozet's local native plugins,
 /// removes iOS WKWebView's default keyboard Form Assistant Bar (^ v ✓),
-/// and resizes the WKWebView flush to the top of the iOS keyboard.
+/// and reports exact iOS keyboard height to CSS (--kb-height / data-keyboard-open)
+/// without mutating WKWebView's Auto Layout frame.
 class KlozetBridgeViewController: CAPBridgeViewController {
-    private var currentKeyboardOverlap: CGFloat = 0
-
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(KlozetWidgetBridge())
     }
@@ -17,8 +16,8 @@ class KlozetBridgeViewController: CAPBridgeViewController {
         super.viewDidLoad()
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(handleKeyboardWillChangeFrame(_:)),
-            name: UIResponder.keyboardWillChangeFrameNotification,
+            selector: #selector(handleKeyboardWillShow(_:)),
+            name: UIResponder.keyboardWillShowNotification,
             object: nil
         )
         NotificationCenter.default.addObserver(
@@ -32,11 +31,6 @@ class KlozetBridgeViewController: CAPBridgeViewController {
     override open func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         hideKeyboardAccessoryBar()
-    }
-
-    override open func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        applyWebViewKeyboardFrame()
     }
 
     deinit {
@@ -72,21 +66,6 @@ class KlozetBridgeViewController: CAPBridgeViewController {
         object_setClass(contentView, noAccessoryClass)
     }
 
-    private func applyWebViewKeyboardFrame() {
-        guard let webView = self.webView else { return }
-        let targetHeight = max(200, view.bounds.height - currentKeyboardOverlap)
-        let targetFrame = CGRect(x: 0, y: 0, width: view.bounds.width, height: targetHeight)
-        if webView.frame != targetFrame {
-            webView.frame = targetFrame
-        }
-        if webView.scrollView.contentInset != .zero {
-            webView.scrollView.contentInset = .zero
-        }
-        if webView.scrollView.verticalScrollIndicatorInsets != .zero {
-            webView.scrollView.verticalScrollIndicatorInsets = .zero
-        }
-    }
-
     private func syncKeyboardStateToJS(overlap: CGFloat) {
         guard let webView = self.webView else { return }
         let isOpen = overlap > 40 ? "true" : "false"
@@ -95,7 +74,7 @@ class KlozetBridgeViewController: CAPBridgeViewController {
         webView.evaluateJavaScript(js, completionHandler: nil)
     }
 
-    @objc private func handleKeyboardWillChangeFrame(_ notification: Notification) {
+    @objc private func handleKeyboardWillShow(_ notification: Notification) {
         hideKeyboardAccessoryBar()
         guard let userInfo = notification.userInfo,
               let endFrameValue = userInfo[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue else {
@@ -104,29 +83,12 @@ class KlozetBridgeViewController: CAPBridgeViewController {
 
         let endFrame = endFrameValue.cgRectValue
         let localEnd = view.convert(endFrame, from: nil)
-        let overlap = max(0, view.bounds.maxY - localEnd.minY)
-        currentKeyboardOverlap = overlap
-
-        let duration = (userInfo[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
-        let curveRaw = (userInfo[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt) ?? 7
-        let options = UIView.AnimationOptions(rawValue: curveRaw << 16)
-
+        let overlap = max(0, min(view.bounds.height * 0.55, view.bounds.maxY - localEnd.minY))
         syncKeyboardStateToJS(overlap: overlap)
-        UIView.animate(withDuration: duration, delay: 0, options: [options, .beginFromCurrentState]) {
-            self.applyWebViewKeyboardFrame()
-        }
     }
 
     @objc private func handleKeyboardWillHide(_ notification: Notification) {
-        currentKeyboardOverlap = 0
-        let duration = (notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
-        let curveRaw = (notification.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt) ?? 7
-        let options = UIView.AnimationOptions(rawValue: curveRaw << 16)
-
         syncKeyboardStateToJS(overlap: 0)
-        UIView.animate(withDuration: duration, delay: 0, options: [options, .beginFromCurrentState]) {
-            self.applyWebViewKeyboardFrame()
-        }
     }
 }
 
