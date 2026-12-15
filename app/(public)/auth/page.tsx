@@ -27,6 +27,7 @@ import { toast } from 'sonner';
 import { showDatabaseError } from '@/lib/errorModal';
 import { haptics } from '@/lib/haptic';
 import { initNativeOAuthListener, signInWithGoogleNativeOrWeb, signInWithAppleNativeOrWeb } from '@/lib/auth/nativeOAuth';
+import LegalModal, { type LegalDocumentType } from '@/components/LegalModal';
 
 interface ShowcaseLook {
     id: string;
@@ -167,6 +168,7 @@ export default function AuthPage() {
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [emailConfirmPending, setEmailConfirmPending] = useState(false);
+    const [legalModalType, setLegalModalType] = useState<LegalDocumentType>(null);
     const isSubmittingRef = useRef(false);
 
     // Strict inline error & tactile shake state (No floating toasts)
@@ -574,24 +576,7 @@ export default function AuthPage() {
             style={{ colorScheme: 'light' }}
             className="relative min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-white text-black overflow-x-hidden selection:bg-[#FF66C4] selection:text-white antialiased"
         >
-            {/* Top Return Pill with Apple HIG alignment and safe area support */}
-            <button
-                type="button"
-                onClick={() => {
-                    try { haptics.tap(); } catch {}
-                    if (typeof window !== 'undefined' && window.history.length > 1) {
-                        router.back();
-                    } else {
-                        router.push('/');
-                    }
-                }}
-                className="fixed top-[max(1rem,env(safe-area-inset-top,1rem))] left-[max(1rem,env(safe-area-inset-left,1rem))] z-50 min-h-[44px] px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.12] text-zinc-900 dark:text-white shadow-sm hover:shadow transition-all flex items-center gap-1.5 active:scale-95 touch-manipulation cursor-pointer"
-            >
-                <ChevronLeft className="w-4 h-4 text-zinc-800 dark:text-zinc-200" />
-                <span>Atrás</span>
-            </button>
-
-            <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-[max(6rem,calc(env(safe-area-inset-top,54px)+2.5rem))] lg:pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] my-auto">
+            <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-[max(2.5rem,calc(env(safe-area-inset-top,24px)+1rem))] lg:pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] my-auto">
                 {/* LEFT COLUMN (Desktop): Visual Outfit Preview + Kloe Toy Companion */}
                 <motion.div
                     initial={{ opacity: 0, x: -16 }}
@@ -1167,9 +1152,28 @@ export default function AuthPage() {
                                     </p>
                                     <p className="text-[11px] text-zinc-500 mt-3 max-w-xs mx-auto leading-relaxed">
                                         Al continuar, aceptas nuestros{' '}
-                                        <Link href="/terms" className="underline hover:text-black transition-colors">Términos</Link>,{' '}
-                                        <Link href="/privacy" className="underline hover:text-black transition-colors">Privacidad</Link> y{' '}
-                                        <Link href="/cookies" className="underline hover:text-black transition-colors">Cookies</Link>.
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                try { haptics.tap(); } catch {}
+                                                setLegalModalType('terms');
+                                            }}
+                                            className="underline hover:text-black transition-colors cursor-pointer"
+                                        >
+                                            Términos
+                                        </button>{' '}
+                                        y{' '}
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                try { haptics.tap(); } catch {}
+                                                setLegalModalType('privacy');
+                                            }}
+                                            className="underline hover:text-black transition-colors cursor-pointer"
+                                        >
+                                            Privacidad
+                                        </button>
+                                        .
                                     </p>
                                 </div>
                             </motion.div>
@@ -1177,6 +1181,7 @@ export default function AuthPage() {
                     </AnimatePresence>
                 </motion.div>
             </div>
+            <LegalModal type={legalModalType} onClose={() => setLegalModalType(null)} />
         </div>
     );
 }

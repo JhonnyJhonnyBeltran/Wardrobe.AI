@@ -13,6 +13,7 @@ import SaveModal from './SaveModal';
 import GuidedTourModal from './GuidedTour/GuidedTourModal';
 import PremiumModal from './PremiumModal';
 import StreakCelebrationOverlay from './StreakCelebrationOverlay';
+import { OnboardingCompleteModal } from './OnboardingCompleteModal';
 import { useUiStore } from '@/store/uiStore';
 import { UploadCloud, X } from 'lucide-react';
 import Link from 'next/link';
@@ -226,6 +227,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
       <SaveModal />
       <PremiumModal />
       <StreakCelebrationOverlay />
+      <OnboardingCompleteModal />
 
       {/* Global Save Toast */}
       <AnimatePresence>

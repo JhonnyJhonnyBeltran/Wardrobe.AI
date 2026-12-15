@@ -12,6 +12,7 @@ import { useUser } from '@/store/userStore';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { supabase } from '@/lib/supabase/client';
 import { clearNativeOfflineVault } from '@/lib/offline/syncOfflineVault';
+import { useTourStore } from '@/store/tourStore';
 import { Card, Button } from '@/components';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -248,11 +249,10 @@ export default function SettingsPage() {
                 throw new Error(errData.error || 'Error al eliminar la cuenta');
             }
 
-            await resetRevenueCatUser().catch(() => {});
-
             try {
                 useSearchStore.getState().resetSearch();
                 useRealtimeStore.getState().reset();
+                useTourStore.getState().clearTourForLogout();
             } catch (e) {
                 console.warn('Error resetting client stores:', e);
             }
@@ -268,12 +268,17 @@ export default function SettingsPage() {
                 }
             }
 
-            // Permanently wipe native iOS Offline Vault, cached garment images, URLCache & widget snapshot
-            await clearNativeOfflineVault().catch(() => {});
+            // Fire native vault wipe, RevenueCat reset & signOut with a tight 350ms cap so redirect is instant
+            await Promise.race([
+                Promise.allSettled([
+                    clearNativeOfflineVault(),
+                    resetRevenueCatUser(),
+                    signOut(),
+                ]),
+                new Promise((resolve) => setTimeout(resolve, 350)),
+            ]);
 
-            await signOut().catch(() => {});
-            toast.success(tr('Cuenta eliminada permanentemente'));
-            window.location.replace('/auth');
+            window.location.replace('/auth?mode=login');
         } catch (error: any) {
             console.error('Error deleting account:', error);
             setDeleteError(error?.message || 'Hubo un error al eliminar tu cuenta.');

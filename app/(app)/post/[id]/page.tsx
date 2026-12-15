@@ -845,7 +845,12 @@ export default function PostDetailPage() {
     if (!post) return <div className="min-h-screen flex items-center justify-center bg-[var(--background)] text-[var(--foreground)]">Publicación no encontrada</div>;
 
     return (
-        <div className="min-h-screen w-full overflow-x-hidden bg-[var(--background)] flex flex-col">
+        <motion.div
+            initial={{ x: '18%', opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
+            className="min-h-screen w-full overflow-x-hidden bg-[var(--background)] flex flex-col"
+        >
             {/* MOBILE AUTHOR BAR (Replaces separate top header) */}
             <div className="flex md:hidden items-center justify-between px-4 py-3 border-b border-[var(--border-color)]/50 bg-[var(--background)]/90 backdrop-blur-md sticky top-0 z-40 pt-safe">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -1548,6 +1553,6 @@ export default function PostDetailPage() {
                     authorAvatarUrl={author.avatar_url}
                 />
             )}
-        </div>
+        </motion.div>
     );
 }

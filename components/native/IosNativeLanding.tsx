@@ -13,19 +13,16 @@ import { useLanguageStore } from '@/store/languageStore';
 import LegalModal, { type LegalDocumentType } from '@/components/LegalModal';
 
 /**
- * Renders a headline line where the key word uses Klozet's puffy bubble display font
- * (matching Kloe's bubble logo) in Klozet pink (#FF66C4), with zero purple or italic serif.
+ * Renders a headline line where ONLY the single key word uses Klozet's extra-chunky
+ * round bubble font (Bagel Fat One, matching Kloe's logo) in pink (#FF66C4).
+ * Every other word in the title stays pure black (text-zinc-950).
  */
 function BubbleAccentLine({
   text,
   accentPosition = 'first',
-  baseClassName = 'text-zinc-950',
-  accentClassName = 'text-[#FF66C4]',
 }: {
   text: string;
   accentPosition?: 'first' | 'last';
-  baseClassName?: string;
-  accentClassName?: string;
 }) {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return null;
@@ -40,12 +37,12 @@ function BubbleAccentLine({
             {idx > 0 && ' '}
             {isAccent ? (
               <span
-                className={`font-[family-name:var(--font-bubble)] font-bold text-[1.16em] tracking-[-0.01em] inline-block ${accentClassName}`}
+                className="font-[family-name:var(--font-bubble-chunky)] font-normal text-[1.22em] tracking-[0.01em] leading-none inline-block text-[#FF66C4]"
               >
                 {word}
               </span>
             ) : (
-              <span className={baseClassName}>{word}</span>
+              <span className="text-zinc-950">{word}</span>
             )}
           </React.Fragment>
         );
@@ -151,6 +148,23 @@ export default function IosNativeLanding() {
   const f4Line1 = `${t.f4_title1_drop}${t.f4_title1_rest}`;
   const f4Line2 = `${t.f4_title2_drop}${t.f4_title2_rest}`;
 
+  const shortDescs =
+    language === 'en'
+      ? [
+          'Organize your real clothes and nail every outfit.',
+          'Snap a photo — background gone in one tap.',
+          'Ask Kloe what to wear from your own closet.',
+          'Mix garments on the canvas and save your fit.',
+          'Create your free account in seconds.',
+        ]
+      : [
+          'Organiza tu ropa real y clava cada look.',
+          'Saca una foto y el fondo desaparece al instante.',
+          'Pregúntale a Kloe qué ponerte con tu ropa.',
+          'Combina prendas en el lienzo y guarda tu fit.',
+          'Crea tu cuenta gratis en segundos.',
+        ];
+
   return (
     <div
       onTouchStart={handleTouchStart}
@@ -190,18 +204,13 @@ export default function IosNativeLanding() {
                 <h1 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] text-zinc-950">
                   {f0Line1}
                 </h1>
-                <h2 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] mt-0.5">
-                  <BubbleAccentLine
-                    text={f0Line2}
-                    accentPosition="last"
-                    baseClassName="text-[#E04A9F]"
-                    accentClassName="text-[#FF66C4]"
-                  />
+                <h2 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] mt-0.5 text-zinc-950">
+                  <BubbleAccentLine text={f0Line2} accentPosition="last" />
                 </h2>
               </div>
 
-              <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm text-zinc-600 max-w-sm leading-relaxed font-normal">
-                {t.f0_desc}
+              <p className="mt-2 text-xs sm:text-sm text-zinc-600 max-w-xs leading-snug font-normal">
+                {shortDescs[0]}
               </p>
 
               {/* Floating Real Garments */}
@@ -290,18 +299,13 @@ export default function IosNativeLanding() {
                 <h2 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] text-zinc-950">
                   {f1Line1}
                 </h2>
-                <h3 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] mt-0.5">
-                  <BubbleAccentLine
-                    text={f1Line2}
-                    accentPosition="last"
-                    baseClassName="text-[#E04A9F]"
-                    accentClassName="text-[#FF66C4]"
-                  />
+                <h3 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] mt-0.5 text-zinc-950">
+                  <BubbleAccentLine text={f1Line2} accentPosition="last" />
                 </h3>
               </div>
 
-              <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm text-zinc-600 max-w-sm leading-relaxed font-normal">
-                {t.f1_desc}
+              <p className="mt-2 text-xs sm:text-sm text-zinc-600 max-w-xs leading-snug font-normal">
+                {shortDescs[1]}
               </p>
 
               {/* Clean Floating Garment Cards Composition */}
@@ -374,18 +378,13 @@ export default function IosNativeLanding() {
                 <h2 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] text-zinc-950">
                   {f2Line1}
                 </h2>
-                <h3 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] mt-0.5">
-                  <BubbleAccentLine
-                    text={f2Line2}
-                    accentPosition="first"
-                    baseClassName="text-[#E04A9F]"
-                    accentClassName="text-[#FF66C4]"
-                  />
+                <h3 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] mt-0.5 text-zinc-950">
+                  <BubbleAccentLine text={f2Line2} accentPosition="first" />
                 </h3>
               </div>
 
-              <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm text-zinc-600 max-w-sm leading-relaxed font-normal">
-                {t.f2_desc}
+              <p className="mt-2 text-xs sm:text-sm text-zinc-600 max-w-xs leading-snug font-normal">
+                {shortDescs[2]}
               </p>
 
               {/* Kloe Mascot & Dialogue Bubbles */}
@@ -448,18 +447,13 @@ export default function IosNativeLanding() {
                 <h2 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] text-zinc-950">
                   {f3Line1}
                 </h2>
-                <h3 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] mt-0.5">
-                  <BubbleAccentLine
-                    text={f3Line2}
-                    accentPosition="last"
-                    baseClassName="text-[#E04A9F]"
-                    accentClassName="text-[#FF66C4]"
-                  />
+                <h3 className="text-[28px] sm:text-4xl font-bold tracking-tight leading-[1.08] mt-0.5 text-zinc-950">
+                  <BubbleAccentLine text={f3Line2} accentPosition="last" />
                 </h3>
               </div>
 
-              <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm text-zinc-600 max-w-sm leading-relaxed font-normal">
-                {t.f3_desc}
+              <p className="mt-2 text-xs sm:text-sm text-zinc-600 max-w-xs leading-snug font-normal">
+                {shortDescs[3]}
               </p>
 
               {/* Moodboard Real Editorial Outfits */}
@@ -532,18 +526,13 @@ export default function IosNativeLanding() {
                 <h2 className="text-[30px] sm:text-4xl font-bold tracking-tight leading-[1.08] text-zinc-950">
                   {f4Line1}
                 </h2>
-                <h3 className="text-[30px] sm:text-4xl font-bold tracking-tight leading-[1.08] mt-1">
-                  <BubbleAccentLine
-                    text={f4Line2}
-                    accentPosition="first"
-                    baseClassName="text-[#E04A9F]"
-                    accentClassName="text-[#FF66C4]"
-                  />
+                <h3 className="text-[30px] sm:text-4xl font-bold tracking-tight leading-[1.08] mt-1 text-zinc-950">
+                  <BubbleAccentLine text={f4Line2} accentPosition="first" />
                 </h3>
               </div>
 
-              <p className="mt-3 text-sm text-zinc-700 max-w-xs sm:max-w-sm leading-relaxed font-normal">
-                {t.f4_desc}
+              <p className="mt-2.5 text-sm text-zinc-600 max-w-xs leading-snug font-normal">
+                {shortDescs[4]}
               </p>
 
               {/* Iniciar sesión (Login directo) */}

@@ -215,15 +215,16 @@ function PreferencesContent() {
     const [enableNotifications, setEnableNotifications] = useState(true);
     const [enableLocation, setEnableLocation] = useState(true);
 
-    // 7 Clean Steps:
+    // 8 Clean Steps:
     // Step 0: Enfoque de moda (Chica/Chico/Unisex + Nombre/@usuario si falta)
     // Step 1: Medidas (Altura y Edad)
     // Step 2: Silueta (Morfología)
-    // Step 3: Estilos Favoritos y Accesorios
-    // Step 4: Activar Notificaciones
-    // Step 5: Activar Ubicación GPS
-    // Step 6: ¡Estás listo/a! (Logo Kloe grande -> entrar a la app)
-    const [step, setStep] = useState(isStylesOnlyMode ? 3 : 0);
+    // Step 3: Colorimetría (Ojos y Pelo)
+    // Step 4: Estilos Favoritos y Accesorios
+    // Step 5: Activar Notificaciones
+    // Step 6: Activar Ubicación GPS
+    // Step 7: ¡Estás listo/a! (Logo Kloe grande -> entrar a la app)
+    const [step, setStep] = useState(isStylesOnlyMode ? 4 : 0);
     const [age, setAge] = useState<number>(24);
     const [gender, setGender] = useState<'woman' | 'man' | 'other' | ''>('woman');
 
@@ -232,7 +233,6 @@ function PreferencesContent() {
     const [bodyType, setBodyType] = useState<string>('reloj_de_arena');
     const [eyeColor, setEyeColor] = useState<string>('marron_oscuro');
     const [hairColor, setHairColor] = useState<string>('castano_oscuro');
-    const [showColorimetry, setShowColorimetry] = useState(false);
 
     // Styles & Accessories
     const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
@@ -254,8 +254,8 @@ function PreferencesContent() {
     const [isSaving, setIsSaving] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
 
-    const totalSteps = isStylesOnlyMode ? 1 : isFromSettings ? 4 : 7;
-    const maxStepIndex = isStylesOnlyMode ? 3 : totalSteps - 1;
+    const totalSteps = isStylesOnlyMode ? 1 : isFromSettings ? 5 : 8;
+    const maxStepIndex = isStylesOnlyMode ? 4 : totalSteps - 1;
 
     useEffect(() => {
         if (isLoadingUser) return;
@@ -439,24 +439,30 @@ function PreferencesContent() {
             return;
         }
         if (step === 3) {
-            if (selectedStyles.length === 0) return;
-            if (isFromSettings || isStylesOnlyMode) {
-                handleComplete();
-                return;
-            }
+            // Colorimetry step (optional / pre-selected)
             setStep(4);
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
         if (step === 4) {
-            if (enableNotifications) {
-                requestSystemNotificationPermission().catch(() => {});
+            if (selectedStyles.length === 0) return;
+            if (isFromSettings || isStylesOnlyMode) {
+                handleComplete();
+                return;
             }
             setStep(5);
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
         if (step === 5) {
+            if (enableNotifications) {
+                requestSystemNotificationPermission().catch(() => {});
+            }
+            setStep(6);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        if (step === 6) {
             saveGpsSettings(
                 { gpsEnabled: enableLocation, autoWeatherSync: enableLocation },
                 user?.id
@@ -464,11 +470,11 @@ function PreferencesContent() {
             if (enableLocation) {
                 requestDeviceGpsPermission().catch(() => {});
             }
-            setStep(6);
+            setStep(7);
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
-        if (step === 6) {
+        if (step === 7) {
             handleComplete();
             return;
         }
@@ -609,11 +615,14 @@ function PreferencesContent() {
                 styleCompleted: true,
             });
 
-            // Pre-complete Step 1 of the Tour (Endowed Progress Effect: user starts at 20% in /closet!)
+            // Pre-complete Step 1 of the Tour (force=true on fresh onboarding so deleted/re-created accounts always get the in-app tour)
             const tourStore = useTourStore.getState();
-            tourStore.initUserTour(user.id);
-            tourStore.startNewUserTour(user.id);
-            tourStore.markStepComplete('style_preferences', undefined, false);
+            if (!isFromSettings && !isStylesOnlyMode) {
+                tourStore.startNewUserTour(user.id, true);
+            } else {
+                tourStore.initUserTour(user.id);
+                tourStore.markStepComplete('style_preferences', undefined, false);
+            }
 
             if (isFromSettings) {
                 router.push('/profile/settings');
@@ -648,9 +657,12 @@ function PreferencesContent() {
     const heightPercent = Math.max(0, Math.min(100, ((height - 145) / (210 - 145)) * 100));
 
     return (
-        <div className="min-h-screen bg-[#FBFBFD] text-zinc-900 pb-28 md:pb-32 overflow-hidden flex flex-col selection:bg-[var(--brand-pink)] selection:text-white">
-            {/* Minimal Header (Clean, no divider line or step numbers) */}
-            <header className="px-6 py-4 pt-safe flex items-center justify-between sticky top-0 z-50 bg-[#FBFBFD]/90 backdrop-blur-md">
+        <div className="min-h-screen bg-[#FBFBFD] text-zinc-900 pb-28 md:pb-32 overflow-x-hidden flex flex-col selection:bg-[var(--brand-pink)] selection:text-white">
+            {/* Fixed Minimal Header respecting iPhone status bar & Dynamic Island */}
+            <header
+                className="fixed top-0 left-0 right-0 px-6 pb-3 flex items-center justify-between z-50 bg-[#FBFBFD]/95 backdrop-blur-md"
+                style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 14px)' }}
+            >
                 <div className="flex items-center gap-3 w-full max-w-xl mx-auto">
                     {step > 0 && !isStylesOnlyMode ? (
                         <button
@@ -692,7 +704,10 @@ function PreferencesContent() {
                 </div>
             </header>
 
-            <main className="flex-1 px-4 sm:px-6 max-w-xl mx-auto w-full pt-4 md:pt-6 pb-6 relative">
+            <main
+                className="flex-1 px-4 sm:px-6 max-w-xl mx-auto w-full pb-6 relative"
+                style={{ paddingTop: 'calc(4.5rem + env(safe-area-inset-top, 0px))' }}
+            >
                 <AnimatePresence mode="wait">
                     {/* PASO 1 DE 5: ENFOQUE DE MODA */}
                     {step === 0 && (
@@ -776,7 +791,7 @@ function PreferencesContent() {
                                 </div>
                             )}
 
-                            {/* Selección de Enfoque */}
+                            {/* Selección de Enfoque (Clean labels only, no truncated subtext) */}
                             <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
                                 {GENDER_OPTIONS.map((option) => {
                                     const isSelected = gender === option.value;
@@ -785,21 +800,16 @@ function PreferencesContent() {
                                             key={option.value}
                                             type="button"
                                             onClick={() => setGender(option.value as 'woman' | 'man' | 'other')}
-                                            className={`py-5 px-3 rounded-[24px] border text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-2 ${
+                                            className={`py-5 px-3 rounded-[24px] border text-center transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${
                                                 isSelected
                                                     ? 'border-[var(--brand-pink)] bg-[var(--brand-pink)]/10 text-zinc-900 shadow-sm ring-1 ring-[var(--brand-pink)]'
                                                     : 'border-zinc-200/80 bg-white text-zinc-600 hover:border-[var(--brand-pink)]/40 hover:text-zinc-900'
                                             }`}
                                         >
-                                            <div className="flex items-center gap-1.5">
-                                                <span className={`text-sm sm:text-base font-bold ${isSelected ? 'text-[var(--brand-pink)]' : 'text-zinc-900'}`}>
-                                                    {tr(option.label)}
-                                                </span>
-                                                {isSelected && <Check className="w-3.5 h-3.5 text-[var(--brand-pink)]" strokeWidth={3} />}
-                                            </div>
-                                            <span className="text-[11px] sm:text-xs text-zinc-400 line-clamp-1 leading-tight">
-                                                {tr(option.sublabel)}
+                                            <span className={`text-sm sm:text-base font-bold ${isSelected ? 'text-[var(--brand-pink)]' : 'text-zinc-900'}`}>
+                                                {tr(option.label)}
                                             </span>
+                                            {isSelected && <Check className="w-3.5 h-3.5 text-[var(--brand-pink)] shrink-0" strokeWidth={3} />}
                                         </button>
                                     );
                                 })}
@@ -1015,100 +1025,97 @@ function PreferencesContent() {
                                         {tr('Prefiero no decirlo')}
                                     </button>
                                 </div>
+                            </div>
+                        </motion.div>
+                    )}
 
-                                {/* Collapsible Optional Colorimetry */}
-                                <div className="pt-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowColorimetry(prev => !prev)}
-                                        className="w-full flex items-center justify-between py-2 text-xs sm:text-sm font-semibold text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
-                                    >
-                                        <span className="flex items-center gap-2">
-                                            <Palette className="w-4 h-4 text-[var(--brand-pink)]" />
-                                            <span>{tr('Afinar colorimetría: ojos y pelo (opcional)')}</span>
-                                        </span>
-                                        <span className="text-xs text-[var(--brand-pink)] font-bold">
-                                            {showColorimetry ? tr('Ocultar') : tr('Personalizar +')}
-                                        </span>
-                                    </button>
+                    {/* PASO 4: COLORIMETRÍA (SEPARATE STEP) */}
+                    {step === 3 && (
+                        <motion.div
+                            key="step3_colorimetry"
+                            initial={{ opacity: 0, y: 15 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -15 }}
+                            transition={{ duration: 0.22 }}
+                            className="flex flex-col gap-6"
+                        >
+                            <KloeFloatingMascot src="/kloe-blink-open.png" alt="Kloe Colorimetría" />
 
-                                    <AnimatePresence>
-                                        {showColorimetry && (
-                                            <motion.div
-                                                initial={{ height: 0, opacity: 0 }}
-                                                animate={{ height: 'auto', opacity: 1 }}
-                                                exit={{ height: 0, opacity: 0 }}
-                                                className="overflow-hidden pt-3 space-y-4"
-                                            >
-                                                <div className="space-y-2">
-                                                    <label className="text-xs font-semibold text-[var(--foreground-secondary)] flex items-center gap-1.5">
-                                                        <Eye className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                                                        {tr('Color de ojos')}
-                                                    </label>
-                                                    <div className="flex flex-wrap gap-2">
-                                                        {EYE_COLOR_OPTIONS.map((eye) => {
-                                                            const active = eyeColor === eye.id;
-                                                            return (
-                                                                <button
-                                                                    key={eye.id}
-                                                                    type="button"
-                                                                    onClick={() => setEyeColor(eye.id)}
-                                                                    className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-2 border transition-all cursor-pointer ${
-                                                                        active
-                                                                            ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)]'
-                                                                            : 'bg-[var(--background-secondary)] text-[var(--foreground)] border-[var(--border-color)]'
-                                                                    }`}
-                                                                >
-                                                                    <span
-                                                                        className="w-3 h-3 rounded-full border border-black/20 shrink-0"
-                                                                        style={{ backgroundColor: eye.swatch }}
-                                                                    />
-                                                                    <span>{eye.label}</span>
-                                                                </button>
-                                                            );
-                                                        })}
-                                                    </div>
-                                                </div>
+                            <div className="text-center space-y-1.5">
+                                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
+                                    {tr('Tu colorimetría')}
+                                </h1>
+                                <p className="text-sm sm:text-base text-zinc-500 max-w-sm mx-auto leading-relaxed">
+                                    {tr('Kloe elige tonos que potencian tus rasgos naturales.')}
+                                </p>
+                            </div>
 
-                                                <div className="space-y-2">
-                                                    <label className="text-xs font-semibold text-[var(--foreground-secondary)] flex items-center gap-1.5">
-                                                        <Palette className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-                                                        {tr('Color de pelo')}
-                                                    </label>
-                                                    <div className="flex flex-wrap gap-2">
-                                                        {HAIR_COLOR_OPTIONS.map((hair) => {
-                                                            const active = hairColor === hair.id;
-                                                            return (
-                                                                <button
-                                                                    key={hair.id}
-                                                                    type="button"
-                                                                    onClick={() => setHairColor(hair.id)}
-                                                                    className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-2 border transition-all cursor-pointer ${
-                                                                        active
-                                                                            ? 'bg-[var(--foreground)] text-[var(--background)] border-[var(--foreground)]'
-                                                                            : 'bg-[var(--background-secondary)] text-[var(--foreground)] border-[var(--border-color)]'
-                                                                    }`}
-                                                                >
-                                                                    <span
-                                                                        className="w-3 h-3 rounded-full border border-black/20 shrink-0"
-                                                                        style={{ backgroundColor: hair.swatch }}
-                                                                    />
-                                                                    <span>{hair.label}</span>
-                                                                </button>
-                                                            );
-                                                        })}
-                                                    </div>
-                                                </div>
-                                            </motion.div>
-                                        )}
-                                    </AnimatePresence>
+                            <div className="bg-white border border-zinc-200/80 rounded-[28px] p-5 sm:p-6 space-y-6 shadow-xs">
+                                <div className="space-y-3">
+                                    <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+                                        <Eye className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
+                                        {tr('Color de ojos')}
+                                    </label>
+                                    <div className="flex flex-wrap gap-2">
+                                        {EYE_COLOR_OPTIONS.map((eye) => {
+                                            const active = eyeColor === eye.id;
+                                            return (
+                                                <button
+                                                    key={eye.id}
+                                                    type="button"
+                                                    onClick={() => setEyeColor(eye.id)}
+                                                    className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-2 border transition-all cursor-pointer active:scale-95 ${
+                                                        active
+                                                            ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
+                                                            : 'bg-zinc-50 text-zinc-800 border-zinc-200 hover:border-[var(--brand-pink)]/50'
+                                                    }`}
+                                                >
+                                                    <span
+                                                        className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                                                        style={{ backgroundColor: eye.swatch }}
+                                                    />
+                                                    <span>{tr(eye.label)}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="space-y-3">
+                                    <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+                                        <Palette className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
+                                        {tr('Color de pelo')}
+                                    </label>
+                                    <div className="flex flex-wrap gap-2">
+                                        {HAIR_COLOR_OPTIONS.map((hair) => {
+                                            const active = hairColor === hair.id;
+                                            return (
+                                                <button
+                                                    key={hair.id}
+                                                    type="button"
+                                                    onClick={() => setHairColor(hair.id)}
+                                                    className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-2 border transition-all cursor-pointer active:scale-95 ${
+                                                        active
+                                                            ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
+                                                            : 'bg-zinc-50 text-zinc-800 border-zinc-200 hover:border-[var(--brand-pink)]/50'
+                                                    }`}
+                                                >
+                                                    <span
+                                                        className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                                                        style={{ backgroundColor: hair.swatch }}
+                                                    />
+                                                    <span>{tr(hair.label)}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
                                 </div>
                             </div>
                         </motion.div>
                     )}
 
-                    {/* PASO 4 DE 5: TUS ESTILOS FAVORITOS */}
-                    {step === 3 && (
+                    {/* PASO 5: TUS ESTILOS FAVORITOS */}
+                    {step === 4 && (
                         <motion.div
                             key="step3_styles"
                             initial={{ opacity: 0, y: 15 }}
@@ -1253,8 +1260,8 @@ function PreferencesContent() {
                         </motion.div>
                     )}
 
-                    {/* PASO 5 DE 5: NOTIFICACIONES (ESTILO CAL AI) */}
-                    {step === 4 && (
+                    {/* PASO 6: NOTIFICACIONES (ESTILO CAL AI) */}
+                    {step === 5 && (
                         <motion.div
                             key="step4_notifs"
                             initial={{ opacity: 0, y: 15 }}
@@ -1311,8 +1318,8 @@ function PreferencesContent() {
                             </div>
                         </motion.div>
                     )}
-                    {/* PASO 6: UBICACIÓN GPS */}
-                    {step === 5 && (
+                    {/* PASO 7: UBICACIÓN GPS */}
+                    {step === 6 && (
                         <motion.div
                             key="step5_location"
                             initial={{ opacity: 0, y: 15 }}
@@ -1368,8 +1375,8 @@ function PreferencesContent() {
                         </motion.div>
                     )}
 
-                    {/* PASO 7 (FINAL): ¡ESTÁS LISTO/A! */}
-                    {step === 6 && (
+                    {/* PASO 8 (FINAL): ¡ESTÁS LISTO/A! */}
+                    {step === 7 && (
                         <motion.div
                             key="step6_ready"
                             initial={{ opacity: 0, scale: 0.96, y: 12 }}
@@ -1430,7 +1437,7 @@ function PreferencesContent() {
                                 (needsIdentityInput && (!fullName.trim() || fullName.trim().length < 2 || username.length < 3 || isUsernameAvailable === false || isCheckingUsername))
                             )) ||
                             (step === 1 && (!height || !age)) ||
-                            (step === 3 && selectedStyles.length === 0) ||
+                            (step === 4 && selectedStyles.length === 0) ||
                             isSaving
                         }
                         type="button"

@@ -117,13 +117,14 @@ interface TourState {
   isDismissed: boolean;
   isCompleted: boolean;
   showCelebration: boolean;
+  showAllCompletedModal: boolean;
   celebrationTitle: string;
   celebrationMessage: string;
   celebrationNextUrl?: string;
 
   // Actions
   initUserTour: (userId: string) => void;
-  startNewUserTour: (userId: string) => void;
+  startNewUserTour: (userId: string, force?: boolean) => void;
   openTour: () => void;
   closeTour: () => void;
   dismissTour: () => void;
@@ -134,7 +135,9 @@ interface TourState {
   markStepComplete: (stepId: TourStepId, customMessage?: string, shouldCelebrate?: boolean) => void;
   setStepStatus: (stepId: TourStepId, isComplete: boolean) => void;
   resetTour: () => void;
+  clearTourForLogout: () => void;
   hideCelebration: () => void;
+  hideAllCompletedModal: () => void;
 }
 
 const getStorageKey = (userId?: string | null) => {
@@ -215,6 +218,7 @@ export const useTourStore = create<TourState>((set, get) => ({
   isDismissed: false,
   isCompleted: false,
   showCelebration: false,
+  showAllCompletedModal: false,
   celebrationTitle: '¡Bien hecho!',
   celebrationMessage: 'Has completado una micro-acción de estilo.',
   celebrationNextUrl: undefined,
@@ -236,10 +240,15 @@ export const useTourStore = create<TourState>((set, get) => ({
     });
   },
 
-  startNewUserTour: (userId: string) => {
-    if (typeof window !== 'undefined' && localStorage.getItem(`klozet_tour_completed_${userId}`) === 'true') {
-      // Completed account: NEVER re-activate tutorial
-      return;
+  startNewUserTour: (userId: string, force: boolean = false) => {
+    if (typeof window !== 'undefined') {
+      if (force) {
+        localStorage.removeItem(`klozet_tour_completed_${userId}`);
+        localStorage.removeItem(getStorageKey(userId));
+      } else if (localStorage.getItem(`klozet_tour_completed_${userId}`) === 'true') {
+        // Completed account: NEVER re-activate tutorial unless forced by fresh onboarding
+        return;
+      }
     }
     const newState = {
       isOpen: false,
@@ -251,6 +260,7 @@ export const useTourStore = create<TourState>((set, get) => ({
     };
     set({
       currentUserId: userId,
+      showAllCompletedModal: false,
       ...newState
     });
     persistUserState(userId, newState);
@@ -385,6 +395,7 @@ export const useTourStore = create<TourState>((set, get) => ({
     // Check if all steps reached
     const progress = calculateTourProgress(nextCompleted);
     const isNowAllDone = progress >= 100 || TOUR_STEPS.every(s => nextCompleted.includes(s.id));
+    const justFinishedAll = !isCompleted && isNowAllDone;
 
     // Determine next step index (find first uncompleted step)
     let nextStepIdx = currentStepIndex;
@@ -401,8 +412,9 @@ export const useTourStore = create<TourState>((set, get) => ({
       isCompleted: isNowAllDone,
       isDismissed: isNowAllDone ? true : isDismissed,
       hasStartedTour: isNowAllDone ? false : hasStartedTour,
-      showCelebration: canCelebrate,
-      ...(canCelebrate ? { 
+      showCelebration: justFinishedAll ? false : canCelebrate,
+      showAllCompletedModal: justFinishedAll ? true : get().showAllCompletedModal,
+      ...(canCelebrate && !justFinishedAll ? { 
         celebrationTitle: title, 
         celebrationMessage: msg,
         celebrationNextUrl: nextStepObj?.actionUrl
@@ -465,7 +477,34 @@ export const useTourStore = create<TourState>((set, get) => ({
     persistUserState(currentUserId, newState);
   },
 
+  clearTourForLogout: () => {
+    if (typeof window !== 'undefined') {
+      try {
+        Object.keys(localStorage).forEach((k) => {
+          if (k.startsWith('klozet_tour_')) {
+            localStorage.removeItem(k);
+          }
+        });
+      } catch {}
+    }
+    set({
+      currentUserId: null,
+      isOpen: false,
+      hasStartedTour: false,
+      currentStepIndex: 0,
+      completedSteps: [],
+      isDismissed: false,
+      isCompleted: false,
+      showCelebration: false,
+      showAllCompletedModal: false,
+    });
+  },
+
   hideCelebration: () => {
     set({ showCelebration: false });
+  },
+
+  hideAllCompletedModal: () => {
+    set({ showAllCompletedModal: false });
   }
 }));
