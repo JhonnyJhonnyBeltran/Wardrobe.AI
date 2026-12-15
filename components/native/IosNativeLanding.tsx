@@ -37,7 +37,8 @@ function BubbleAccentLine({
             {idx > 0 && ' '}
             {isAccent ? (
               <span
-                className="font-[family-name:var(--font-bubble-chunky)] font-normal text-[1.34em] tracking-[0.01em] leading-[0.95] inline-block -rotate-1 text-[#FF66C4] align-baseline"
+                style={{ fontFamily: 'var(--font-bubble-chunky), var(--font-bubble-fallback), cursive' }}
+                className="font-normal text-[1.36em] tracking-[0.01em] leading-[0.95] inline-block -rotate-1 text-[#FF66C4] align-baseline"
               >
                 {word}
               </span>

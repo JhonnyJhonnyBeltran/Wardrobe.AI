@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Outfit, Fredoka, Modak } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import RootLayoutClient from "./RootLayoutClient";
 import AdSenseScript from "@/components/AdSenseScript";
@@ -7,7 +8,12 @@ import AdSenseScript from "@/components/AdSenseScript";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
 const fredoka = Fredoka({ subsets: ["latin"], variable: "--font-bubble" });
-const modak = Modak({ weight: "400", subsets: ["latin"], variable: "--font-bubble-chunky" });
+const modak = Modak({ weight: "400", subsets: ["latin"], variable: "--font-bubble-fallback" });
+const meila = localFont({
+  src: "./fonts/MeilaSolid.otf",
+  variable: "--font-bubble-chunky",
+  display: "swap",
+});
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || "https://klozet.es";
 const SITE_TITLE = "Klozet — La Red Social de Moda, Inspo Outfits & Armario Virtual con IA";
@@ -248,7 +254,7 @@ export default function RootLayout({
 
   return (
     <html lang="es" suppressHydrationWarning translate="no" className="notranslate">
-      <body className={`${inter.variable} ${outfit.variable} ${fredoka.variable} ${modak.variable} antialiased bg-[var(--background)] text-[var(--foreground)]`}>
+      <body className={`${inter.variable} ${outfit.variable} ${fredoka.variable} ${modak.variable} ${meila.variable} antialiased bg-[var(--background)] text-[var(--foreground)]`}>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
