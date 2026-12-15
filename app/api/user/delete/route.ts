@@ -6,7 +6,11 @@ export const dynamic = 'force-dynamic';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://zitsnkacbmkeqnkjasbr.supabase.co';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
+const serviceRoleKey =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_SERVICE_KEY ||
+  process.env.SUPABASE_SECRET_KEY ||
+  '';
 
 async function purgeStoragePrefix(client: SupabaseClient, bucket: string, prefix: string) {
   try {
@@ -272,7 +276,16 @@ export async function POST(req: NextRequest) {
     }
 
     if (!authDeleted) {
-      console.warn('[UserDelete] Auth user deletion skipped (service role not configured), but user data, profile and storage were permanently purged.');
+      console.error('[UserDelete] Auth user deletion FAILED (missing SUPABASE_SERVICE_ROLE_KEY and rpc delete_own_account failed):', authErrorMsg);
+      return NextResponse.json(
+        {
+          error:
+            'No se pudo eliminar definitivamente el usuario de autenticación. Configura SUPABASE_SERVICE_ROLE_KEY o aplica la función SQL delete_own_account.',
+          details: authErrorMsg,
+          deletedAuth: false,
+        },
+        { status: 500 }
+      );
     }
 
     // Clear cookies on server client best-effort

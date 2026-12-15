@@ -574,9 +574,9 @@ export default function AuthPage() {
     return (
         <div
             style={{ colorScheme: 'light' }}
-            className="relative min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-white text-black overflow-x-hidden selection:bg-[#FF66C4] selection:text-white antialiased"
+            className={`relative ${isLogin && !isResetPassword ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh] overflow-y-auto'} lg:min-h-screen lg:overflow-y-auto flex items-center justify-center px-5 py-4 sm:p-6 lg:p-10 bg-white text-black overflow-x-hidden selection:bg-[#FF66C4] selection:text-white antialiased`}
         >
-            <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-[max(2.5rem,calc(env(safe-area-inset-top,24px)+1rem))] lg:pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] my-auto">
+            <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-[env(safe-area-inset-top,0px)] lg:pt-0 pb-[env(safe-area-inset-bottom,0px)] my-auto">
                 {/* LEFT COLUMN (Desktop): Visual Outfit Preview + Kloe Toy Companion */}
                 <motion.div
                     initial={{ opacity: 0, x: -16 }}
@@ -681,48 +681,21 @@ export default function AuthPage() {
                     </button>
                 </motion.div>
 
-                {/* RIGHT COLUMN (Mobile full + Desktop card): Clean Apple Auth Card */}
-                <motion.div
-                    initial={{ opacity: 0, y: 18, scale: 0.985 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
-                    className="lg:col-span-6 w-full max-w-[420px] mx-auto bg-white border border-black/[0.08] rounded-[32px] shadow-[0_16px_48px_rgba(0,0,0,0.06)] p-6 sm:p-8"
+                {/* RIGHT COLUMN (Mobile full-bleed single screen + Desktop card) */}
+                <div
+                    className="lg:col-span-6 w-full max-w-[420px] mx-auto bg-white lg:border lg:border-black/[0.08] lg:rounded-[32px] lg:shadow-[0_16px_48px_rgba(0,0,0,0.06)] px-1 py-2 lg:p-8"
                 >
                     {/* Official Klozet Wordmark */}
-                    <div className="flex justify-center mb-4">
+                    <div className="flex justify-center mb-6">
                         <Image
                             src="/landing/klozet-nombre-grande.png"
                             alt="Klozet"
-                            width={180}
-                            height={56}
-                            className="w-32 sm:w-40 h-auto object-contain"
+                            width={220}
+                            height={70}
+                            className="w-40 sm:w-44 h-auto object-contain"
                             priority
                         />
                     </div>
-
-                    {/* Mobile / Compact Interactive Kloe Greeting */}
-                    <button
-                        type="button"
-                        onClick={handleKloeTap}
-                        aria-label="Saludar a Kloe"
-                        className="lg:hidden w-full text-left bg-[#F5F5F7] border border-black/[0.05] rounded-2xl px-3.5 py-2.5 mb-5 flex items-center gap-3 transition-transform active:scale-[0.98] cursor-pointer"
-                    >
-                        <motion.div
-                            key={`mob-${focusedField}-${kloeTapCount}`}
-                            animate={
-                                focusedField === 'password'
-                                    ? { rotate: -14, scale: 0.92 }
-                                    : { rotate: [0, -6, 4, 0], scale: [0.92, 1.06, 1] }
-                            }
-                            transition={{ duration: 0.4, ease: [0.34, 1.56, 0.64, 1] }}
-                            className="shrink-0 w-9 h-9 rounded-xl bg-white border border-black/[0.05] flex items-center justify-center p-1"
-                        >
-                            <Image src="/kloe-avatar.png" alt="Kloe" width={28} height={28} className="w-full h-full object-contain" />
-                        </motion.div>
-                        <p className="text-xs text-zinc-700 font-medium leading-snug flex-1">
-                            {getKloeMessage()}
-                        </p>
-                    </button>
 
                     {/* Segmented Apple Pill Switcher */}
                     {!isResetPassword && (
@@ -1179,7 +1152,7 @@ export default function AuthPage() {
                             </motion.div>
                         )}
                     </AnimatePresence>
-                </motion.div>
+                </div>
             </div>
             <LegalModal type={legalModalType} onClose={() => setLegalModalType(null)} />
         </div>
