@@ -84,9 +84,9 @@ export async function POST(req: NextRequest) {
       }
     } catch {}
 
-    const targetUserId = authUserId || body.userId?.trim() || null;
+    const targetUserId = authUserId;
     if (!targetUserId) {
-      return NextResponse.json({ success: false, error: 'Missing userId' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
     const nowIso = new Date().toISOString();
@@ -412,39 +412,6 @@ export async function GET(req: NextRequest) {
       if (targetUserId) {
         if (savedLocationRecord && savedLocationRecord.date && candidateDates.includes(savedLocationRecord.date)) {
           matchedRecord = savedLocationRecord as WidgetTodayRecord;
-        }
-      } else {
-        // iOS Widget extension without App Group userId: pick latest synced profile for today
-        const { data: recentProfiles } = await adminClient
-          .from('profiles')
-          .select('id, notification_preferences, updated_at')
-          .not('notification_preferences->widget_today', 'is', null)
-          .order('updated_at', { ascending: false })
-          .limit(10);
-
-        if (Array.isArray(recentProfiles)) {
-          const allRecords = recentProfiles
-            .map((p: any) => ({
-              userId: p?.id as string | undefined,
-              wt: p?.notification_preferences?.widget_today as WidgetTodayRecord | undefined,
-            }))
-            .filter((entry): entry is { userId: string | undefined; wt: WidgetTodayRecord } => Boolean(entry.wt))
-            .sort((a, b) => new Date(b.wt.updatedAt || 0).getTime() - new Date(a.wt.updatedAt || 0).getTime());
-
-          if (!savedLocationRecord && allRecords.length > 0) {
-            savedLocationRecord = allRecords[0].wt;
-            if (!resolvedUserIdForStreak && allRecords[0].userId) {
-              resolvedUserIdForStreak = allRecords[0].userId;
-            }
-          }
-
-          const todayRecords = allRecords.filter((entry) => candidateDates.includes(entry.wt.date));
-          if (todayRecords.length > 0) {
-            matchedRecord = todayRecords[0].wt;
-            if (!resolvedUserIdForStreak && todayRecords[0].userId) {
-              resolvedUserIdForStreak = todayRecords[0].userId;
-            }
-          }
         }
       }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { getGeminiApiKey } from '@/lib/ai/geminiClient';
+import { safeFetchExternal } from '@/lib/security/ssrf';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,10 +74,7 @@ async function fetchImageAsInlinePart(url: string): Promise<any | null> {
   }
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timeout);
+    const res = await safeFetchExternal(url, { timeoutMs: 6000 });
 
     if (!res.ok) return null;
     const arrayBuffer = await res.arrayBuffer();
@@ -143,14 +141,22 @@ export async function POST(request: NextRequest) {
       const { data: clothes } = await client
         .from('clothing_items')
         .select('id, name, category, color, brand, fabric, image_url, original_image_url')
+        .eq('user_id', user.id)
         .in('id', itemIds);
       garments = clothes || [];
     } else if (body.outfitId) {
-      const { data: outfitItems } = await client
-        .from('outfit_items')
-        .select('clothing_items(*)')
-        .eq('outfit_id', body.outfitId);
-      garments = (outfitItems || []).map((oi: any) => oi.clothing_items).filter(Boolean);
+      const { data: outfitRow } = await client
+        .from('outfits')
+        .select('id, user_id, is_public')
+        .eq('id', body.outfitId)
+        .maybeSingle();
+      if (outfitRow && (outfitRow.user_id === user.id || outfitRow.is_public)) {
+        const { data: outfitItems } = await client
+          .from('outfit_items')
+          .select('clothing_items(*)')
+          .eq('outfit_id', body.outfitId);
+        garments = (outfitItems || []).map((oi: any) => oi.clothing_items).filter(Boolean);
+      }
     } else if (Array.isArray(body.items) && body.items.length > 0) {
       garments = body.items;
     }

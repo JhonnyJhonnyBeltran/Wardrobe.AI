@@ -2,42 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { checkIpRateLimit } from '@/lib/closy/rateLimiter';
 import { fetchHTML } from '@/lib/fashion/webScraper';
-
-/**
- * Validates whether a given URL is safe to scrape (Prevents SSRF attacks)
- */
-function isSafeUrl(urlStr: string): boolean {
-    try {
-        const parsed = new URL(urlStr);
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-            return false;
-        }
-        const hostname = parsed.hostname.toLowerCase();
-        if (
-            hostname === 'localhost' ||
-            hostname === '127.0.0.1' ||
-            hostname === '::1' ||
-            hostname === '0.0.0.0' ||
-            hostname === '169.254.169.254' ||
-            hostname.endsWith('.localhost') ||
-            hostname.endsWith('.local') ||
-            hostname.endsWith('.internal')
-        ) {
-            return false;
-        }
-        const ipParts = hostname.split('.');
-        if (ipParts.length === 4 && ipParts.every(p => /^\d+$/.test(p))) {
-            const first = parseInt(ipParts[0], 10);
-            const second = parseInt(ipParts[1], 10);
-            if (first === 10 || first === 127 || first === 0 || (first === 169 && second === 254) || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168)) {
-                return false;
-            }
-        }
-        return true;
-    } catch {
-        return false;
-    }
-}
+import { isSafeExternalUrl, safeFetchExternal } from '@/lib/security/ssrf';
 
 // Helper function to wait
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -330,20 +295,16 @@ function extractInditexProductName(html: string, url: string, hostname: string):
 async function filterValidImages(images: string[]): Promise<string[]> {
     const uniqueImages = Array.from(new Set(images));
 
-    // Process in parallel with timeout
+    // Process in parallel with SSRF protection and timeout
     const validations = uniqueImages.map(async (url) => {
         try {
-            const controller = new AbortController();
-            const id = setTimeout(() => controller.abort(), 1500); // 1.5s timeout per image
-
-            const response = await fetch(url, {
+            const response = await safeFetchExternal(url, {
                 method: 'HEAD',
-                signal: controller.signal,
+                timeoutMs: 1500,
                 headers: {
                     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
                 }
             });
-            clearTimeout(id);
 
             if (!response.ok) return null;
 
@@ -382,7 +343,7 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'URL is required' }, { status: 400 });
         }
 
-        if (!isSafeUrl(url)) {
+        if (!(await isSafeExternalUrl(url))) {
             return NextResponse.json({ error: 'Invalid or restricted URL' }, { status: 400 });
         }
 

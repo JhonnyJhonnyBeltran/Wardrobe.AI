@@ -74,13 +74,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 2. SDK-verified purchase / Test Store sync when RevenueCat REST did not already verify
-    const allowClientOrTestSync =
-      !revenueCatSecret ||
-      process.env.NODE_ENV !== 'production' ||
-      process.env.REVENUECAT_ALLOW_TEST_STORE_SYNC === 'true';
+    // 2. Test-store client sync is strictly limited to non-production dev/sandbox environments.
+    //    In production, entitlement upgrades MUST be verified server-to-server via REVENUECAT_SECRET_KEY or webhook.
+    const allowLocalDevSync = process.env.NODE_ENV !== 'production';
 
-    if ((body?.isTestStorePurchase || body?.hasActiveEntitlement) && allowClientOrTestSync) {
+    if (allowLocalDevSync && (body?.isTestStorePurchase || body?.hasActiveEntitlement)) {
       const plan = inferPlan(body?.productIdentifier);
       const { error: updateError } = await dbClient
         .from('profiles')
@@ -100,7 +98,7 @@ export async function POST(request: NextRequest) {
         isPremium: true,
         subscriptionTier: 'premium',
         subscriptionPlan: plan,
-        verifiedVia: body?.isTestStorePurchase ? 'test_store_sandbox' : 'revenuecat_sdk',
+        verifiedVia: 'dev_sandbox',
       });
     }
 

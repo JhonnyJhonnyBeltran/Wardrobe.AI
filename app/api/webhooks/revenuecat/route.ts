@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import crypto from 'crypto';
 import { sendProWelcomeEmail, sendCancellationEmail } from '@/lib/email/emailService';
 
 const ENTITLEMENT_ID = 'klozet_pro';
@@ -61,14 +62,22 @@ async function fetchAuthoritativeEntitlement(appUserId: string) {
 export async function POST(request: NextRequest) {
   try {
     const webhookSecret = process.env.REVENUECAT_WEBHOOK_SECRET;
-    if (webhookSecret) {
+    if (!webhookSecret) {
+      if (process.env.NODE_ENV === 'production') {
+        console.error('[RevenueCatWebhook] REVENUECAT_WEBHOOK_SECRET not configured in production — rejecting.');
+        return NextResponse.json({ error: 'Webhook secret not configured' }, { status: 503 });
+      }
+    } else {
       const authHeader = request.headers.get('authorization') || '';
       const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : authHeader.trim();
-      if (token !== webhookSecret) {
+      const expectedBuf = Buffer.from(webhookSecret, 'utf8');
+      const providedBuf = Buffer.from(token, 'utf8');
+      const valid =
+        expectedBuf.length === providedBuf.length &&
+        crypto.timingSafeEqual(expectedBuf, providedBuf);
+      if (!valid) {
         return NextResponse.json({ error: 'Unauthorized webhook' }, { status: 401 });
       }
-    } else if (process.env.NODE_ENV === 'production') {
-      console.warn('[RevenueCatWebhook] REVENUECAT_WEBHOOK_SECRET not configured in production.');
     }
 
     const body = await request.json();

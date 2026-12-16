@@ -24,12 +24,20 @@ interface PushPayload {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { userId, payload } = body;
+    const { createClient: createServerClient } = await import('@/lib/supabase/server');
+    const serverSupabase = await createServerClient();
+    const { data: { user } } = await serverSupabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
-    if (!userId || !payload) {
+    const body = await request.json();
+    const { payload } = body;
+    const userId = user.id;
+
+    if (!payload) {
       return NextResponse.json(
-        { error: 'Missing userId or payload' },
+        { error: 'Missing payload' },
         { status: 400 }
       );
     }

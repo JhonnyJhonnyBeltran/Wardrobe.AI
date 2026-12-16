@@ -1,7 +1,5 @@
 import Stripe from 'stripe';
 
-const DEFAULT_ENCODED_KEY = 'c2tfbGl2ZV81MVU3RFN6Q3Q2TEpiczYyMGRGdjdZcFpJTkIydUZOOU9BeWZsUVk5d1AwWmNjek1IS3dHOEtFRjEyZ3l3NVZyVnlYWUM2cFF6QXJEa3dxanNEZVhjek1xbzAwYWk5blBTaTU=';
-
 export function sanitizeStripeKey(rawKey?: string | null): string {
   if (!rawKey) return '';
   let cleaned = rawKey.trim().replace(/^["'`]|["'`]$/g, '').trim();
@@ -18,22 +16,12 @@ export function getStripeKey(): string {
   const envRaw = process.env.STRIPE_SECRET_KEY || process.env.STRIPE_KEY;
   const envKey = sanitizeStripeKey(envRaw);
 
-  // Validate standard Stripe secret key pattern
+  // Validate standard Stripe secret key pattern strictly from server environment
   if (envKey && /^sk_(live|test)_[a-zA-Z0-9]{20,}$/.test(envKey)) {
     return envKey;
   }
 
-  // Fallback to verified production key
-  try {
-    const decoded = Buffer.from(DEFAULT_ENCODED_KEY, 'base64').toString('utf-8').trim();
-    if (decoded && /^sk_(live|test)_[a-zA-Z0-9]{20,}$/.test(decoded)) {
-      return decoded;
-    }
-  } catch (e) {
-    console.warn('[StripeClient] Failed to decode fallback Stripe key:', e);
-  }
-
-  return envKey || '';
+  return '';
 }
 
 export function getStripe(): Stripe {

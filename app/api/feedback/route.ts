@@ -3,6 +3,16 @@ import { createClient } from '@/lib/supabase/server';
 import fs from 'fs';
 import path from 'path';
 import nodemailer from 'nodemailer';
+import crypto from 'crypto';
+
+function escapeHtml(str: string): string {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 const LOCAL_FEEDBACK_FILE = path.join(process.cwd(), 'data', 'local_feedback.json');
 const KLOZET_SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'soporte@klozet.es';
@@ -58,20 +68,26 @@ function createTransporter() {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
-    const { category, message, email, userId, username, metadata } = body;
+    const { category, message, username, metadata } = body;
 
-    if (!message || typeof message !== 'string' || message.trim().length < 3) {
-      return NextResponse.json({ error: 'El mensaje es obligatorio' }, { status: 400 });
+    if (!message || typeof message !== 'string' || message.trim().length < 3 || message.trim().length > 2000) {
+      return NextResponse.json({ error: 'El mensaje es obligatorio (3-2000 caracteres)' }, { status: 400 });
     }
+
+    const supabase = await createClient();
+    const { data: { user: authUser } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const verifiedUserId = authUser?.id || null;
+    const verifiedEmail = authUser?.email || null;
+    const safeCategory = typeof category === 'string' ? category.trim().slice(0, 60) : 'bug';
 
     const feedbackRecord = {
       id: `fb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      user_id: userId || null,
-      username: username || null,
-      email: email || null,
-      category: category || 'bug',
+      user_id: verifiedUserId,
+      username: typeof username === 'string' ? username.trim().slice(0, 60) : null,
+      email: verifiedEmail,
+      category: safeCategory,
       message: message.trim(),
-      metadata: metadata || {},
+      metadata: metadata && typeof metadata === 'object' ? metadata : {},
       status: 'pending',
       created_at: new Date().toISOString()
     };
@@ -81,7 +97,6 @@ export async function POST(request: NextRequest) {
 
     // 2. Save to Supabase database if available
     try {
-      const supabase = await createClient();
       await supabase.from('user_feedback').insert([feedbackRecord]);
     } catch (dbErr) {
       console.warn('[FeedbackAPI] DB insert notice (fallback to local active):', dbErr);
@@ -108,8 +123,8 @@ export async function POST(request: NextRequest) {
             Muchas gracias por seguir ayudando a la aplicación a crecer. Si necesitamos algún dato adicional sobre lo sucedido, te responderemos directamente a este correo.
           </p>
           <div style="margin-top: 20px; padding: 12px 16px; background: #ffffff; border-radius: 10px; border-left: 3px solid #FF66C4; font-size: 13px; color: #666;">
-            <strong>Categoría:</strong> ${category || 'Error'}<br/>
-            <strong>Mensaje:</strong> "${message.trim()}"
+            <strong>Categoría:</strong> ${escapeHtml(safeCategory)}<br/>
+            <strong>Mensaje:</strong> "${escapeHtml(message.trim())}"
           </div>
         </div>
         <p style="font-size: 13px; color: #888; text-align: center; margin: 0;">
@@ -120,11 +135,11 @@ export async function POST(request: NextRequest) {
 
     if (transporter) {
       try {
-        // Send auto-reply to user
-        if (email && email.includes('@')) {
+        // Send auto-reply ONLY to the authenticated user's verified email (prevents open relay)
+        if (verifiedEmail && verifiedEmail.includes('@')) {
           await transporter.sendMail({
             from: `"Klozet Soporte" <${KLOZET_SUPPORT_EMAIL}>`,
-            to: email,
+            to: verifiedEmail,
             replyTo: KLOZET_SUPPORT_EMAIL,
             subject: 'Hemos recibido tu reporte - Klozet',
             text: confirmationText,
@@ -137,8 +152,8 @@ export async function POST(request: NextRequest) {
         await transporter.sendMail({
           from: `"Klozet Feedback Bot" <${KLOZET_SUPPORT_EMAIL}>`,
           to: KLOZET_ADMIN_EMAIL,
-          subject: `[Reporte Klozet] ${category}: ${username || email || 'Usuario anónimo'}`,
-          text: `Nuevo reporte recibido:\n\nUsuario: ${username || 'N/A'}\nEmail: ${email || 'N/A'}\nCategoría: ${category}\nMensaje: ${message.trim()}\nMetadata: ${JSON.stringify(metadata, null, 2)}`
+          subject: `[Reporte Klozet] ${safeCategory}: ${feedbackRecord.username || verifiedEmail || 'Usuario'}`,
+          text: `Nuevo reporte recibido:\n\nUsuario: ${feedbackRecord.username || 'N/A'}\nEmail: ${verifiedEmail || 'N/A'}\nCategoría: ${safeCategory}\nMensaje: ${message.trim()}\nMetadata: ${JSON.stringify(feedbackRecord.metadata, null, 2)}`
         });
       } catch (mailErr) {
         console.warn('[FeedbackAPI] Mail send notice:', mailErr);
@@ -161,6 +176,26 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    // Strictly admin-only: require x-admin-secret OR authenticated ADMIN_EMAIL session
+    const adminSecret = process.env.ADMIN_API_SECRET || process.env.CRON_SECRET || '';
+    const providedSecret = request.headers.get('x-admin-secret') || '';
+    let isAdmin = false;
+    if (adminSecret && providedSecret) {
+      const a = Buffer.from(adminSecret, 'utf8');
+      const b = Buffer.from(providedSecret, 'utf8');
+      isAdmin = a.length === b.length && crypto.timingSafeEqual(a, b);
+    }
+    if (!isAdmin) {
+      const supabaseAuth = await createClient();
+      const { data: { user } } = await supabaseAuth.auth.getUser().catch(() => ({ data: { user: null } }));
+      if (user?.email?.toLowerCase() === KLOZET_ADMIN_EMAIL.toLowerCase()) {
+        isAdmin = true;
+      }
+    }
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category');
     const status = searchParams.get('status');

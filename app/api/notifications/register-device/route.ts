@@ -6,15 +6,14 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   try {
     const { client, userClient, user } = await getAuthenticatedServerClients(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
     const body = await req.json().catch(() => ({}));
     const token = typeof body.token === 'string' ? body.token.trim() : '';
     const platform = typeof body.platform === 'string' ? body.platform : 'ios';
-    const userId = user?.id || (typeof body.userId === 'string' ? body.userId.trim() : '');
-
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const userId = user.id;
 
     if (!token) {
       return NextResponse.json({ error: 'Token is required' }, { status: 400 });

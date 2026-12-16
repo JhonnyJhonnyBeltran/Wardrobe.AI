@@ -12,6 +12,7 @@ import { buildUserStylingContext } from '@/lib/closy/contextIndexer';
 import { getFastCourtesyResponse } from '@/lib/closy/fastResponses';
 import { resolveImageUrl } from '@/lib/imageUtils';
 import { getGeminiApiKey } from '@/lib/ai/geminiClient';
+import { safeFetchExternal } from '@/lib/security/ssrf';
 import { extractRequestCityHint, resolveWeatherByCityName, type DailyWeatherEntry } from '@/lib/weather/forecast';
 import { validateUserSubscription, syncExpiredProfileIfNecessary } from '@/lib/server/subscriptionValidator';
 
@@ -149,10 +150,7 @@ async function fetchImageAsBase64(rawUrl: string): Promise<{ mimeType: string; d
   if (!url || !url.startsWith('http')) return null;
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2000);
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timeout);
+    const res = await safeFetchExternal(url, { timeoutMs: 2000 });
     if (!res.ok) return null;
     const arrayBuffer = await res.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);

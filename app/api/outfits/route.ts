@@ -6,6 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
 import { FashionDataStore } from '@/lib/fashion/types';
 import {
     generateOutfits,
@@ -55,8 +56,7 @@ export async function GET(request: NextRequest) {
         const type = searchParams.get('type') || 'recent';
         const style = searchParams.get('style') as OutfitStyle | undefined;
         const occasion = searchParams.get('occasion') as OutfitOccasion | undefined;
-        const limit = parseInt(searchParams.get('limit') || '10');
-        const userId = searchParams.get('userId') || undefined;
+        const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '10', 10) || 10, 1), 50);
         const favorite = searchParams.get('favorite') === 'true';
 
         let data;
@@ -71,9 +71,17 @@ export async function GET(request: NextRequest) {
                 break;
 
             case 'saved':
-            case 'favorites':
+            case 'favorites': {
+                const supabase = await createClient();
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) {
+                    return NextResponse.json(
+                        { success: false, error: 'Unauthorized' },
+                        { status: 401 }
+                    );
+                }
                 const result = await getOutfits({
-                    userId,
+                    userId: user.id,
                     style,
                     occasion,
                     favorite: type === 'favorites' ? true : favorite,
@@ -81,6 +89,7 @@ export async function GET(request: NextRequest) {
                 });
                 data = result.outfits;
                 break;
+            }
 
             case 'stats':
                 const stats = await getDatabaseStats();
@@ -117,8 +126,18 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
     try {
+        const supabase = await createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+            return NextResponse.json(
+                { success: false, error: 'Unauthorized' },
+                { status: 401 }
+            );
+        }
+
         const body = await request.json();
-        const { action = 'generate', options = {}, outfit, userId } = body;
+        const { action = 'generate', options = {}, outfit } = body;
+        const userId = user.id;
 
         if (action === 'generate') {
             // Generate new outfits

@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
 
         const body = await request.json().catch(() => ({}));
         const { action, outfitId } = body;
-        const userId = user?.id || body.userId;
+        const userId = user?.id;
 
         if (!outfitId) {
             return NextResponse.json(
@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
                     return NextResponse.json({ success: false, error: 'Outfit not found' }, { status: 404 });
                 }
 
-                if (outfit.userId && outfit.userId !== user.id) {
+                if (!outfit.userId || outfit.userId !== user.id) {
                     return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
                 }
 

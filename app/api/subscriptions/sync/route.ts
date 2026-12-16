@@ -55,6 +55,12 @@ export async function POST(request: NextRequest) {
  */
 export async function GET(request: NextRequest) {
   try {
+    const cronSecret = process.env.CRON_SECRET || '';
+    const authHeader = request.headers.get('authorization') || '';
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const cutoffDate = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
 
     const { data: expiredProfiles, error } = await supabaseAdmin
