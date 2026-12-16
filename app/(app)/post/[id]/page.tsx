@@ -3,7 +3,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { Heart, MessageCircle, Bookmark, Share, Link2, Check, MoreHorizontal, MoreVertical, X, Send, ChevronLeft, ChevronRight, Edit2, Trash2, Languages } from 'lucide-react';
+import { Heart, MessageCircle, Bookmark, Share, Link2, Check, MoreHorizontal, MoreVertical, X, Send, ChevronLeft, ChevronRight, Edit2, Trash2, Languages, Flag, Ban } from 'lucide-react';
+import { toast } from 'sonner';
+import { ReportModal } from '@/components/Moderation/ReportModal';
+import { useModerationStore } from '@/store/moderationStore';
 import { useLanguageStore } from '@/store/languageStore';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
@@ -85,6 +88,8 @@ export default function PostDetailPage() {
     const [showMobileComments, setShowMobileComments] = useState(false);
     const [showSaveModal, setShowSaveModal] = useState(false);
     const [showOptions, setShowOptions] = useState(false);
+    const [showReportModal, setShowReportModal] = useState(false);
+    const blockUser = useModerationStore((s) => s.blockUser);
     const [deleting, setDeleting] = useState(false);
     const [replyingTo, setReplyingTo] = useState<{ id: string, username: string } | null>(null);
     const { burst: likeBurst, triggerBurst: triggerLikeBurst } = useLikeBurst();
@@ -881,13 +886,13 @@ export default function PostDetailPage() {
                     </div>
                 </div>
 
-                {/* Right side: Options (if owner) + Close X Button */}
+                {/* Right side: Options (owner: edit/delete; other users: report/block) + Close X Button */}
                 <div className="flex items-center gap-1 flex-shrink-0">
-                    {user?.id === post.user_id && (
+                    {user && (
                         <div className="relative">
                             <button 
                                 onClick={() => setShowOptions(!showOptions)}
-                                className="p-2 rounded-full text-[var(--foreground)] hover:text-[var(--brand-pink)] transition-colors active:scale-90 flex items-center justify-center"
+                                className="p-2 rounded-full text-[var(--foreground)] hover:text-[var(--brand-pink)] transition-colors active:scale-90 flex items-center justify-center cursor-pointer"
                                 aria-label="Opciones de publicación"
                             >
                                 <MoreVertical className="w-5 h-5" />
@@ -904,23 +909,60 @@ export default function PostDetailPage() {
                                             initial={{ opacity: 0, scale: 0.95, y: -10 }}
                                             animate={{ opacity: 1, scale: 1, y: 0 }}
                                             exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                                            className="absolute right-0 mt-2 w-48 bg-[var(--card-bg)] rounded-2xl shadow-xl border border-[var(--border-color)] py-2 z-50 overflow-hidden"
+                                            className="absolute right-0 mt-2 w-52 bg-[var(--card-bg)] rounded-2xl shadow-xl border border-[var(--border-color)] py-1.5 z-50 overflow-hidden"
                                         >
-                                            <button
-                                                onClick={handleEditPost}
-                                                className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--background-secondary)] transition-colors"
-                                            >
-                                                <Edit2 className="w-4 h-4" />
-                                                Editar publicación
-                                            </button>
-                                            <button
-                                                onClick={handleDeletePost}
-                                                disabled={deleting}
-                                                className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
-                                            >
-                                                <Trash2 className="w-4 h-4" />
-                                                {deleting ? 'Borrando...' : 'Borrar publicación'}
-                                            </button>
+                                            {user.id === post.user_id ? (
+                                                <>
+                                                    <button
+                                                        onClick={handleEditPost}
+                                                        className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--background-secondary)] transition-colors cursor-pointer"
+                                                    >
+                                                        <Edit2 className="w-4 h-4" />
+                                                        Editar publicación
+                                                    </button>
+                                                    <button
+                                                        onClick={handleDeletePost}
+                                                        disabled={deleting}
+                                                        className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50 cursor-pointer"
+                                                    >
+                                                        <Trash2 className="w-4 h-4" />
+                                                        {deleting ? 'Borrando...' : 'Borrar publicación'}
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setShowOptions(false);
+                                                            setShowReportModal(true);
+                                                        }}
+                                                        className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--background-secondary)] transition-colors cursor-pointer"
+                                                    >
+                                                        <Flag className="w-4 h-4 text-[var(--brand-pink)]" />
+                                                        Reportar publicación
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={async () => {
+                                                            setShowOptions(false);
+                                                            try { haptics.warning(); } catch {}
+                                                            await blockUser({
+                                                                id: post.user_id,
+                                                                username: author.username || 'usuario',
+                                                                name: author.full_name || author.username || 'Usuario',
+                                                                avatar: author.avatar_url || null,
+                                                            });
+                                                            toast.success(`Has bloqueado a @${author.username || 'usuario'}`);
+                                                            handleBack();
+                                                        }}
+                                                        className="w-full px-4 py-3 flex items-center gap-3 text-sm font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer"
+                                                    >
+                                                        <Ban className="w-4 h-4" />
+                                                        Bloquear a @{author.username || 'usuario'}
+                                                    </button>
+                                                </>
+                                            )}
                                         </motion.div>
                                     </>
                                 )}
@@ -1553,6 +1595,16 @@ export default function PostDetailPage() {
                     authorAvatarUrl={author.avatar_url}
                 />
             )}
+
+            <ReportModal
+                isOpen={showReportModal}
+                onClose={() => setShowReportModal(false)}
+                targetType="post"
+                targetId={post.id}
+                reportedUserId={post.user_id}
+                reportedUsername={author.username}
+                onReported={handleBack}
+            />
         </motion.div>
     );
 }

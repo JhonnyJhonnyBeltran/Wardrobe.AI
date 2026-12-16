@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { UserProfile, SubscriptionTier, UserPreferences } from '@/types';
 import { supabase } from '@/lib/supabase/client';
 import { clearNativeOfflineVault } from '@/lib/offline/syncOfflineVault';
+import { useModerationStore } from '@/store/moderationStore';
 import { User as SupabaseUser, Session } from '@supabase/supabase-js';
 import { useLanguageStore } from './languageStore';
 
@@ -344,6 +345,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         };
       });
 
+      useModerationStore.getState().hydrateModeration(session.user.id);
       if (needsProfileFetch) {
         await fetchUserProfile(session.user);
       }
@@ -361,6 +363,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         userIdRef.current = null;
         setUser(null);
         setPreferences({});
+        useModerationStore.getState().resetModeration();
         if (typeof window !== 'undefined') localStorage.removeItem('wardrobe_user_profile');
         clearNativeOfflineVault().catch(() => {});
         router.refresh();

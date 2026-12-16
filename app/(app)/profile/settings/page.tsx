@@ -13,6 +13,9 @@ import { useAuth } from '@/lib/hooks/useAuth';
 import { supabase } from '@/lib/supabase/client';
 import { clearNativeOfflineVault } from '@/lib/offline/syncOfflineVault';
 import { useTourStore } from '@/store/tourStore';
+import { useModerationStore } from '@/store/moderationStore';
+import { restoreKlozetPurchases } from '@/lib/revenuecat/client';
+import Avatar from '@/components/Avatar';
 import { Card, Button } from '@/components';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -35,6 +38,8 @@ import {
     HelpCircle,
     LayoutGrid,
     Crown,
+    Ban,
+    RotateCcw,
     Calendar,
     ExternalLink,
     X,
@@ -61,7 +66,7 @@ import { useRealtimeStore } from '@/store/realtimeStore';
 import { useUiStore } from '@/store/uiStore';
 
 export default function SettingsPage() {
-    const { user, setUser, isPremium } = useUser();
+    const { user, setUser, isPremium, refreshProfile } = useUser();
     const { signOut } = useAuth();
     const router = useRouter();
     const { theme, themePreference, setTheme } = useTheme();
@@ -77,6 +82,27 @@ export default function SettingsPage() {
     const { language, setLanguage } = useLanguageStore();
     const { t, tr, localeTag } = useTranslation();
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [restoringPurchases, setRestoringPurchases] = useState(false);
+    const blockedUsers = useModerationStore((s) => s.blockedUsers);
+    const unblockUser = useModerationStore((s) => s.unblockUser);
+
+    const handleRestorePurchases = async () => {
+        if (restoringPurchases) return;
+        setRestoringPurchases(true);
+        try {
+            const restored = await restoreKlozetPurchases(user?.id);
+            if (restored) {
+                await refreshProfile();
+                toast.success(tr('¡Suscripción Klozet Pro restaurada!'));
+            } else {
+                toast.info(tr('No encontramos compras activas asociadas a tu cuenta.'));
+            }
+        } catch (err: any) {
+            toast.error(err?.message || tr('No se pudieron restaurar las compras.'));
+        } finally {
+            setRestoringPurchases(false);
+        }
+    };
     const [showFeedbackModal, setShowFeedbackModal] = useState(false);
     const [showCancelModal, setShowCancelModal] = useState(false);
     const [legalModal, setLegalModal] = useState<LegalDocumentType>(null);
@@ -504,6 +530,21 @@ export default function SettingsPage() {
                                 </button>
                             </div>
                         )}
+
+                        {/* Restore Purchases (Apple Guideline 3.1.1) */}
+                        {!isPermanentPro && (
+                            <div className="mt-3 pt-3 border-t border-[var(--border-color)]/60 flex justify-end">
+                                <button
+                                    type="button"
+                                    onClick={handleRestorePurchases}
+                                    disabled={restoringPurchases}
+                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--foreground-secondary)] hover:text-[var(--brand-pink)] transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                    <RotateCcw className={`w-3.5 h-3.5 ${restoringPurchases ? 'animate-spin' : ''}`} />
+                                    <span>{restoringPurchases ? tr('Restaurando...') : tr('Restaurar compras')}</span>
+                                </button>
+                            </div>
+                        )}
                     </Card>
 
                     <Link href="/profile/settings/personal">
@@ -756,6 +797,53 @@ export default function SettingsPage() {
                                 </div>
                             </label>
                         </div>
+                    </Card>
+                </motion.div>
+
+                {/* USUARIOS BLOQUEADOS */}
+                <motion.div variants={itemVariants} className="mb-6">
+                    <h2 className="text-sm font-semibold text-[var(--foreground-secondary)] uppercase tracking-wider mb-4">
+                        {tr('Usuarios bloqueados')}
+                    </h2>
+                    <Card className="overflow-hidden">
+                        {blockedUsers.length === 0 ? (
+                            <div className="p-5 flex items-center gap-3 text-[var(--foreground-tertiary)]">
+                                <div className="w-10 h-10 rounded-xl bg-[var(--background-secondary)] flex items-center justify-center shrink-0">
+                                    <Ban className="w-4 h-4" />
+                                </div>
+                                <p className="text-sm">{tr('No tienes usuarios bloqueados.')}</p>
+                            </div>
+                        ) : (
+                            <div className="divide-y divide-[var(--border-color)]">
+                                {blockedUsers.map((blocked) => (
+                                    <div key={blocked.id} className="flex items-center justify-between gap-3 p-4">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <Avatar src={blocked.avatar || null} alt={blocked.username} size="sm" />
+                                            <div className="min-w-0">
+                                                <div className="text-sm font-semibold text-[var(--foreground)] truncate">
+                                                    @{blocked.username}
+                                                </div>
+                                                {blocked.name && blocked.name !== blocked.username && (
+                                                    <div className="text-xs text-[var(--foreground-tertiary)] truncate">
+                                                        {blocked.name}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={async () => {
+                                                await unblockUser(blocked.id);
+                                                toast.success(tr('Usuario desbloqueado'));
+                                            }}
+                                            className="px-3.5 py-1.5 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--brand-pink)] hover:text-white border border-[var(--border-color)] text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer shrink-0 active:scale-95"
+                                        >
+                                            {tr('Desbloquear')}
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </Card>
                 </motion.div>
 

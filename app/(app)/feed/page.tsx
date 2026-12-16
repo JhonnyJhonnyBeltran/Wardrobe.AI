@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 
 import { useUser } from '@/store/userStore';
+import { useModerationStore } from '@/store/moderationStore';
 import { useFeedStore } from '@/store/feedStore';
 import { getFollowing, getBlockedUserIds } from '@/lib/services/followService';
 import { likeManager } from '@/lib/services/likeManager';
@@ -23,6 +24,8 @@ export default function FeedPage() {
   const [loadError, setLoadError] = useState(false);
   const [isOnlySuggested, setIsOnlySuggested] = useState(false);
   const { user, isPremium } = useUser();
+  const hiddenPostIds = useModerationStore((s) => s.hiddenPostIds);
+  const blockedUsers = useModerationStore((s) => s.blockedUsers);
   const router = useRouter();
 
   const pageRef = useRef(0);
@@ -355,16 +358,28 @@ export default function FeedPage() {
     return () => observer.disconnect();
   }, [loadMorePosts, hasMore, loadingMore, loading, loadError]);
 
+  // Filter out reported/hidden posts and posts from blocked users immediately
+  const visiblePosts = useMemo(() => {
+    const blockedSet = new Set(blockedUsers.map((u) => u.id));
+    const hiddenSet = new Set(hiddenPostIds);
+    return posts.filter((post) => {
+      if (hiddenSet.has(post.id)) return false;
+      const authorId = post.user_id || post.author?.id;
+      if (authorId && blockedSet.has(authorId)) return false;
+      return true;
+    });
+  }, [posts, hiddenPostIds, blockedUsers]);
+
   // Memoized 2-column distribution for stutter-free mobile scrolling
   const { col1, col2 } = useMemo(() => {
     const c1: { post: any; index: number }[] = [];
     const c2: { post: any; index: number }[] = [];
-    posts.forEach((post, i) => {
+    visiblePosts.forEach((post, i) => {
       if (i % 2 === 0) c1.push({ post, index: i });
       else c2.push({ post, index: i });
     });
     return { col1: c1, col2: c2 };
-  }, [posts]);
+  }, [visiblePosts]);
 
   return (
     <div className="min-h-screen bg-[var(--background)] pb-24 md:pb-8 pt-safe md:pt-0">
@@ -442,7 +457,7 @@ export default function FeedPage() {
 
               {/* Desktop Masonry Grid */}
               <div className="hidden md:block masonry-grid">
-                {posts.map((post, index) => (
+                {visiblePosts.map((post, index) => (
                   <Fragment key={post.id}>
                     <div className="break-inside-avoid mb-6">
                       <PostCard post={post} />

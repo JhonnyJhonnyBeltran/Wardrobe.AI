@@ -685,7 +685,8 @@ export async function restoreKlozetPurchases(appUserId?: string): Promise<boolea
       if (!nativeConfigured) return false;
       const { Purchases } = await import('@revenuecat/purchases-capacitor');
       const { customerInfo } = await Purchases.restorePurchases();
-      const entitlement = customerInfo?.entitlements?.active?.[REVENUECAT_ENTITLEMENT_ID];
+      const activeEntitlements = customerInfo?.entitlements?.active || {};
+      const entitlement = activeEntitlements[REVENUECAT_ENTITLEMENT_ID] || Object.values(activeEntitlements)[0];
       const active = typeof entitlement !== 'undefined';
 
       if (active) {
@@ -693,6 +694,7 @@ export async function restoreKlozetPurchases(appUserId?: string): Promise<boolea
         await syncRevenueCatEntitlementToBackend({
           source: 'native',
           isTestStorePurchase: apiKey.startsWith('test_') || Boolean(entitlement?.isSandbox),
+          hasActiveEntitlement: true,
           productIdentifier: entitlement?.productIdentifier,
         });
       }

@@ -7,6 +7,10 @@
 
 import { motion, AnimatePresence } from 'framer-motion';
 import { useUser } from '@/store/userStore';
+import { useModerationStore } from '@/store/moderationStore';
+import { ReportModal } from '@/components/Moderation/ReportModal';
+import { toast } from 'sonner';
+import { haptics } from '@/lib/haptic';
 import { useTranslation } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase/client';
 import * as followService from '@/lib/services/followService';
@@ -53,6 +57,10 @@ export default function PublicProfilePage() {
   const profileId = params.id as string;
 
   const [activeTab, setActiveTab] = useState<TabType>('posts');
+  const [showReportModal, setShowReportModal] = useState(false);
+  const blockedUsers = useModerationStore((s) => s.blockedUsers);
+  const blockUser = useModerationStore((s) => s.blockUser);
+  const unblockUser = useModerationStore((s) => s.unblockUser);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [followStatus, setFollowStatus] = useState<'none' | 'pending' | 'accepted'>('none');
@@ -477,35 +485,88 @@ export default function PublicProfilePage() {
               </p>
             )}
             
-            {/* Action Buttons - Similar to Edit Profile button style */}
+            {/* Action Buttons - Follow + Report + Block */}
             <div className="flex flex-wrap gap-2 mt-4">
-              {followStatus === 'none' ? (
+              {blockedUsers.some((u) => u.id === profile.id) ? (
                 <button
-                  onClick={handleFollow}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[var(--brand-pink)] text-white font-semibold text-sm hover:opacity-90 transition-opacity"
+                  type="button"
+                  onClick={async () => {
+                    try { haptics.tap(); } catch {}
+                    await unblockUser(profile.id);
+                    toast.success(`Has desbloqueado a @${profile.username}`);
+                  }}
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[var(--background-secondary)] border border-[var(--border-color)] text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
                 >
-                  <UserPlus className="w-4 h-4" />
-                  Seguir
-                </button>
-              ) : followStatus === 'pending' ? (
-                <button
-                  onClick={handleUnfollow}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[var(--background-secondary)] border border-[var(--border-color)] text-sm font-medium text-[var(--foreground)] hover:bg-[var(--card-hover)] transition-colors"
-                >
-                  <Clock className="w-4 h-4" />
-                  Pendiente
+                  Desbloquear usuario
                 </button>
               ) : (
-                <button
-                  onClick={handleUnfollow}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[var(--background-secondary)] border border-[var(--border-color)] text-sm font-medium text-[var(--foreground)] hover:bg-[var(--card-hover)] transition-colors"
-                >
-                  Siguiendo
-                </button>
+                <>
+                  {followStatus === 'none' ? (
+                    <button
+                      onClick={handleFollow}
+                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[var(--brand-pink)] text-white font-semibold text-sm hover:opacity-90 transition-opacity cursor-pointer"
+                    >
+                      <UserPlus className="w-4 h-4" />
+                      Seguir
+                    </button>
+                  ) : followStatus === 'pending' ? (
+                    <button
+                      onClick={handleUnfollow}
+                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[var(--background-secondary)] border border-[var(--border-color)] text-sm font-medium text-[var(--foreground)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
+                    >
+                      <Clock className="w-4 h-4" />
+                      Pendiente
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleUnfollow}
+                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[var(--background-secondary)] border border-[var(--border-color)] text-sm font-medium text-[var(--foreground)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
+                    >
+                      Siguiendo
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowReportModal(true)}
+                    title="Reportar usuario"
+                    aria-label="Reportar usuario"
+                    className="px-3 py-2 rounded-lg bg-[var(--background-secondary)] border border-[var(--border-color)] text-[var(--foreground-secondary)] hover:text-[var(--brand-pink)] transition-colors cursor-pointer"
+                  >
+                    <Flag className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try { haptics.warning(); } catch {}
+                      await blockUser({
+                        id: profile.id,
+                        username: profile.username || 'usuario',
+                        name: profile.full_name || profile.username || 'Usuario',
+                        avatar: profile.avatar_url || null,
+                      });
+                      setFollowStatus('none');
+                      toast.success(`Has bloqueado a @${profile.username || 'usuario'}`);
+                    }}
+                    title="Bloquear usuario"
+                    aria-label="Bloquear usuario"
+                    className="px-3 py-2 rounded-lg bg-[var(--background-secondary)] border border-[var(--border-color)] text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer"
+                  >
+                    <Ban className="w-4 h-4" />
+                  </button>
+                </>
               )}
             </div>
           </div>
         </div>
+
+        <ReportModal
+          isOpen={showReportModal}
+          onClose={() => setShowReportModal(false)}
+          targetType="user"
+          targetId={profile.id}
+          reportedUserId={profile.id}
+          reportedUsername={profile.username}
+        />
 
         {/* Tabs - Exact Style */}
         <div className="sticky top-14 z-20 bg-[var(--background)]">
@@ -533,7 +594,17 @@ export default function PublicProfilePage() {
 
         {/* Content Grid - Exact Style */}
         <div className="min-h-[40vh] relative z-0 hover:z-40">
-          {profile.is_private && !isFollowedByMe ? (
+          {blockedUsers.some((u) => u.id === profile.id) ? (
+            <div className="flex flex-col items-center justify-center pt-16 text-center px-4">
+              <div className="w-20 h-20 bg-[var(--background-secondary)] rounded-full flex items-center justify-center mb-5">
+                <Ban className="w-9 h-9 text-red-500" />
+              </div>
+              <h3 className="text-lg font-bold mb-1.5">Usuario bloqueado</h3>
+              <p className="text-sm text-[var(--foreground-secondary)] max-w-xs">
+                No verás publicaciones ni actividad de @{profile.username}.
+              </p>
+            </div>
+          ) : profile.is_private && !isFollowedByMe ? (
             <div className="flex flex-col items-center justify-center pt-16 text-center px-4">
               <div className="w-20 h-20 bg-[var(--background-secondary)] rounded-full flex items-center justify-center mb-6">
                 <Lock className="w-10 h-10 text-[var(--foreground-secondary)]" />

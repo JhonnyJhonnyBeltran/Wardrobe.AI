@@ -665,3 +665,75 @@ export async function sendLegalUpdateEmail(params: {
     return false;
   }
 }
+
+export interface ContentReportEmailParams {
+  reporterId: string;
+  reporterEmail?: string;
+  reporterUsername?: string;
+  targetType: 'post' | 'comment' | 'user';
+  targetId: string;
+  reportedUserId?: string;
+  reportedUsername?: string;
+  reason: string;
+  details?: string;
+}
+
+/**
+ * Sends a moderation report notification directly to klozet.enterprise@gmail.com (ADMIN_EMAIL).
+ */
+export async function sendContentReportEmail(params: ContentReportEmailParams): Promise<boolean> {
+  const transporter = createTransporter();
+  const targetUrl =
+    params.targetType === 'post'
+      ? `${SITE_URL}/post/${params.targetId}`
+      : params.targetType === 'user'
+      ? `${SITE_URL}/profile/${params.reportedUsername || params.targetId}`
+      : `${SITE_URL}/feed`;
+
+  const content = `
+    <h1 class="greeting">Nuevo reporte de contenido</h1>
+    <p>Un usuario ha reportado contenido en Klozet que requiere revisión.</p>
+
+    <div class="info-box">
+      <div class="info-row"><span class="info-label">Tipo</span><span class="info-value">${escapeHtml(params.targetType)}</span></div>
+      <div class="info-row"><span class="info-label">Motivo</span><span class="info-value">${escapeHtml(params.reason)}</span></div>
+      <div class="info-row"><span class="info-label">ID contenido</span><span class="info-value">${escapeHtml(params.targetId)}</span></div>
+      <div class="info-row"><span class="info-label">Usuario reportado</span><span class="info-value">${escapeHtml(params.reportedUsername ? '@' + params.reportedUsername : (params.reportedUserId || 'N/A'))}</span></div>
+      <div class="info-row"><span class="info-label">Reportado por</span><span class="info-value">${escapeHtml(params.reporterUsername ? '@' + params.reporterUsername : params.reporterEmail || params.reporterId)}</span></div>
+    </div>
+
+    ${
+      params.details
+        ? `<div class="info-box"><p style="margin:0; font-size:14px; color:#27272a;"><strong>Detalles adicionales:</strong><br/>${escapeHtml(params.details)}</p></div>`
+        : ''
+    }
+
+    <div style="text-align: center; margin: 24px 0 8px 0;">
+      <a href="${targetUrl}" class="cta-button">
+        Ver en Klozet
+      </a>
+    </div>
+  `;
+
+  const html = wrapEmailTemplate(content, `Reporte en Klozet: ${params.reason}`);
+
+  if (!transporter) {
+    console.warn('[EmailService] Content report logged (SMTP/Gmail transporter not configured):', params);
+    return true;
+  }
+
+  try {
+    await transporter.sendMail({
+      from: `"Klozet Moderación" <${ADMIN_EMAIL}>`,
+      to: ADMIN_EMAIL,
+      replyTo: params.reporterEmail || ADMIN_EMAIL,
+      subject: `[Reporte Klozet] ${params.reason} (${params.targetType})`,
+      text: `Nuevo reporte en Klozet\n\nTipo: ${params.targetType}\nMotivo: ${params.reason}\nID: ${params.targetId}\nUsuario reportado: ${params.reportedUsername || params.reportedUserId || 'N/A'}\nReportado por: ${params.reporterUsername || params.reporterEmail || params.reporterId}\nDetalles: ${params.details || 'Sin detalles'}\nEnlace: ${targetUrl}`,
+      html,
+    });
+    return true;
+  } catch (err) {
+    console.error('[EmailService] Error sending content report email:', err);
+    return false;
+  }
+}
