@@ -279,9 +279,7 @@ export async function POST(req: NextRequest) {
       console.error('[UserDelete] Auth user deletion FAILED (missing SUPABASE_SERVICE_ROLE_KEY and rpc delete_own_account failed):', authErrorMsg);
       return NextResponse.json(
         {
-          error:
-            'No se pudo eliminar definitivamente el usuario de autenticación. Configura SUPABASE_SERVICE_ROLE_KEY o aplica la función SQL delete_own_account.',
-          details: authErrorMsg,
+          error: 'No se pudo completar la eliminación de tu cuenta en este momento. Inténtalo de nuevo.',
           deletedAuth: false,
         },
         { status: 500 }
