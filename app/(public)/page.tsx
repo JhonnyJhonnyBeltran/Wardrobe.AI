@@ -20,27 +20,22 @@ import { LANDING_TRANSLATIONS } from '@/lib/i18n/landingTranslations';
 import { Capacitor } from '@capacitor/core';
 import IosNativeLanding from '@/components/native/IosNativeLanding';
 
+function detectMobileOrNative(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (Capacitor.isNativePlatform()) return true;
+    if ((window.navigator as any).standalone === true) return true;
+    return window.innerWidth < 768;
+  } catch {
+    return false;
+  }
+}
+
 export default function LandingPage() {
   const router = useRouter();
   const { user } = useUser();
-  const { language, setLanguage, initLanguage } = useLanguageStore();
-  const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
-  const [currentFrame, setCurrentFrame] = useState(0);
-  const [isMobileOrIos, setIsMobileOrIos] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      const ua = navigator.userAgent || '';
-      const isIosDevice = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      const isCapacitor = (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') ||
-                          (window as any).Capacitor?.platform === 'ios' ||
-                          (window as any).Capacitor !== undefined;
-      const isMobileScreen = window.innerWidth < 768;
-      const isStandalone = (window.navigator as any).standalone === true;
-      return isIosDevice || isCapacitor || isMobileScreen || isStandalone;
-    } catch {
-      return false;
-    }
-  });
+  const { initLanguage } = useLanguageStore();
+  const [isMobileOrNative, setIsMobileOrNative] = useState<boolean>(detectMobileOrNative);
 
   // If already logged in, redirect straight to closet (never stay on landing)
   useEffect(() => {
@@ -51,20 +46,10 @@ export default function LandingPage() {
 
   useEffect(() => {
     initLanguage();
-    try {
-      if (typeof window !== 'undefined') {
-        const ua = navigator.userAgent || '';
-        const isIosDevice = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        const isCapacitor = (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') ||
-                            (window as any).Capacitor?.platform === 'ios' ||
-                            (window as any).Capacitor !== undefined;
-        const isMobileScreen = window.innerWidth < 768;
-        const isStandalone = (window.navigator as any).standalone === true;
-        if (isIosDevice || isCapacitor || isMobileScreen || isStandalone) {
-          setIsMobileOrIos(true);
-        }
-      }
-    } catch {}
+    const handleResize = () => setIsMobileOrNative(detectMobileOrNative());
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
   }, [initLanguage]);
 
   // Logged-in users should never see the landing
@@ -72,10 +57,19 @@ export default function LandingPage() {
     return null;
   }
 
-  // On any mobile screen or native iOS shell, always render pure horizontal carousel
-  if (isMobileOrIos) {
+  // Separate Mobile/Native Landing vs Desktop Web Scroll Landing
+  if (isMobileOrNative) {
     return <IosNativeLanding />;
   }
+
+  return <DesktopWebLanding />;
+}
+
+function DesktopWebLanding() {
+  const { user } = useUser();
+  const { language, setLanguage } = useLanguageStore();
+  const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+  const [currentFrame, setCurrentFrame] = useState(0);
 
   const t = LANDING_TRANSLATIONS[language] || LANDING_TRANSLATIONS.es;
   const totalFrames = 5;
@@ -199,14 +193,14 @@ export default function LandingPage() {
       style={{ colorScheme: 'light', backgroundColor: '#ffffff', color: '#09090b' }}
       className="h-[100dvh] min-h-[100dvh] w-screen overflow-hidden bg-white text-zinc-900 selection:bg-[var(--brand-pink,#FF66C4)] selection:text-white flex flex-col justify-between fixed inset-0 select-none antialiased"
     >
-      {/* 1. TOP BAR WITH LOGO AND AUTH BUTTONS (With iOS safe area protection) */}
+      {/* 1. TOP BAR WITH LOGO AND AUTH BUTTONS (Desktop Web Header) */}
       <header 
         style={{
-          paddingTop: 'max(3.25rem, calc(env(safe-area-inset-top, 44px) + 0.5rem))',
-          paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',
-          paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))',
+          paddingTop: 'max(1.25rem, env(safe-area-inset-top, 0px))',
+          paddingLeft: 'max(1.5rem, env(safe-area-inset-left, 0px))',
+          paddingRight: 'max(1.5rem, env(safe-area-inset-right, 0px))',
         }}
-        className="fixed top-0 left-0 right-0 z-50 px-4 sm:px-8 py-3 sm:py-5 flex items-center justify-between pointer-events-none"
+        className="fixed top-0 left-0 right-0 z-50 px-6 sm:px-10 py-4 flex items-center justify-between pointer-events-none"
       >
         {/* Left: Brand Logo (Se oculta en el último frame junto a los botones) */}
         <div className={`pointer-events-auto flex items-center gap-2 transition-opacity duration-300 ${currentFrame === 4 ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
