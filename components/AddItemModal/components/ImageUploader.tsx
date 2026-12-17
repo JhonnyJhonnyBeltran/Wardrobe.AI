@@ -13,9 +13,9 @@
 import React, { memo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Upload, Trash2 } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
 import CameraModal from '@/components/CameraModal';
 import { useTranslation } from '@/lib/i18n';
+import { pickNativeGarmentPhotos } from '@/lib/nativePhotoPicker';
 import type { ImageUploaderProps } from '../types';
 
 /**
@@ -97,67 +97,25 @@ export const ImageUploader = memo(function ImageUploader({
         }
     };
 
-    const dataUrlToFile = (dataUrl: string, index: number): File => {
-        const parts = dataUrl.split(',');
-        const mimeMatch = parts[0]?.match(/:(.*?);/);
-        const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-        const bstr = atob(parts[1] || '');
-        const u8arr = new Uint8Array(bstr.length);
-        for (let i = 0; i < bstr.length; i++) {
-            u8arr[i] = bstr.charCodeAt(i);
-        }
-        return new File([u8arr], `photo-${Date.now()}-${index}.jpg`, { type: mime });
-    };
-
     const openNativePicker = async () => {
         if (isProcessing) return;
 
-        // On native iOS, present Apple's real UIAlertController(.actionSheet):
-        // - "Take Photo" opens our custom floating CameraModal directly.
-        // - "Photo Library" opens Apple's native PHPickerViewController directly (no double sheet).
-        if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
-            const bridge = (window as any)?.Capacitor?.Plugins?.KlozetWidgetBridge;
-            if (bridge && typeof bridge.presentPhotoSourceSheet === 'function') {
-                const labels =
-                    language === 'en'
-                        ? { libraryLabel: 'Photo Library', cameraLabel: 'Take Photo', cancelLabel: 'Cancel', limit: 20 }
-                        : language === 'fr'
-                          ? { libraryLabel: 'Photothèque', cameraLabel: 'Prendre une photo', cancelLabel: 'Annuler', limit: 20 }
-                          : language === 'de'
-                            ? { libraryLabel: 'Fotomediathek', cameraLabel: 'Foto aufnehmen', cancelLabel: 'Abbrechen', limit: 20 }
-                            : language === 'it'
-                              ? { libraryLabel: 'Libreria foto', cameraLabel: 'Scatta foto', cancelLabel: 'Annulla', limit: 20 }
-                              : language === 'pt'
-                                ? { libraryLabel: 'Fototeca', cameraLabel: 'Tirar foto', cancelLabel: 'Cancelar', limit: 20 }
-                                : { libraryLabel: 'Fototeca', cameraLabel: 'Hacer foto', cancelLabel: 'Cancelar', limit: 20 };
-                try {
-                    const res = await bridge.presentPhotoSourceSheet(labels);
-                    if (res?.choice === 'camera') {
-                        setShowCamera(true);
-                        return;
-                    }
-                    if (res?.choice === 'library_files' && Array.isArray(res.images) && res.images.length > 0) {
-                        const dt = new DataTransfer();
-                        res.images.forEach((dataUrl: string, idx: number) => {
-                            if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
-                                dt.items.add(dataUrlToFile(dataUrl, idx));
-                            }
-                        });
-                        if (dt.files.length > 0 && galleryInputRef.current) {
-                            galleryInputRef.current.files = dt.files;
-                            onImageUpload({ target: galleryInputRef.current } as any);
-                        }
-                        return;
-                    }
-                    if (res?.choice === 'library') {
-                        triggerFileInput();
-                        return;
-                    }
-                    return; // canceled
-                } catch {
-                    // Fallback to standard file picker if plugin call fails
-                }
+        const result = await pickNativeGarmentPhotos({ limit: 20, language });
+        if (result.choice === 'camera') {
+            setShowCamera(true);
+            return;
+        }
+        if (result.choice === 'files' && result.files.length > 0) {
+            const dt = new DataTransfer();
+            result.files.forEach((f) => dt.items.add(f));
+            if (dt.files.length > 0 && galleryInputRef.current) {
+                galleryInputRef.current.files = dt.files;
+                onImageUpload({ target: galleryInputRef.current } as any);
             }
+            return;
+        }
+        if (result.choice === 'cancel') {
+            return;
         }
 
         triggerFileInput();

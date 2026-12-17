@@ -18,7 +18,7 @@ import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Loader2, Check, Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import { Capacitor } from '@capacitor/core';
+import { pickNativeGarmentPhotos } from '@/lib/nativePhotoPicker';
 import { Button, AdvisorModal } from '@/components';
 import { useBodyScrollLock } from '@/lib/hooks';
 import { useUiStore } from '@/store/uiStore';
@@ -167,39 +167,13 @@ export default function AddItemModal({
         if (isSubmitting || (isBatch && batchItems.length >= 20)) return;
         const remaining = Math.max(1, 20 - (isBatch ? batchItems.length : (image ? 1 : 0)));
 
-        if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
-            const bridge = (window as any)?.Capacitor?.Plugins?.KlozetWidgetBridge;
-            if (bridge && typeof bridge.presentPhotoSourceSheet === 'function') {
-                try {
-                    const res = await bridge.presentPhotoSourceSheet({
-                        libraryLabel: 'Fototeca',
-                        cameraLabel: 'Hacer foto',
-                        cancelLabel: 'Cancelar',
-                        limit: remaining,
-                    });
-                    if (res?.choice === 'library_files' && Array.isArray(res.images) && res.images.length > 0) {
-                        const files: File[] = [];
-                        res.images.forEach((dataUrl: string, idx: number) => {
-                            if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
-                                const parts = dataUrl.split(',');
-                                const mimeMatch = parts[0]?.match(/:(.*?);/);
-                                const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-                                const bstr = atob(parts[1] || '');
-                                const u8arr = new Uint8Array(bstr.length);
-                                for (let j = 0; j < bstr.length; j++) u8arr[j] = bstr.charCodeAt(j);
-                                files.push(new File([u8arr], `photo-${Date.now()}-${idx}.jpg`, { type: mime }));
-                            }
-                        });
-                        if (files.length > 0) {
-                            appendFiles(files);
-                        }
-                        return;
-                    }
-                    if (res?.choice === 'cancel') return;
-                } catch {
-                    // Fallback to native file input
-                }
-            }
+        const result = await pickNativeGarmentPhotos({ limit: remaining });
+        if (result.choice === 'files' && result.files.length > 0) {
+            appendFiles(result.files);
+            return;
+        }
+        if (result.choice === 'cancel') {
+            return;
         }
 
         addMoreInputRef.current?.click();

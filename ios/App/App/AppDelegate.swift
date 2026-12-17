@@ -4,9 +4,6 @@ import UserNotifications
 import ImageIO
 import AuthenticationServices
 import CryptoKit
-#if canImport(PhotosUI)
-import PhotosUI
-#endif
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
@@ -27,7 +24,6 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
     ]
 
     private static let offlineQueue = DispatchQueue(label: "es.klozet.offlineVaultQueue", qos: .utility)
-    private var pendingPhotoPickerCall: CAPPluginCall?
     private var pendingAppleSignInCall: CAPPluginCall?
     private var pendingAppleRawNonce: String?
 
@@ -310,13 +306,12 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Presents Apple's real native iOS UIAlertController(.actionSheet):
-    /// - "Fototeca" opens Apple's native PHPickerViewController (multi-select up to `limit`, default 20) directly.
+    /// - "Fototeca" resolves choice="library" so JS opens official @capacitor/camera multi-select PHPicker.
     /// - "Hacer foto" resolves choice="camera" so JS opens Klozet's floating CameraModal.
     @objc func presentPhotoSourceSheet(_ call: CAPPluginCall) {
         let libraryLabel = call.getString("libraryLabel") ?? "Fototeca"
         let cameraLabel = call.getString("cameraLabel") ?? "Hacer foto"
         let cancelLabel = call.getString("cancelLabel") ?? "Cancelar"
-        let selectionLimit = max(0, call.getInt("limit") ?? 20)
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self, let vc = self.bridge?.viewController else {
@@ -326,36 +321,8 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
 
             let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
 
-            sheet.addAction(UIAlertAction(title: libraryLabel, style: .default) { [weak self] _ in
-                guard let self = self, let presenter = self.bridge?.viewController else {
-                    call.resolve(["choice": "library"])
-                    return
-                }
-                #if canImport(PhotosUI)
-                if #available(iOS 14.0, *) {
-                    var config = PHPickerConfiguration()
-                    config.filter = .images
-                    config.selectionLimit = selectionLimit
-                    if #available(iOS 15.0, *) {
-                        config.selection = .ordered
-                    }
-                    let picker = PHPickerViewController(configuration: config)
-                    picker.delegate = self
-                    self.pendingPhotoPickerCall = call
-                    presenter.present(picker, animated: true)
-                    return
-                }
-                #endif
-                if UIImagePickerController.isSourceTypeAvailable(.photoLibrary) {
-                    let picker = UIImagePickerController()
-                    picker.sourceType = .photoLibrary
-                    picker.allowsEditing = false
-                    picker.delegate = self
-                    self.pendingPhotoPickerCall = call
-                    presenter.present(picker, animated: true)
-                } else {
-                    call.resolve(["choice": "library"])
-                }
+            sheet.addAction(UIAlertAction(title: libraryLabel, style: .default) { _ in
+                call.resolve(["choice": "library"])
             })
             sheet.addAction(UIAlertAction(title: cameraLabel, style: .default) { _ in
                 call.resolve(["choice": "camera"])
@@ -376,120 +343,6 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
             }
 
             vc.present(sheet, animated: true)
-        }
-    }
-
-    fileprivate static func normalizedJpegDataUrl(from image: UIImage, maxDimension: CGFloat = 1600) -> String? {
-        let size = image.size
-        guard size.width > 0, size.height > 0 else { return nil }
-        let scale = min(1.0, maxDimension / max(size.width, size.height))
-        let targetSize = CGSize(width: round(size.width * scale), height: round(size.height * scale))
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1.0
-        let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
-        let rendered = renderer.image { _ in
-            image.draw(in: CGRect(origin: .zero, size: targetSize))
-        }
-        guard let jpegData = rendered.jpegData(compressionQuality: 0.88) else { return nil }
-        return "data:image/jpeg;base64,\(jpegData.base64EncodedString())"
-    }
-}
-
-#if canImport(PhotosUI)
-@available(iOS 14.0, *)
-extension KlozetWidgetBridge: PHPickerViewControllerDelegate {
-    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-        picker.dismiss(animated: true)
-        guard let call = pendingPhotoPickerCall else { return }
-        pendingPhotoPickerCall = nil
-
-        if results.isEmpty {
-            call.resolve(["choice": "cancel"])
-            return
-        }
-
-        let group = DispatchGroup()
-        let lock = NSLock()
-        var orderedImages = Array<String?>(repeating: nil, count: results.count)
-
-        for (index, result) in results.enumerated() {
-            let provider = result.itemProvider
-            group.enter()
-
-            if provider.canLoadObject(ofClass: UIImage.self) {
-                provider.loadObject(ofClass: UIImage.self) { object, _ in
-                    if let image = object as? UIImage,
-                       let dataUrl = Self.normalizedJpegDataUrl(from: image, maxDimension: 1400) {
-                        lock.lock()
-                        orderedImages[index] = dataUrl
-                        lock.unlock()
-                    }
-                    group.leave()
-                }
-            } else if provider.hasItemConformingToTypeIdentifier("public.image") {
-                provider.loadDataRepresentation(forTypeIdentifier: "public.image") { data, _ in
-                    if let data = data,
-                       let image = UIImage(data: data),
-                       let dataUrl = Self.normalizedJpegDataUrl(from: image, maxDimension: 1400) {
-                        lock.lock()
-                        orderedImages[index] = dataUrl
-                        lock.unlock()
-                    }
-                    group.leave()
-                }
-            } else {
-                group.leave()
-            }
-        }
-
-        group.notify(queue: .main) {
-            let finalImages = orderedImages.compactMap { $0 }
-            if finalImages.isEmpty {
-                call.resolve(["choice": "cancel"])
-            } else {
-                call.resolve([
-                    "choice": "library_files",
-                    "images": finalImages
-                ])
-            }
-        }
-    }
-}
-#endif
-
-extension KlozetWidgetBridge: UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-    public func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-        picker.dismiss(animated: true)
-        guard let call = pendingPhotoPickerCall else { return }
-        pendingPhotoPickerCall = nil
-        call.resolve(["choice": "cancel"])
-    }
-
-    public func imagePickerController(
-        _ picker: UIImagePickerController,
-        didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
-    ) {
-        picker.dismiss(animated: true)
-        guard let call = pendingPhotoPickerCall else { return }
-        pendingPhotoPickerCall = nil
-
-        guard let image = (info[.originalImage] as? UIImage) ?? (info[.editedImage] as? UIImage) else {
-            call.resolve(["choice": "cancel"])
-            return
-        }
-
-        DispatchQueue.global(qos: .userInitiated).async {
-            let dataUrl = Self.normalizedJpegDataUrl(from: image)
-            DispatchQueue.main.async {
-                if let dataUrl = dataUrl {
-                    call.resolve([
-                        "choice": "library_files",
-                        "images": [dataUrl]
-                    ])
-                } else {
-                    call.resolve(["choice": "cancel"])
-                }
-            }
         }
     }
 }
