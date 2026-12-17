@@ -62,6 +62,7 @@ export interface ImageUploaderProps {
     image: string | null;
     isProcessing: boolean;
     processingMessage: string;
+    processingProgress?: number;
     onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onCameraCapture?: (file: File) => void;
     onRemoveImage?: () => void;
@@ -99,6 +100,7 @@ export interface BatchItem {
     selectedFile?: File | null;
     isProcessing: boolean;
     processingMessage?: string;
+    progress?: number;
     formData: ItemFormData;
     error?: string | null;
 }

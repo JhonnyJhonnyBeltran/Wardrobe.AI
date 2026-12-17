@@ -70,6 +70,7 @@ export default function AddItemModal({
         buildBatchPayloads,
         isProcessing,
         processingMessage,
+        processingProgress,
         handleImageUpload,
         appendFiles,
         removeSingleImage,
@@ -90,9 +91,6 @@ export default function AddItemModal({
 
     // Advisor modal state (kept here as it's UI-specific)
     const [showAdvisor, setShowAdvisor] = React.useState(false);
-
-    // Cancel confirmation state
-    const [showCancelConfirm, setShowCancelConfirm] = React.useState(false);
 
     // Native hidden input for adding more photos
     const addMoreInputRef = React.useRef<HTMLInputElement>(null);
@@ -298,18 +296,117 @@ export default function AddItemModal({
     };
 
     const handleHeaderCloseClick = () => {
-        if (!isEditing && isProcessing) {
-            saveToPending();
-            onClose();
-            toast('Procesando en segundo plano');
-            return;
-        }
         if (!isEditing && (isBatch || image || formData.name.trim() !== '')) {
-            setShowCancelConfirm(true);
-        } else {
-            onClose();
+            saveToPending();
         }
+        onClose();
     };
+
+    // Desktop Clipboard Paste (Ctrl+V / Cmd+V): paste copied images or image URLs directly without downloading
+    useEffect(() => {
+        if (!isOpen || isEditing) return;
+
+        const dataUrlToFile = (dataUrl: string, namePrefix = 'pasted'): File => {
+            const parts = dataUrl.split(',');
+            const mimeMatch = parts[0]?.match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+            const ext = mime.split('/')[1]?.split('+')[0] || 'png';
+            const bstr = atob(parts[1] || '');
+            const u8arr = new Uint8Array(bstr.length);
+            for (let i = 0; i < bstr.length; i++) u8arr[i] = bstr.charCodeAt(i);
+            return new File([u8arr], `${namePrefix}-${Date.now()}.${ext}`, { type: mime });
+        };
+
+        const deliverPastedFiles = (files: File[]) => {
+            if (files.length === 0) return;
+            if (isBatch || image) {
+                appendFiles(files);
+            } else {
+                const dt = new DataTransfer();
+                files.forEach((f) => dt.items.add(f));
+                handleImageUpload({ target: { files: dt.files, value: '' } } as unknown as React.ChangeEvent<HTMLInputElement>);
+            }
+            toast.success(files.length > 1 ? `${files.length} imágenes pegadas` : 'Imagen pegada');
+        };
+
+        const fetchRemoteImageAsFile = async (imgUrl: string): Promise<File | null> => {
+            try {
+                const res = await fetch('/api/proxy-image', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: imgUrl }),
+                });
+                if (!res.ok) return null;
+                const data = await res.json();
+                if (data?.success && typeof data.dataUrl === 'string') {
+                    return dataUrlToFile(data.dataUrl, 'pasted-url');
+                }
+            } catch {
+                // Ignore proxy fetch failure
+            }
+            return null;
+        };
+
+        const handlePaste = async (e: ClipboardEvent) => {
+            const cd = e.clipboardData;
+            if (!cd) return;
+
+            // 1. Direct image bitmap / file from clipboard (Right-click "Copy image" or Screenshot)
+            const pastedFiles: File[] = [];
+            for (let i = 0; i < cd.items.length; i++) {
+                const item = cd.items[i];
+                if (item.kind === 'file' && item.type.startsWith('image/')) {
+                    const file = item.getAsFile();
+                    if (file) pastedFiles.push(file);
+                }
+            }
+            if (pastedFiles.length > 0) {
+                e.preventDefault();
+                deliverPastedFiles(pastedFiles);
+                return;
+            }
+
+            // Skip HTML/text URL extraction if user is typing/pasting text inside an input field
+            const activeTag = (document.activeElement?.tagName || '').toLowerCase();
+            const isTypingField = activeTag === 'input' || activeTag === 'textarea' || (document.activeElement as HTMLElement)?.isContentEditable;
+            if (isTypingField) return;
+
+            // 2. HTML clipboard containing <img src="https://...">
+            const html = cd.getData('text/html');
+            if (html) {
+                const imgMatch = html.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i);
+                if (imgMatch?.[1]) {
+                    e.preventDefault();
+                    const loadingId = toast.loading('Importando imagen pegada...');
+                    const file = await fetchRemoteImageAsFile(imgMatch[1].replace(/&amp;/g, '&'));
+                    toast.dismiss(loadingId);
+                    if (file) {
+                        deliverPastedFiles([file]);
+                    } else {
+                        toast.error('No se pudo leer la imagen del portapapeles');
+                    }
+                    return;
+                }
+            }
+
+            // 3. Plain text direct image URL
+            const text = cd.getData('text/plain')?.trim();
+            if (text && /^https?:\/\/.+\.(jpe?g|png|webp|avif|gif)(\?.*)?$/i.test(text)) {
+                e.preventDefault();
+                const loadingId = toast.loading('Importando imagen pegada...');
+                const file = await fetchRemoteImageAsFile(text);
+                toast.dismiss(loadingId);
+                if (file) {
+                    deliverPastedFiles([file]);
+                } else {
+                    toast.error('No se pudo descargar la imagen del enlace');
+                }
+            }
+        };
+
+        window.addEventListener('paste', handlePaste);
+        return () => window.removeEventListener('paste', handlePaste);
+    }, [isOpen, isEditing, isBatch, image, appendFiles, handleImageUpload]);
 
     const handleAdvisorConfirm = () => {
         setShowAdvisor(false);
@@ -453,6 +550,7 @@ export default function AddItemModal({
                                                 image={image}
                                                 isProcessing={isProcessing}
                                                 processingMessage={processingMessage}
+                                                processingProgress={processingProgress}
                                                 onImageUpload={handleImageUpload}
                                                 onCameraCapture={(file) => appendFiles([file])}
                                                 onRemoveImage={image ? removeSingleImage : undefined}
@@ -690,69 +788,6 @@ export default function AddItemModal({
                             </div>
                         </motion.div>
                     </motion.div>
-                )}
-            </AnimatePresence>
-
-            {/* Cancel Confirmation Modal */}
-            <AnimatePresence>
-                {showCancelConfirm && (
-                    <div className="fixed inset-0 z-[10005] flex items-center justify-center p-4">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-                            onClick={() => setShowCancelConfirm(false)}
-                        />
-                        <motion.div
-                            initial={{ scale: 0.95, opacity: 0, y: 10 }}
-                            animate={{ scale: 1, opacity: 1, y: 0 }}
-                            exit={{ scale: 0.95, opacity: 0, y: 10 }}
-                            className="relative w-full max-w-sm bg-[var(--card-bg)] rounded-3xl p-6 border border-[var(--border-color)] shadow-2xl z-10 text-center space-y-4"
-                        >
-                            <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center mx-auto">
-                                <X className="w-6 h-6" />
-                            </div>
-                            <div>
-                                <h4 className="text-base font-bold text-[var(--foreground)]">¿Cancelar subida de prenda?</h4>
-                                <p className="text-xs text-[var(--foreground-secondary)] mt-1.5 leading-relaxed">
-                                    Si eliminas la subida, se descartarán la fotografía y los datos que hayas introducido.
-                                </p>
-                            </div>
-                            <div className="flex flex-col gap-2 pt-2">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setShowCancelConfirm(false);
-                                        saveToPending();
-                                        onClose();
-                                    }}
-                                    className="w-full py-3 rounded-xl bg-[var(--background-secondary)] hover:bg-[var(--border-color)] text-[var(--foreground)] font-semibold text-xs transition-colors cursor-pointer shadow-sm"
-                                >
-                                    Minimizar en segundo plano
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setShowCancelConfirm(false)}
-                                    className="w-full py-2.5 rounded-xl text-[var(--foreground-secondary)] hover:bg-[var(--background-secondary)] font-semibold text-xs transition-colors cursor-pointer"
-                                >
-                                    Seguir editando
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setShowCancelConfirm(false);
-                                        useUiStore.getState().clearPendingUploadItem();
-                                        resetForm();
-                                        onClose();
-                                    }}
-                                    className="w-full py-2.5 rounded-xl text-red-500 hover:bg-red-500/10 font-semibold text-xs transition-colors cursor-pointer"
-                                >
-                                    Eliminar
-                                </button>
-                            </div>
-                        </motion.div>
-                    </div>
                 )}
             </AnimatePresence>
 

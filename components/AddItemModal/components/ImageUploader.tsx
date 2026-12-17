@@ -16,22 +16,21 @@ import { Upload, Trash2 } from 'lucide-react';
 import CameraModal from '@/components/CameraModal';
 import { useTranslation } from '@/lib/i18n';
 import { pickNativeGarmentPhotos } from '@/lib/nativePhotoPicker';
+import { CircularProgressRing } from './CircularProgressRing';
 import type { ImageUploaderProps } from '../types';
 
 /**
- * ProcessingOverlay - Shown while image is being processed
+ * ProcessingOverlay - Shown while image is being processed (circular progress ring)
  */
 const ProcessingOverlay = memo(function ProcessingOverlay({
-    message,
+    progress = 15,
 }: {
     message: string;
+    progress?: number;
 }) {
     return (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-black/40 backdrop-blur-md z-10 transition-all duration-300 rounded-3xl p-4 [contain:paint]">
-            <img src="/loading-spinner.gif" alt="Cargando" className="w-9 h-9 object-contain select-none" />
-            <span className="text-xs text-white font-bold animate-pulse drop-shadow text-center select-none">
-                {message}
-            </span>
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 backdrop-blur-[2px] z-10 transition-all duration-300 rounded-3xl p-4">
+            <CircularProgressRing progress={progress} size={58} strokeWidth={5} showLabel />
         </div>
     );
 });
@@ -41,33 +40,36 @@ const ProcessingOverlay = memo(function ProcessingOverlay({
  */
 const EmptyState = memo(function EmptyState({
     isProcessing,
-    processingMessage,
+    processingProgress = 15,
 }: {
     isProcessing: boolean;
     processingMessage: string;
+    processingProgress?: number;
 }) {
     if (isProcessing) {
         return (
-            <div className="flex flex-col items-center justify-center gap-3 p-6 [contain:paint]">
-                <img src="/loading-spinner.gif" alt="Cargando" className="w-9 h-9 object-contain select-none" />
-                <span className="text-xs text-[var(--brand-pink)] font-bold animate-pulse text-center select-none">
-                    {processingMessage}
-                </span>
+            <div className="flex flex-col items-center justify-center gap-3 p-6">
+                <div className="w-16 h-16 rounded-full bg-black/50 flex items-center justify-center">
+                    <CircularProgressRing progress={processingProgress} size={56} strokeWidth={5} showLabel />
+                </div>
             </div>
         );
     }
 
     return (
-        <div className="flex flex-col items-center justify-center gap-3.5 p-6 w-full h-full select-none">
+        <div className="flex flex-col items-center justify-center gap-3 p-5 w-full h-full select-none">
             <div className="w-14 h-14 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)] flex items-center justify-center group-hover:scale-105 group-hover:border-[var(--brand-pink)]/40 group-hover:bg-[var(--brand-pink)]/5 transition-all duration-300 shadow-sm">
                 <Upload className="w-6 h-6 text-[var(--foreground-secondary)] group-hover:text-[var(--brand-pink)] transition-colors" />
             </div>
-            <div className="text-center">
-                <span className="block text-sm font-bold text-[var(--foreground)] mb-0.5 group-hover:text-[var(--brand-pink)] transition-colors">
+            <div className="text-center space-y-0.5">
+                <span className="block text-sm font-bold text-[var(--foreground)] group-hover:text-[var(--brand-pink)] transition-colors">
                     Subir prendas
                 </span>
-                <span className="text-xs text-[var(--foreground-secondary)]">
-                    Selecciona 1 o hasta 20 fotos a la vez
+                <span className="block text-xs text-[var(--foreground-secondary)]">
+                    Selecciona 1 o hasta 20 fotos
+                </span>
+                <span className="hidden md:block text-[11px] text-[var(--foreground-tertiary)] pt-0.5">
+                    o pega una imagen (Ctrl+V / ⌘V)
                 </span>
             </div>
         </div>
@@ -81,6 +83,7 @@ export const ImageUploader = memo(function ImageUploader({
     image,
     isProcessing,
     processingMessage,
+    processingProgress = 15,
     onImageUpload,
     onCameraCapture,
     onRemoveImage,
@@ -194,13 +197,17 @@ export const ImageUploader = memo(function ImageUploader({
                         )}
                         
                         {isProcessing && (
-                            <ProcessingOverlay message={processingMessage} />
+                            <ProcessingOverlay
+                                message={processingMessage}
+                                progress={processingProgress}
+                            />
                         )}
                     </>
                 ) : (
                     <EmptyState
                         isProcessing={isProcessing}
                         processingMessage={processingMessage}
+                        processingProgress={processingProgress}
                     />
                 )}
             </div>

@@ -13,6 +13,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Trash2, Check, AlertCircle, Plus } from 'lucide-react';
 import { CustomSelect } from './CustomSelect';
 import { DropdownWithCustom } from './DropdownWithCustom';
+import { CircularProgressRing } from './CircularProgressRing';
 import {
     SIZE_OPTIONS,
     FABRIC_OPTIONS,
@@ -59,9 +60,8 @@ export const BatchCarousel = memo(function BatchCarousel({
                     Prenda {currentIndex + 1} de {totalCount}
                 </span>
                 {currentItem.isProcessing && (
-                    <span className="text-[11px] font-medium text-[var(--foreground-tertiary)] flex items-center gap-1.5 animate-pulse">
-                        <img src="/loading-spinner.gif" alt="Cargando" className="w-3.5 h-3.5 object-contain select-none" />
-                        <span>Analizando prenda...</span>
+                    <span className="text-[11px] font-semibold text-[var(--brand-pink)] tabular-nums">
+                        {Math.max(5, Math.min(99, Math.round(currentItem.progress ?? 10)))}%
                     </span>
                 )}
             </div>
@@ -100,11 +100,16 @@ export const BatchCarousel = memo(function BatchCarousel({
                                     </div>
                                 )}
 
-                                {/* Status Icon Inside Circle without background */}
+                                {/* Status Ring Inside Circle */}
                                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                                     {item.isProcessing ? (
-                                        <div className="w-full h-full bg-black/25 backdrop-blur-[1px] flex items-center justify-center">
-                                            <img src="/loading-spinner.gif" alt="Cargando" className="w-6 h-6 object-contain drop-shadow-md select-none" />
+                                        <div className="w-full h-full bg-black/40 flex items-center justify-center">
+                                            <CircularProgressRing
+                                                progress={item.progress ?? 10}
+                                                size={40}
+                                                strokeWidth={3.5}
+                                                showLabel={false}
+                                            />
                                         </div>
                                     ) : item.error ? (
                                         <div className="w-full h-full bg-red-950/30 flex items-center justify-center">
@@ -132,10 +137,10 @@ export const BatchCarousel = memo(function BatchCarousel({
                     transition={{ duration: 0.2 }}
                     className="space-y-4"
                 >
-                    {/* Image Preview Container with Corner Delete Button */}
+                    {/* Image Preview Container with Circular Progress Ring & Corner Delete Button */}
                     <div className="w-full max-w-[240px] mx-auto aspect-square rounded-3xl overflow-hidden bg-white dark:bg-[#151518] border border-[var(--border-color)] relative flex items-center justify-center shadow-sm group">
                         {currentItem.image ? (
-                            <div className="relative w-full h-full p-2.5">
+                            <div className={`relative w-full h-full p-2.5 transition-opacity duration-300 ${currentItem.isProcessing ? 'opacity-70' : 'opacity-100'}`}>
                                 <Image
                                     src={currentItem.image}
                                     alt={currentItem.formData.name || 'Prenda'}
@@ -147,8 +152,18 @@ export const BatchCarousel = memo(function BatchCarousel({
                             </div>
                         ) : (
                             <div className="flex flex-col items-center justify-center gap-2 p-4">
-                                <img src="/loading-spinner.gif" alt="Cargando" className="w-8 h-8 object-contain select-none" />
-                                <span className="text-xs text-[var(--foreground-tertiary)] font-medium">Cargando foto...</span>
+                                <CircularProgressRing progress={currentItem.progress ?? 10} size={56} strokeWidth={5} showLabel />
+                            </div>
+                        )}
+
+                        {currentItem.isProcessing && currentItem.image && (
+                            <div className="absolute inset-0 bg-black/35 backdrop-blur-[2px] flex items-center justify-center z-10 rounded-3xl pointer-events-none">
+                                <CircularProgressRing
+                                    progress={currentItem.progress ?? 10}
+                                    size={58}
+                                    strokeWidth={5}
+                                    showLabel
+                                />
                             </div>
                         )}
 

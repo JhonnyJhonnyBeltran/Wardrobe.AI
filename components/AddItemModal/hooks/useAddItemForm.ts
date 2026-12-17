@@ -48,6 +48,7 @@ interface UseAddItemFormReturn {
     isProcessing: boolean;
     processingStage: ProcessingStage;
     processingMessage: string;
+    processingProgress: number;
 
     // Handlers
     handleImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
@@ -83,6 +84,24 @@ function isGenericName(name: string | undefined | null): boolean {
     return t === '' || t === 'nueva prenda' || t === 'prenda de armario' || t.startsWith('prenda ');
 }
 
+function mapStageToProgress(stage: ProcessingStage, stagePct: number): number {
+    const p = Math.max(0, Math.min(100, Number.isFinite(stagePct) ? stagePct : 0));
+    switch (stage) {
+        case 'compressing':
+            return Math.round(5 + p * 0.13);        // 5 - 18%
+        case 'loading-model':
+            return Math.round(18 + p * 0.27);       // 18 - 45%
+        case 'removing-background':
+            return Math.round(45 + p * 0.43);       // 45 - 88%
+        case 'normalizing':
+            return Math.round(88 + p * 0.1);        // 88 - 98%
+        case 'complete':
+            return 100;
+        default:
+            return Math.max(8, Math.round(p));
+    }
+}
+
 export function useAddItemForm({
     isOpen,
     initialData,
@@ -107,13 +126,15 @@ export function useAddItemForm({
     // Error state
     const [error, setError] = useState<string | null>(null);
 
-    // Processing state - now with stage-based tracking
+    // Processing state - now with stage-based & percentage tracking
     const [isProcessing, setIsProcessing] = useState(false);
     const [processingStage, setProcessingStage] = useState<ProcessingStage>('idle');
+    const [processingProgress, setProcessingProgress] = useState(0);
 
     // Progress callback for real-time updates
-    const handleProgress = useCallback((stage: ProcessingStage, _progress: number, _message?: string) => {
+    const handleProgress = useCallback((stage: ProcessingStage, progress: number, _message?: string) => {
         setProcessingStage(stage);
+        setProcessingProgress((prev) => Math.max(prev, mapStageToProgress(stage, progress)));
     }, []);
 
     // Reset form to initial state
@@ -316,8 +337,14 @@ export function useAddItemForm({
     }, [isOpen, isEditing, initialData]);
 
     // Process a single file with background removal + Gemini vision with automatic retry
-    const processSingleFile = useCallback(async (file: File, initialDataUrl: string) => {
+    const processSingleFile = useCallback(async (
+        file: File,
+        initialDataUrl: string,
+        onItemProgress?: (pct: number) => void
+    ) => {
+        onItemProgress?.(8);
         const visionBase64 = await optimizeImageForVision(initialDataUrl);
+        onItemProgress?.(14);
 
         // Start AI classification in background
         const analyzePromise = fetch('/api/analyze-clothing', {
@@ -343,6 +370,9 @@ export function useAddItemForm({
                         canvasHeight: 1250,
                         quality: 'fast',
                         transparentBackground: true,
+                    },
+                    (stage, pct) => {
+                        onItemProgress?.(mapStageToProgress(stage, pct));
                     }
                 );
                 if (processResult && processResult.success && processResult.imageUrl) {
@@ -472,6 +502,7 @@ export function useAddItemForm({
                         selectedFile: file,
                         isProcessing: true,
                         processingMessage: 'Analizando con IA...',
+                        progress: 6,
                         formData: {
                             ...DEFAULT_FORM_DATA,
                             name: `Prenda ${idx + 1}`,
@@ -501,7 +532,17 @@ export function useAddItemForm({
                 // Yield to browser event loop
                 await new Promise(r => setTimeout(r, 40));
 
-                const result = await processSingleFile(file, batchItem.originalImage);
+                const result = await processSingleFile(file, batchItem.originalImage, (pct) => {
+                    setBatchItems((prev) => {
+                        const target = prev[i];
+                        if (!target || !target.isProcessing) return prev;
+                        const nextPct = Math.max(target.progress ?? 0, pct);
+                        if (nextPct === target.progress) return prev;
+                        const updated = [...prev];
+                        updated[i] = { ...target, progress: nextPct };
+                        return updated;
+                    });
+                });
 
                 setBatchItems(prev => {
                     const updated = [...prev];
@@ -511,9 +552,7 @@ export function useAddItemForm({
                             currentItem.formData.name !== DEFAULT_FORM_DATA.name && 
                             !currentItem.formData.name.startsWith('Prenda ');
 
-                        const detectedBrand = (result.aiAnalysis?.brand && typeof result.aiAnalysis.brand === 'string' && result.aiAnalysis.brand.toLowerCase() !== 'closet' && result.aiAnalysis.brand.toLowerCase() !== 'klozet')
-                            ? result.aiAnalysis.brand.trim()
-                            : '';
+                        const detectedBrand = sanitizeBrand(result.aiAnalysis?.brand);
 
                         updated[i] = {
                             ...currentItem,
@@ -521,6 +560,7 @@ export function useAddItemForm({
                             processedImage: result.processedImage,
                             isProcessing: false,
                             processingMessage: '',
+                            progress: 100,
                             formData: {
                                 ...currentItem.formData,
                                 name: hasCustomName 
@@ -582,6 +622,7 @@ export function useAddItemForm({
 
         setIsProcessing(true);
         setProcessingStage('compressing');
+        setProcessingProgress(8);
         setError(null);
 
         // 1. Kick off AI Classification immediately
@@ -683,7 +724,8 @@ export function useAddItemForm({
                         canvasHeight: 1250,
                         quality: 'fast',
                         transparentBackground: true,
-                    }
+                    },
+                    handleProgress
                 );
                 if (processResult && processResult.success && processResult.imageUrl) {
                     break;
@@ -782,9 +824,10 @@ export function useAddItemForm({
         });
 
         setProcessingStage('complete');
+        setProcessingProgress(100);
         setIsProcessing(false);
         e.target.value = '';
-    }, [createOptimizedPreview]);
+    }, [createOptimizedPreview, handleProgress]);
 
     // Append additional files to the upload (promotes single upload to batch if needed)
     const appendFiles = useCallback(async (newRawFiles: FileList | File[]) => {
@@ -837,6 +880,7 @@ export function useAddItemForm({
 
         setIsProcessing(true);
         setProcessingStage('compressing');
+        setProcessingProgress(8);
         setError(null);
 
         // Read all new files as optimized Data URLs in parallel
@@ -851,6 +895,7 @@ export function useAddItemForm({
                     selectedFile: file,
                     isProcessing: true,
                     processingMessage: 'Analizando con IA...',
+                    progress: 6,
                     formData: {
                         ...DEFAULT_FORM_DATA,
                         name: `Prenda ${itemIndex + 1}`,
@@ -882,7 +927,17 @@ export function useAddItemForm({
 
             await new Promise(r => setTimeout(r, 40));
 
-            const result = await processSingleFile(file, batchItem.originalImage);
+            const result = await processSingleFile(file, batchItem.originalImage, (pct) => {
+                setBatchItems((prev) => {
+                    const target = prev[itemIndex];
+                    if (!target || !target.isProcessing) return prev;
+                    const nextPct = Math.max(target.progress ?? 0, pct);
+                    if (nextPct === target.progress) return prev;
+                    const updated = [...prev];
+                    updated[itemIndex] = { ...target, progress: nextPct };
+                    return updated;
+                });
+            });
 
             setBatchItems(prev => {
                 const updated = [...prev];
@@ -891,6 +946,7 @@ export function useAddItemForm({
                     const hasCustomName = currentItem.formData.name && 
                         currentItem.formData.name !== DEFAULT_FORM_DATA.name && 
                         !currentItem.formData.name.startsWith('Prenda ');
+                    const detectedBrand = sanitizeBrand(result.aiAnalysis?.brand);
 
                     updated[itemIndex] = {
                         ...currentItem,
@@ -898,11 +954,13 @@ export function useAddItemForm({
                         processedImage: result.processedImage,
                         isProcessing: false,
                         processingMessage: '',
+                        progress: 100,
                         formData: {
                             ...currentItem.formData,
                             name: hasCustomName 
                                 ? currentItem.formData.name 
                                 : (result.detectedName || `Prenda ${itemIndex + 1}`),
+                            brand: detectedBrand || currentItem.formData.brand || '',
                             type: result.detectedType || currentItem.formData.type || 'top',
                             color: result.detectedColor || currentItem.formData.color || 'Negro',
                             colorHex: result.detectedColorHex || currentItem.formData.colorHex || '#121212',
@@ -1080,6 +1138,7 @@ export function useAddItemForm({
         isProcessing,
         processingStage,
         processingMessage: STAGE_MESSAGES[processingStage] || '',
+        processingProgress,
 
         // Handlers
         handleImageUpload,

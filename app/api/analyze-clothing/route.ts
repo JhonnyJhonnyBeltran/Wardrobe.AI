@@ -199,11 +199,11 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Models verified active with vision generateContent support (Fastest and highly available first)
+    // Active Gemini vision models (verified 200 OK — 2.0/2.5 deprecated for new calls)
     const models = [
-      'gemini-2.5-flash',
-      'gemini-2.0-flash',
-      'gemini-2.0-flash-lite',
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash',
+      'gemini-3.8-flash',
       'gemini-flash-latest',
     ];
 
@@ -267,9 +267,6 @@ Devuelve ÚNICAMENTE un JSON válido sin texto extra:
           temperature: 0.1,
           max_output_tokens: 1024,
         };
-        if (model.startsWith('gemini-2.5')) {
-          generationConfig.thinkingConfig = { thinkingBudget: 0 };
-        }
 
         const response = await fetch(geminiUrl, {
           method: 'POST',

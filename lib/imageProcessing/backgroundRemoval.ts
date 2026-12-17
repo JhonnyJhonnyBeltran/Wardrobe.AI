@@ -50,9 +50,9 @@ async function performBackgroundRemoval(
     let lastProgressUpdate = 0;
     
     try {
-        // Use fp16 model for better quality
+        // Use requested model quality (isnet_quint8 for fast/balanced, isnet_fp16 for quality)
         const config: Config = {
-            model: 'isnet_fp16', // Always use best model
+            model: (modelConfig.name as Config['model']) || 'isnet_quint8',
             publicPath: modelConfig.publicPath,
             debug: false,
             device: 'cpu', // Detach loading & inference from GPU (runs via WASM in Web Worker, keeping GPU unblocked)

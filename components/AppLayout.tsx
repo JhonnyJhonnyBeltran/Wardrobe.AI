@@ -4,7 +4,7 @@
  * AppLayout - Responsive layout with TabBar and Sidebar
  */
 
-import React, { ReactNode, useEffect } from 'react';
+import React, { ReactNode, useEffect, useState } from 'react';
 import TabBar from './TabBar';
 import Sidebar from './Sidebar';
 import AuthGuard from './AuthGuard';
@@ -105,10 +105,12 @@ export default function AppLayout({ children }: AppLayoutProps) {
     }
   }, [saveToast, hideSaveToast]);
 
+  const [showCancelPendingConfirm, setShowCancelPendingConfirm] = useState(false);
+
   const handleCancelPending = (e: React.MouseEvent) => {
     e.preventDefault(); // Prevent Link navigation
     e.stopPropagation();
-    clearPendingUploadItem();
+    setShowCancelPendingConfirm(true);
   };
 
   const pathname = usePathname();
@@ -220,6 +222,58 @@ export default function AppLayout({ children }: AppLayoutProps) {
               </button>
             </div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Confirm Cancel Pending Upload Modal */}
+      <AnimatePresence>
+        {showCancelPendingConfirm && (
+          <div className="fixed inset-0 z-[10005] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={() => setShowCancelPendingConfirm(false)}
+            />
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0, y: 10 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0, y: 10 }}
+              className="relative w-full max-w-sm bg-[var(--card-bg)] rounded-3xl p-6 border border-[var(--border-color)] shadow-2xl z-10 text-center space-y-4"
+            >
+              <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center mx-auto">
+                <X className="w-6 h-6" />
+              </div>
+              <div>
+                <h4 className="text-base font-bold text-[var(--foreground)]">
+                  ¿Estás seguro de que deseas cancelar la subida?
+                </h4>
+                <p className="text-xs text-[var(--foreground-secondary)] mt-1.5 leading-relaxed">
+                  Se descartarán las fotos y los datos de la subida pendiente.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCancelPendingConfirm(false)}
+                  className="w-full py-3 rounded-xl bg-[var(--background-secondary)] hover:bg-[var(--border-color)] text-[var(--foreground)] font-semibold text-xs transition-colors cursor-pointer shadow-sm"
+                >
+                  Seguir subiendo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCancelPendingConfirm(false);
+                    clearPendingUploadItem();
+                  }}
+                  className="w-full py-2.5 rounded-xl text-red-500 hover:bg-red-500/10 font-semibold text-xs transition-colors cursor-pointer"
+                >
+                  Cancelar subida
+                </button>
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
 

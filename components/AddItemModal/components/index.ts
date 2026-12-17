@@ -8,6 +8,7 @@ export { ImageUploader } from './ImageUploader';
 export { ImageSelector } from './ImageSelector';
 export { ColorPicker } from './ColorPicker';
 export { BatchCarousel } from './BatchCarousel';
+export { CircularProgressRing } from './CircularProgressRing';
 export { AddMoreModal } from './AddMoreModal';
 
 
