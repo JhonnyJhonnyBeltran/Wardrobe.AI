@@ -20,6 +20,7 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getOfflineCache", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearOfflineCache", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "presentPhotoSourceSheet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readLocalImages", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "signInWithApple", returnType: CAPPluginReturnPromise)
     ]
 
@@ -343,6 +344,51 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
             }
 
             vc.present(sheet, animated: true)
+        }
+    }
+
+    /// Reads local temporary image file paths returned by @capacitor/camera pickImages()
+    /// directly from disk and returns resized JPEG data URLs over the Capacitor bridge.
+    /// Avoids WKWebView remote server.url (_capacitor_file_) 404/CORS failures.
+    @objc func readLocalImages(_ call: CAPPluginCall) {
+        let paths = call.getArray("paths", String.self) ?? []
+        if paths.isEmpty {
+            call.resolve(["images": []])
+            return
+        }
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            var dataUrls: [String] = []
+            let maxDimension: CGFloat = 1400
+
+            for rawPath in paths {
+                let filePath: String
+                if rawPath.hasPrefix("file://"), let url = URL(string: rawPath) {
+                    filePath = url.path
+                } else {
+                    filePath = rawPath
+                }
+
+                guard let image = UIImage(contentsOfFile: filePath) else { continue }
+                let size = image.size
+                guard size.width > 0, size.height > 0 else { continue }
+
+                let scale = min(1.0, maxDimension / max(size.width, size.height))
+                let targetSize = CGSize(width: round(size.width * scale), height: round(size.height * scale))
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1.0
+                let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
+                let rendered = renderer.image { _ in
+                    image.draw(in: CGRect(origin: .zero, size: targetSize))
+                }
+                if let jpegData = rendered.jpegData(compressionQuality: 0.86) {
+                    dataUrls.append("data:image/jpeg;base64,\(jpegData.base64EncodedString())")
+                }
+            }
+
+            DispatchQueue.main.async {
+                call.resolve(["images": dataUrls])
+            }
         }
     }
 }

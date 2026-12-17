@@ -26,14 +26,27 @@ function getSheetLabels(language?: string) {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function dataUrlToFile(dataUrl: string, idx: number): File {
+    const parts = dataUrl.split(',');
+    const mimeMatch = parts[0]?.match(/:(.*?);/);
+    const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+    const bstr = atob(parts[1] || '');
+    const u8arr = new Uint8Array(bstr.length);
+    for (let i = 0; i < bstr.length; i++) {
+        u8arr[i] = bstr.charCodeAt(i);
+    }
+    return new File([u8arr], `photo-${Date.now()}-${idx}.jpg`, { type: mime });
+}
+
 /**
- * On native iOS (Build #84+ with @capacitor/camera):
+ * On native iOS (Build #85+ with @capacitor/camera + KlozetWidgetBridge.readLocalImages):
  * - Shows Apple's real UIAlertController(.actionSheet)
- * - "Fototeca" -> waits for sheet dismissal, then opens official multi-select PHPicker (up to 20 photos)
- * - "Hacer foto" -> returns choice='camera' so caller opens Klozet's custom floating CameraModal
+ * - "Fototeca" -> opens official multi-select PHPicker (up to 20 photos) and reads local files
+ *   directly from iOS disk via KlozetWidgetBridge.readLocalImages (avoiding remote server.url 404/CORS).
+ * - "Hacer foto" -> returns choice='camera' so caller opens Klozet's custom floating CameraModal.
  *
- * On older iOS binaries without @capacitor/camera, skips the old single-select native sheet
- * and falls back to <input type="file" accept="image/*" multiple> so 20-photo multi-select always works.
+ * On older iOS binaries without readLocalImages, falls back cleanly to <input type="file" multiple>
+ * so selecting & loading up to 20 photos always works immediately.
  */
 export async function pickNativeGarmentPhotos(options: {
     limit?: number;
@@ -43,19 +56,25 @@ export async function pickNativeGarmentPhotos(options: {
         return { choice: 'fallback', files: [] };
     }
 
-    // Older native builds without @capacitor/camera had single-select UIImagePickerController;
-    // fall back to native <input type="file" multiple> which supports selecting up to 20 photos.
-    if (!Capacitor.isPluginAvailable('Camera')) {
+    const bridge = (window as any)?.Capacitor?.Plugins?.KlozetWidgetBridge;
+    if (
+        !Capacitor.isPluginAvailable('Camera') ||
+        !bridge ||
+        typeof bridge.presentPhotoSourceSheet !== 'function'
+    ) {
+        return { choice: 'fallback', files: [] };
+    }
+
+    // Probe native readLocalImages support (Build #85+); on Build #84 or older, fall back immediately
+    // to <input type="file" multiple> before showing any sheet so 20-photo selection loads on first try.
+    try {
+        await bridge.readLocalImages({ paths: [] });
+    } catch {
         return { choice: 'fallback', files: [] };
     }
 
     const limit = Math.max(1, Math.min(20, options.limit ?? 20));
     const labels = getSheetLabels(options.language);
-    const bridge = (window as any)?.Capacitor?.Plugins?.KlozetWidgetBridge;
-
-    if (!bridge || typeof bridge.presentPhotoSourceSheet !== 'function') {
-        return { choice: 'fallback', files: [] };
-    }
 
     try {
         const res = await bridge.presentPhotoSourceSheet({ ...labels, limit });
@@ -79,23 +98,20 @@ export async function pickNativeGarmentPhotos(options: {
                     limit,
                 });
 
-                const files: File[] = [];
-                const photos = picked?.photos || [];
+                const paths = (picked?.photos || [])
+                    .map((p) => p.path)
+                    .filter((p): p is string => typeof p === 'string' && p.length > 0);
 
-                for (let idx = 0; idx < photos.length; idx++) {
-                    const photo = photos[idx];
-                    const src = photo.webPath || (photo.path ? Capacitor.convertFileSrc(photo.path) : '');
-                    if (!src) continue;
-                    try {
-                        const response = await fetch(src);
-                        const blob = await response.blob();
-                        const ext = photo.format || 'jpeg';
-                        const mime = blob.type && blob.type.startsWith('image/') ? blob.type : `image/${ext}`;
-                        files.push(new File([blob], `photo-${Date.now()}-${idx}.${ext}`, { type: mime }));
-                    } catch (err) {
-                        console.warn('[pickNativeGarmentPhotos] Failed to read photo blob:', err);
-                    }
+                if (paths.length === 0) {
+                    return { choice: 'cancel', files: [] };
                 }
+
+                // Read local temp files directly from disk via native bridge (bypasses server.url CORS/404)
+                const readRes = await bridge.readLocalImages({ paths });
+                const dataUrls: string[] = Array.isArray(readRes?.images) ? readRes.images : [];
+                const files = dataUrls
+                    .filter((u) => typeof u === 'string' && u.startsWith('data:image/'))
+                    .map((u, idx) => dataUrlToFile(u, idx));
 
                 return files.length > 0
                     ? { choice: 'files', files }
