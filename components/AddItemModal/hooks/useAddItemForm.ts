@@ -64,6 +64,25 @@ interface UseAddItemFormReturn {
     setError: (error: string | null) => void;
 }
 
+const INVALID_BRANDS = new Set([
+    'null', 'none', 'n/a', 'na', 'ninguna', 'sin marca', 'desconocida',
+    'unknown', 'generic', 'generica', 'genérica', 'closet', 'klozet', 'armario',
+]);
+
+function sanitizeBrand(raw: unknown): string {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length < 2) return '';
+    if (INVALID_BRANDS.has(trimmed.toLowerCase())) return '';
+    return trimmed;
+}
+
+function isGenericName(name: string | undefined | null): boolean {
+    if (!name) return true;
+    const t = name.trim().toLowerCase();
+    return t === '' || t === 'nueva prenda' || t === 'prenda de armario' || t.startsWith('prenda ');
+}
+
 export function useAddItemForm({
     isOpen,
     initialData,
@@ -150,8 +169,8 @@ export function useAddItemForm({
         });
     }, [currentBatchIndex, resetForm]);
 
-    // Downscale raw file to lightweight JPEG (max 800px, ~50KB) immediately to prevent memory leaks/freezes
-    const createOptimizedPreview = useCallback((file: File, maxDim = 800): Promise<string> => {
+    // Downscale raw file to crisp JPEG (max 1024px) immediately to prevent memory freezes while keeping brand logos sharp
+    const createOptimizedPreview = useCallback((file: File, maxDim = 1024): Promise<string> => {
         return new Promise((resolve) => {
             const objUrl = URL.createObjectURL(file);
             const img = new window.Image();
@@ -173,7 +192,7 @@ export function useAddItemForm({
                 const ctx = canvas.getContext('2d');
                 if (ctx) {
                     ctx.drawImage(img, 0, 0, w, h);
-                    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
                     URL.revokeObjectURL(objUrl);
                     resolve(dataUrl);
                 } else {
@@ -191,14 +210,14 @@ export function useAddItemForm({
         });
     }, []);
 
-    // Downscale image to lightweight JPEG (max 800px, < 80KB) for instant Gemini Vision response
+    // Downscale image to crisp JPEG (max 1024px) for accurate Gemini Vision brand & name recognition
     const optimizeImageForVision = useCallback((dataUrl: string): Promise<string> => {
         return new Promise((resolve) => {
             const img = new window.Image();
             img.onload = () => {
                 let w = img.width;
                 let h = img.height;
-                const maxDim = 800;
+                const maxDim = 1024;
                 if (w > maxDim || h > maxDim) {
                     if (w > h) {
                         h = Math.round((h * maxDim) / w);
@@ -214,7 +233,7 @@ export function useAddItemForm({
                 const ctx = canvas.getContext('2d');
                 if (ctx) {
                     ctx.drawImage(img, 0, 0, w, h);
-                    resolve(canvas.toDataURL('image/jpeg', 0.85));
+                    resolve(canvas.toDataURL('image/jpeg', 0.88));
                 } else {
                     resolve(dataUrl);
                 }
@@ -237,6 +256,8 @@ export function useAddItemForm({
     // Initialize form when modal opens
     useEffect(() => {
         if (!isOpen) return;
+        // Keep live background processing state intact if user minimized and reopened the modal
+        if (isProcessing && !isEditing) return;
 
         if (isEditing && initialData) {
             // ── Edit mode: always load the item's stored data ──
@@ -356,7 +377,7 @@ export function useAddItemForm({
             const matchedColor = matchColorToOption(detectedColor, detectedColorHex);
             const detectedType = aiAnalysis?.category || 'top';
             let detectedName = aiAnalysis?.name;
-            if (!detectedName || detectedName.trim() === '' || detectedName === 'Nueva prenda') {
+            if (isGenericName(detectedName)) {
                 const categoryLabels: Record<string, string> = {
                     top: 'Camiseta',
                     shirt: 'Camisa',
@@ -377,12 +398,14 @@ export function useAddItemForm({
                 detectedName = `${catName} ${matchedColor.name}`;
             }
 
+            const cleanedBrand = sanitizeBrand(aiAnalysis?.brand);
+
             return {
                 processedImage: processResult && processResult.success && processResult.imageUrl ? processResult.imageUrl : null,
                 aiAnalysis: {
                     ...aiAnalysis,
                     name: detectedName,
-                    brand: (aiAnalysis?.brand && typeof aiAnalysis.brand === 'string' && aiAnalysis.brand.toLowerCase() !== 'closet' && aiAnalysis.brand.toLowerCase() !== 'klozet') ? aiAnalysis.brand.trim() : null,
+                    brand: cleanedBrand || null,
                     category: detectedType,
                     color: matchedColor.name,
                     colorHex: matchedColor.hex,
@@ -619,13 +642,11 @@ export function useAddItemForm({
                 detectedName = `${catName} ${matchedColor.name}`;
             }
 
-            const detectedBrand = (aiAnalysis?.brand && typeof aiAnalysis.brand === 'string' && aiAnalysis.brand.toLowerCase() !== 'closet' && aiAnalysis.brand.toLowerCase() !== 'klozet') 
-                ? aiAnalysis.brand.trim() 
-                : '';
+            const detectedBrand = sanitizeBrand(aiAnalysis?.brand);
 
             setFormData(prev => ({
                 ...prev,
-                name: detectedName,
+                name: !isGenericName(prev.name) ? prev.name : detectedName,
                 brand: detectedBrand || prev.brand || '',
                 type: detectedType,
                 color: matchedColor.name,
@@ -714,8 +735,9 @@ export function useAddItemForm({
 
         const matchedColor = matchColorToOption(detectedColor, detectedColorHex);
         const detectedType = aiAnalysis?.category || 'top';
+        const finalDetectedBrand = sanitizeBrand(aiAnalysis?.brand);
         let detectedName = aiAnalysis?.name;
-        if (!detectedName || detectedName.trim() === '' || detectedName === 'Nueva prenda') {
+        if (isGenericName(detectedName)) {
             const categoryLabels: Record<string, string> = {
                 top: 'Camiseta',
                 shirt: 'Camisa',
@@ -739,7 +761,8 @@ export function useAddItemForm({
         setFormData(prev => {
             const finalFormData: ItemFormData = {
                 ...prev,
-                name: prev.name && prev.name !== 'Nueva prenda' && !prev.name.startsWith('Prenda ') ? prev.name : detectedName,
+                name: !isGenericName(prev.name) ? prev.name : detectedName,
+                brand: prev.brand || finalDetectedBrand || '',
                 type: detectedType || prev.type || 'top',
                 color: matchedColor.name,
                 colorHex: matchedColor.hex,

@@ -21,6 +21,42 @@ export interface AnalyzeResponse {
   inappropriateReason?: string;
 }
 
+const INVALID_BRAND_VALUES = new Set([
+  'null',
+  'none',
+  'n/a',
+  'na',
+  'ninguna',
+  'sin marca',
+  'desconocida',
+  'unknown',
+  'generic',
+  'generica',
+  'genérica',
+  'closet',
+  'klozet',
+  'armario',
+]);
+
+const GENERIC_FALLBACK_NAMES = new Set([
+  'prenda de armario',
+  'nueva prenda',
+  'prenda',
+]);
+
+function sanitizeBrandValue(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim();
+  if (!cleaned || cleaned.length < 2) return null;
+  if (INVALID_BRAND_VALUES.has(cleaned.toLowerCase())) return null;
+  return cleaned;
+}
+
+function isGenericFallbackAnalysis(data: Partial<AnalyzeResponse> | null | undefined): boolean {
+  if (!data || !data.name) return true;
+  return GENERIC_FALLBACK_NAMES.has(String(data.name).trim().toLowerCase());
+}
+
 export async function POST(request: NextRequest) {
   try {
     // 1. IP Rate Limiting protection (anti-scraping)
@@ -71,9 +107,13 @@ export async function POST(request: NextRequest) {
     // 3. ZERO-COST CACHE: Calculate SHA-256 fingerprint of the image
     const imageHash = crypto.createHash('sha256').update(cleanBase64).digest('hex');
 
-    // A) Fast Memory Cache Check
+    // A) Fast Memory Cache Check (skip stale generic fallback entries)
     const memoryCached = memoryImageCache.get(imageHash);
-    if (memoryCached && Date.now() - memoryCached.timestamp < MEMORY_CACHE_TTL) {
+    if (
+      memoryCached &&
+      Date.now() - memoryCached.timestamp < MEMORY_CACHE_TTL &&
+      !isGenericFallbackAnalysis(memoryCached.data)
+    ) {
       return NextResponse.json(memoryCached.data, {
         headers: { 'X-Cache': 'HIT-MEMORY', 'X-Cache-Hash': imageHash }
       });
@@ -87,8 +127,12 @@ export async function POST(request: NextRequest) {
         .eq('image_hash', imageHash)
         .maybeSingle() as any);
 
-      if (dbCached && dbCached.raw_analysis) {
-        memoryImageCache.set(imageHash, { data: dbCached.raw_analysis, timestamp: Date.now() });
+      if (dbCached && dbCached.raw_analysis && !isGenericFallbackAnalysis(dbCached.raw_analysis)) {
+        const sanitizedCached: AnalyzeResponse = {
+          ...dbCached.raw_analysis,
+          brand: sanitizeBrandValue(dbCached.raw_analysis.brand),
+        };
+        memoryImageCache.set(imageHash, { data: sanitizedCached, timestamp: Date.now() });
         
         // Asynchronously update hit count and last accessed timestamp
         (supabase
@@ -101,7 +145,7 @@ export async function POST(request: NextRequest) {
           .then(() => {})
           .catch(() => {});
 
-        return NextResponse.json(dbCached.raw_analysis, {
+        return NextResponse.json(sanitizedCached, {
           headers: { 'X-Cache': 'HIT-DATABASE', 'X-Cache-Hash': imageHash }
         });
       }
@@ -160,12 +204,7 @@ export async function POST(request: NextRequest) {
       'gemini-2.5-flash',
       'gemini-2.0-flash',
       'gemini-2.0-flash-lite',
-      'gemini-1.5-flash',
-      'gemini-3.5-flash-lite',
-      'gemini-3.5-flash',
-      'gemini-3.6-flash',
       'gemini-flash-latest',
-      'gemini-3.1-flash-lite'
     ];
 
     const prompt = `Eres un experto clasificador visual de moda y prendas de vestir para la app Klozet.
@@ -221,7 +260,16 @@ Devuelve ÚNICAMENTE un JSON válido sin texto extra:
       try {
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 7000);
+        const timeout = setTimeout(() => controller.abort(), 12000);
+
+        const generationConfig: Record<string, any> = {
+          response_mime_type: 'application/json',
+          temperature: 0.1,
+          max_output_tokens: 1024,
+        };
+        if (model.startsWith('gemini-2.5')) {
+          generationConfig.thinkingConfig = { thinkingBudget: 0 };
+        }
 
         const response = await fetch(geminiUrl, {
           method: 'POST',
@@ -244,20 +292,21 @@ Devuelve ÚNICAMENTE un JSON válido sin texto extra:
                 ]
               }
             ],
-            generationConfig: {
-              response_mime_type: 'application/json',
-              temperature: 0.1,
-              max_output_tokens: 600
-            }
+            generationConfig,
           })
         });
         clearTimeout(timeout);
 
         if (response.ok) {
           const data = await response.json();
-          const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          const parts = data?.candidates?.[0]?.content?.parts || [];
+          const candidateText = parts
+            .filter((p: any) => typeof p?.text === 'string' && !p?.thought)
+            .map((p: any) => p.text)
+            .join('')
+            .trim();
           if (candidateText) {
-            let cleaned = candidateText.trim();
+            let cleaned = candidateText;
             if (cleaned.startsWith('```json')) {
               cleaned = cleaned.replace(/^```json\s*/, '').replace(/\s*```$/, '');
             } else if (cleaned.startsWith('```')) {
@@ -265,29 +314,34 @@ Devuelve ÚNICAMENTE un JSON válido sin texto extra:
             }
             const parsed: AnalyzeResponse = JSON.parse(cleaned);
             if (parsed && parsed.category) {
-              // 5. CACHE WRITE & USER QUOTA INCREMENT
-              memoryImageCache.set(imageHash, { data: parsed, timestamp: Date.now() });
+              parsed.brand = sanitizeBrandValue(parsed.brand);
+              parsed.name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
 
-              // Asynchronously persist to Supabase cache table
-              (supabase
-                .from('ai_image_cache' as any)
-                .upsert({
-                  image_hash: imageHash,
-                  category: parsed.category,
-                  name: parsed.name,
-                  brand: parsed.brand,
-                  color: parsed.color,
-                  color_hex: parsed.colorHex,
-                  fabric: parsed.fabric,
-                  season: parsed.season,
-                  is_inappropriate: parsed.isInappropriate,
-                  raw_analysis: parsed,
-                  hits_count: 1,
-                  created_at: new Date().toISOString(),
-                  last_accessed_at: new Date().toISOString()
-                }) as any)
-                .then(() => {})
-                .catch((e: any) => console.warn('[AnalyzeClothing] Cache upsert warning:', e));
+              // 5. CACHE WRITE & USER QUOTA INCREMENT (only cache real non-generic analyses)
+              if (!isGenericFallbackAnalysis(parsed)) {
+                memoryImageCache.set(imageHash, { data: parsed, timestamp: Date.now() });
+
+                // Asynchronously persist to Supabase cache table
+                (supabase
+                  .from('ai_image_cache' as any)
+                  .upsert({
+                    image_hash: imageHash,
+                    category: parsed.category,
+                    name: parsed.name,
+                    brand: parsed.brand,
+                    color: parsed.color,
+                    color_hex: parsed.colorHex,
+                    fabric: parsed.fabric,
+                    season: parsed.season,
+                    is_inappropriate: parsed.isInappropriate,
+                    raw_analysis: parsed,
+                    hits_count: 1,
+                    created_at: new Date().toISOString(),
+                    last_accessed_at: new Date().toISOString()
+                  }) as any)
+                  .then(() => {})
+                  .catch((e: any) => console.warn('[AnalyzeClothing] Cache upsert warning:', e));
+              }
 
               // Update persistent daily quota count for user
               (supabase

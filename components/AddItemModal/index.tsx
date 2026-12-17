@@ -17,6 +17,8 @@
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Loader2, Check, Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { Capacitor } from '@capacitor/core';
 import { Button, AdvisorModal } from '@/components';
 import { useBodyScrollLock } from '@/lib/hooks';
 import { useUiStore } from '@/store/uiStore';
@@ -98,32 +100,28 @@ export default function AddItemModal({
     const isBatch = batchItems.length > 0;
 
 
-    // ─── Handlers ────────────────────────────────────────────────────────────
+    // ─── Background Upload Runner (never blocks the modal) ───────────────────
 
-    const handleSubmit = async () => {
-        if (isProcessing || isSubmitting) return;
+    const runBackgroundUpload = (payloads: Partial<import('@/types/clothing').ClothingItem>[]) => {
+        const total = payloads.length;
+        const toastId = toast.loading(
+            total > 1 ? `Subiendo 1 de ${total} prendas...` : 'Subiendo prenda...'
+        );
 
-        // ── Batch Submission Path ──
-        if (isBatch) {
-            setIsSubmitting(true);
+        void (async () => {
+            let addedCount = 0;
             try {
-                const batchPayloads = buildBatchPayloads();
-                if (batchPayloads.length === 0) {
-                    setError('No hay prendas válidas para añadir.');
-                    setIsSubmitting(false);
-                    return;
-                }
+                for (let i = 0; i < total; i++) {
+                    if (total > 1) {
+                        toast.loading(`Subiendo ${i + 1} de ${total} prendas...`, { id: toastId });
+                    }
+                    const payload = payloads[i];
 
-                let addedCount = 0;
-                for (let i = 0; i < batchPayloads.length; i++) {
-                    setSavingProgress({ current: i + 1, total: batchPayloads.length });
-                    const payload = batchPayloads[i];
-
-                    // Check if brand is new and needs to be added
                     if (payload.brand) {
                         const normalizedBrand = normalizeBrand(payload.brand);
-                        const brandExists = brands.some(b => normalizeBrand(b).toLowerCase() === normalizedBrand.toLowerCase());
-
+                        const brandExists = brands.some(
+                            (b) => normalizeBrand(b).toLowerCase() === normalizedBrand.toLowerCase()
+                        );
                         if (!brandExists) {
                             try {
                                 const response = await fetch('/api/brands', {
@@ -136,7 +134,7 @@ export default function AddItemModal({
                                 });
                                 if (response.ok) refetchBrands();
                             } catch (brandErr) {
-                                console.warn('[AddItemModal] Failed to add new brand in batch:', brandErr);
+                                console.warn('[AddItemModal] Failed to add new brand:', brandErr);
                             }
                         }
                     }
@@ -148,58 +146,127 @@ export default function AddItemModal({
                 }
 
                 if (addedCount > 0) {
+                    toast.success(
+                        addedCount > 1
+                            ? `${addedCount} prendas añadidas a tu armario`
+                            : 'Prenda añadida a tu armario',
+                        { id: toastId }
+                    );
                     launchGarmentConfetti();
+                } else {
+                    toast.error('No se pudo guardar la prenda. Inténtalo de nuevo.', { id: toastId });
                 }
-
-                useUiStore.getState().clearPendingUploadItem();
-                resetForm();
-                onClose();
             } catch (err) {
-                console.error('[AddItemModal] Error in batch handleSubmit:', err);
-                showDatabaseError(err, 'No se pudieron guardar las prendas. Inténtalo de nuevo.');
-            } finally {
-                setIsSubmitting(false);
-                setSavingProgress(null);
+                console.error('[AddItemModal] Background upload error:', err);
+                toast.error('No se pudo guardar la prenda. Inténtalo de nuevo.', { id: toastId });
             }
+        })();
+    };
+
+    const handleAddMorePhotos = async () => {
+        if (isSubmitting || (isBatch && batchItems.length >= 20)) return;
+        const remaining = Math.max(1, 20 - (isBatch ? batchItems.length : (image ? 1 : 0)));
+
+        if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
+            const bridge = (window as any)?.Capacitor?.Plugins?.KlozetWidgetBridge;
+            if (bridge && typeof bridge.presentPhotoSourceSheet === 'function') {
+                try {
+                    const res = await bridge.presentPhotoSourceSheet({
+                        libraryLabel: 'Fototeca',
+                        cameraLabel: 'Hacer foto',
+                        cancelLabel: 'Cancelar',
+                        limit: remaining,
+                    });
+                    if (res?.choice === 'library_files' && Array.isArray(res.images) && res.images.length > 0) {
+                        const files: File[] = [];
+                        res.images.forEach((dataUrl: string, idx: number) => {
+                            if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+                                const parts = dataUrl.split(',');
+                                const mimeMatch = parts[0]?.match(/:(.*?);/);
+                                const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+                                const bstr = atob(parts[1] || '');
+                                const u8arr = new Uint8Array(bstr.length);
+                                for (let j = 0; j < bstr.length; j++) u8arr[j] = bstr.charCodeAt(j);
+                                files.push(new File([u8arr], `photo-${Date.now()}-${idx}.jpg`, { type: mime }));
+                            }
+                        });
+                        if (files.length > 0) {
+                            appendFiles(files);
+                        }
+                        return;
+                    }
+                    if (res?.choice === 'cancel') return;
+                } catch {
+                    // Fallback to native file input
+                }
+            }
+        }
+
+        addMoreInputRef.current?.click();
+    };
+
+    // ─── Handlers ────────────────────────────────────────────────────────────
+
+    const handleSubmit = async () => {
+        if (isProcessing || isSubmitting) return;
+
+        // ── Batch Submission Path (Non-blocking background upload) ──
+        if (isBatch) {
+            const batchPayloads = buildBatchPayloads();
+            if (batchPayloads.length === 0) {
+                setError('No hay prendas válidas para añadir.');
+                return;
+            }
+
+            useUiStore.getState().clearPendingUploadItem();
+            resetForm();
+            onClose();
+            runBackgroundUpload(batchPayloads);
             return;
         }
 
         // ── Single Item Submission Path ──
+        const payload = buildPayload();
+
+        // Validate source URL if present
+        if (payload.sourceUrl) {
+            let url = payload.sourceUrl.trim();
+            const blockedDomains = ['pornhub', 'xvideos', 'xnxx', 'xhamster', 'redtube', 'onlyfans', 'chaturbate'];
+            const urlLower = url.toLowerCase();
+
+            if (blockedDomains.some(d => urlLower.includes(d))) {
+                useUiStore.getState().showModal({
+                    title: 'Enlace no permitido',
+                    message: 'Solo se permiten enlaces a tiendas de ropa y sitios legítimos.',
+                    type: 'error',
+                    confirmText: 'Entendido'
+                });
+                return;
+            }
+
+            if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                url = 'https://' + url;
+                payload.sourceUrl = url;
+            }
+        }
+
+        // New single garment -> close immediately and upload in background
+        if (!isEditing) {
+            useUiStore.getState().clearPendingUploadItem();
+            resetForm();
+            onClose();
+            runBackgroundUpload([payload]);
+            return;
+        }
+
+        // Edit existing garment -> quick inline update
         setIsSubmitting(true);
         try {
-            const payload = buildPayload();
-            
-            // Validate source URL if present
-            if (payload.sourceUrl) {
-                let url = payload.sourceUrl.trim();
-                const blockedDomains = ['pornhub', 'xvideos', 'xnxx', 'xhamster', 'redtube', 'onlyfans', 'chaturbate'];
-                const urlLower = url.toLowerCase();
-                
-                if (blockedDomains.some(d => urlLower.includes(d))) {
-                    useUiStore.getState().showModal({
-                        title: 'Enlace no permitido',
-                        message: 'Solo se permiten enlaces a tiendas de ropa y sitios legítimos.',
-                        type: 'error',
-                        confirmText: 'Entendido'
-                    });
-                    setIsSubmitting(false);
-                    return;
-                }
-                
-                if (!url.startsWith('http://') && !url.startsWith('https://')) {
-                    url = 'https://' + url;
-                    payload.sourceUrl = url;
-                }
-            }
-            
-            // Check if brand is new and needs to be added to global database
             if (payload.brand) {
                 const normalizedBrand = normalizeBrand(payload.brand);
                 const brandExists = brands.some(b => normalizeBrand(b).toLowerCase() === normalizedBrand.toLowerCase());
-
                 if (!brandExists) {
                     try {
-                        console.log(`[AddItemModal] Adding new brand to database: ${normalizedBrand}`);
                         const response = await fetch('/api/brands', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -208,29 +275,15 @@ export default function AddItemModal({
                                 slug: generateSlug(normalizedBrand),
                             }),
                         });
-                        
-                        if (response.ok) {
-                            refetchBrands();
-                        }
+                        if (response.ok) refetchBrands();
                     } catch (brandErr) {
-                        console.warn('[AddItemModal] Failed to add new brand to global list:', brandErr);
+                        console.warn('[AddItemModal] Failed to add new brand:', brandErr);
                     }
                 }
             }
 
             const success = await onAdd(payload);
-
-            if (success === false) {
-                console.warn('[AddItemModal] Submission returned false');
-                return;
-            }
-
-            if (!isEditing) {
-                launchGarmentConfetti();
-                useUiStore.getState().clearPendingUploadItem();
-                resetForm();
-            }
-
+            if (success === false) return;
             onClose();
         } catch (err) {
             console.error('[AddItemModal] Error in handleSubmit:', err);
@@ -271,6 +324,12 @@ export default function AddItemModal({
     };
 
     const handleHeaderCloseClick = () => {
+        if (!isEditing && isProcessing) {
+            saveToPending();
+            onClose();
+            toast('Procesando en segundo plano');
+            return;
+        }
         if (!isEditing && (isBatch || image || formData.name.trim() !== '')) {
             setShowCancelConfirm(true);
         } else {
@@ -605,7 +664,7 @@ export default function AddItemModal({
                                         />
                                         <button
                                             type="button"
-                                            onClick={() => addMoreInputRef.current?.click()}
+                                            onClick={handleAddMorePhotos}
                                             disabled={isSubmitting || (isBatch && batchItems.length >= 20)}
                                             className="w-full py-2.5 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] text-[var(--foreground)] font-semibold text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 border border-[var(--border-color)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                                             title="Añadir más fotos de prendas"
@@ -689,8 +748,19 @@ export default function AddItemModal({
                             <div className="flex flex-col gap-2 pt-2">
                                 <button
                                     type="button"
-                                    onClick={() => setShowCancelConfirm(false)}
+                                    onClick={() => {
+                                        setShowCancelConfirm(false);
+                                        saveToPending();
+                                        onClose();
+                                    }}
                                     className="w-full py-3 rounded-xl bg-[var(--background-secondary)] hover:bg-[var(--border-color)] text-[var(--foreground)] font-semibold text-xs transition-colors cursor-pointer shadow-sm"
+                                >
+                                    Minimizar en segundo plano
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCancelConfirm(false)}
+                                    className="w-full py-2.5 rounded-xl text-[var(--foreground-secondary)] hover:bg-[var(--background-secondary)] font-semibold text-xs transition-colors cursor-pointer"
                                 >
                                     Seguir editando
                                 </button>
