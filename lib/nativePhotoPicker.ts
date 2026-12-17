@@ -24,16 +24,28 @@ function getSheetLabels(language?: string) {
     }
 }
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /**
- * On native iOS, shows Apple's real UIAlertController(.actionSheet):
- * - "Fototeca" -> opens official @capacitor/camera multi-select PHPicker (up to `limit` photos)
+ * On native iOS (Build #84+ with @capacitor/camera):
+ * - Shows Apple's real UIAlertController(.actionSheet)
+ * - "Fototeca" -> waits for sheet dismissal, then opens official multi-select PHPicker (up to 20 photos)
  * - "Hacer foto" -> returns choice='camera' so caller opens Klozet's custom floating CameraModal
+ *
+ * On older iOS binaries without @capacitor/camera, skips the old single-select native sheet
+ * and falls back to <input type="file" accept="image/*" multiple> so 20-photo multi-select always works.
  */
 export async function pickNativeGarmentPhotos(options: {
     limit?: number;
     language?: string;
 } = {}): Promise<NativePhotoPickResult> {
     if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) {
+        return { choice: 'fallback', files: [] };
+    }
+
+    // Older native builds without @capacitor/camera had single-select UIImagePickerController;
+    // fall back to native <input type="file" multiple> which supports selecting up to 20 photos.
+    if (!Capacitor.isPluginAvailable('Camera')) {
         return { choice: 'fallback', files: [] };
     }
 
@@ -57,6 +69,9 @@ export async function pickNativeGarmentPhotos(options: {
         }
 
         if (res?.choice === 'library') {
+            // Wait for UIAlertController dismiss animation (~300ms) so iOS never drops PHPicker presentation
+            await wait(350);
+
             try {
                 const { Camera } = await import('@capacitor/camera');
                 const picked = await Camera.pickImages({
@@ -69,7 +84,7 @@ export async function pickNativeGarmentPhotos(options: {
 
                 for (let idx = 0; idx < photos.length; idx++) {
                     const photo = photos[idx];
-                    const src = photo.webPath || photo.path;
+                    const src = photo.webPath || (photo.path ? Capacitor.convertFileSrc(photo.path) : '');
                     if (!src) continue;
                     try {
                         const response = await fetch(src);
