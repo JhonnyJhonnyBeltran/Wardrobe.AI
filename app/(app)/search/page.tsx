@@ -731,70 +731,105 @@ export default function SearchPage() {
     return chips;
   }, [history, user?.preferredStyles]);
 
+  const LOOP_COPIES = 7;
+  const MID_COPY_INDEX = 3;
   const isAdjustingScrollRef = useRef(false);
+  const isTouchingChipsRef = useRef(false);
+  const scrollSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loopedChips = useMemo(() => {
     if (recommendationChips.length === 0) return [];
-    return [0, 1, 2, 3].flatMap((loopIndex) =>
+    return Array.from({ length: LOOP_COPIES }, (_, loopIndex) =>
       recommendationChips.map((chip) => ({
         ...chip,
         loopKey: `${loopIndex}-${chip.text}`,
       }))
-    );
+    ).flat();
   }, [recommendationChips]);
+
+  const getOneLoopWidth = useCallback((el: HTMLDivElement): number => {
+    const count = recommendationChips.length;
+    if (count === 0) return 0;
+    const first = el.children[0] as HTMLElement | undefined;
+    const secondLoopFirst = el.children[count] as HTMLElement | undefined;
+    if (first && secondLoopFirst) {
+      const exact = secondLoopFirst.offsetLeft - first.offsetLeft;
+      if (exact > 0) return exact;
+    }
+    return el.scrollWidth / LOOP_COPIES;
+  }, [recommendationChips.length]);
+
+  const recenterChipsScroll = useCallback((force = false) => {
+    const el = chipsScrollRef.current;
+    if (!el || isAdjustingScrollRef.current) return;
+    const oneLoop = getOneLoopWidth(el);
+    if (oneLoop <= 0) return;
+
+    const minSafe = oneLoop * 1.2;
+    const maxSafe = oneLoop * (LOOP_COPIES - 2.2);
+
+    if (force || el.scrollLeft < minSafe || el.scrollLeft > maxSafe) {
+      const offsetInLoop = ((el.scrollLeft % oneLoop) + oneLoop) % oneLoop;
+      const target = oneLoop * MID_COPY_INDEX + offsetInLoop;
+      if (Math.abs(el.scrollLeft - target) > 1) {
+        isAdjustingScrollRef.current = true;
+        el.scrollLeft = target;
+        requestAnimationFrame(() => {
+          isAdjustingScrollRef.current = false;
+        });
+      }
+    }
+  }, [getOneLoopWidth]);
 
   useEffect(() => {
     const el = chipsScrollRef.current;
     if (!el || recommendationChips.length === 0) return;
     const raf = requestAnimationFrame(() => {
-      const oneLoop = el.scrollWidth / 4;
-      if (oneLoop > 0 && el.scrollLeft < 10) {
+      const oneLoop = getOneLoopWidth(el);
+      if (oneLoop > 0) {
         isAdjustingScrollRef.current = true;
-        el.scrollLeft = oneLoop;
+        el.scrollLeft = oneLoop * MID_COPY_INDEX;
         requestAnimationFrame(() => {
           isAdjustingScrollRef.current = false;
         });
       }
     });
-    return () => cancelAnimationFrame(raf);
-  }, [recommendationChips.length]);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (scrollSettleTimerRef.current) {
+        clearTimeout(scrollSettleTimerRef.current);
+      }
+    };
+  }, [recommendationChips.length, getOneLoopWidth]);
 
   const handleChipsInfiniteScroll = () => {
     if (isAdjustingScrollRef.current) return;
     const el = chipsScrollRef.current;
     if (!el) return;
-    const oneLoop = el.scrollWidth / 4;
+    const oneLoop = getOneLoopWidth(el);
     if (oneLoop <= 0) return;
-    if (el.scrollLeft < oneLoop * 0.5) {
-      isAdjustingScrollRef.current = true;
-      el.scrollLeft += oneLoop;
-      requestAnimationFrame(() => {
-        isAdjustingScrollRef.current = false;
-      });
-    } else if (el.scrollLeft > oneLoop * 2.5) {
-      isAdjustingScrollRef.current = true;
-      el.scrollLeft -= oneLoop;
-      requestAnimationFrame(() => {
-        isAdjustingScrollRef.current = false;
-      });
+
+    // Emergency wrap only near outer runway so iOS momentum & GPU tiles stay intact
+    if (el.scrollLeft < oneLoop * 0.8 || el.scrollLeft > oneLoop * (LOOP_COPIES - 1.8)) {
+      recenterChipsScroll(true);
+      return;
     }
+
+    // Silently recenter back to the middle copy once momentum settles
+    if (scrollSettleTimerRef.current) {
+      clearTimeout(scrollSettleTimerRef.current);
+    }
+    scrollSettleTimerRef.current = setTimeout(() => {
+      if (!isTouchingChipsRef.current) {
+        recenterChipsScroll(true);
+      }
+    }, 120);
   };
 
   const scrollChipsCarousel = (direction: 'left' | 'right') => {
     const el = chipsScrollRef.current;
     if (!el) return;
-    const oneLoop = el.scrollWidth / 4;
-    if (oneLoop > 0) {
-      isAdjustingScrollRef.current = true;
-      if (direction === 'left' && el.scrollLeft < oneLoop * 0.8) {
-        el.scrollLeft += oneLoop;
-      } else if (direction === 'right' && el.scrollLeft > oneLoop * 2.2) {
-        el.scrollLeft -= oneLoop;
-      }
-      requestAnimationFrame(() => {
-        isAdjustingScrollRef.current = false;
-      });
-    }
+    recenterChipsScroll(false);
     el.scrollBy({
       left: direction === 'left' ? -260 : 260,
       behavior: 'smooth',
@@ -865,7 +900,22 @@ export default function SearchPage() {
               <div
                 ref={chipsScrollRef}
                 onScroll={handleChipsInfiniteScroll}
-                className="w-full flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 px-6 sm:px-8 touch-pan-x scroll-auto"
+                onTouchStart={() => {
+                  isTouchingChipsRef.current = true;
+                }}
+                onTouchEnd={() => {
+                  isTouchingChipsRef.current = false;
+                  if (scrollSettleTimerRef.current) {
+                    clearTimeout(scrollSettleTimerRef.current);
+                  }
+                  scrollSettleTimerRef.current = setTimeout(() => {
+                    recenterChipsScroll(true);
+                  }, 160);
+                }}
+                onTouchCancel={() => {
+                  isTouchingChipsRef.current = false;
+                }}
+                className="w-full flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 touch-pan-x overscroll-x-none scroll-auto"
               >
                 {loopedChips.map((chip) => {
                   const isSelected = query.toLowerCase() === chip.text.toLowerCase();
