@@ -8,12 +8,14 @@
     :root {
       --bg: #ffffff;
       --card: #ffffff;
-      --surface: #f2f2f7;
-      --surface-2: #e8e8ed;
+      --garment-bg: #ffffff;
+      --surface: #f4f4f5;
+      --surface-2: #e4e4e7;
       --fg: #09090b;
       --fg-2: #71717a;
+      --fg-3: #a1a1aa;
       --border: rgba(0, 0, 0, 0.08);
-      --glass: rgba(255, 255, 255, 0.88);
+      --glass: rgba(255, 255, 255, 0.85);
       --icon: #71717a;
       --pink: #ff66c4;
     }
@@ -21,24 +23,34 @@
       :root {
         --bg: #111113;
         --card: #18181b;
+        --garment-bg: rgba(24, 24, 27, 0.5);
         --surface: #1f1f23;
         --surface-2: #27272a;
         --fg: #ffffff;
         --fg-2: #a1a1aa;
+        --fg-3: #71717a;
         --border: rgba(255, 255, 255, 0.12);
-        --glass: rgba(17, 17, 19, 0.88);
+        --glass: rgba(17, 17, 19, 0.85);
         --icon: #a1a1aa;
       }
       .k-light { display: none !important; }
       .k-dark { display: block !important; }
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
     html, body {
       min-height: 100%;
       width: 100%;
       background: var(--bg);
       color: var(--fg);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, sans-serif;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
       -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
     }
@@ -57,32 +69,33 @@
     .page {
       max-width: 640px;
       margin: 0 auto;
-      padding: calc(env(safe-area-inset-top, 16px) + 12px) 16px calc(env(safe-area-inset-bottom, 0px) + 104px);
+      padding: calc(env(safe-area-inset-top, 16px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 108px);
     }
 
-    /* Closet Top Row: Kloe Pink Pill + Streak Flame */
+    /* Closet Top Row: Exact KloeHeroBanner + StreakFlameButton */
     .top-row {
       display: flex;
       align-items: center;
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 20px;
     }
     .kloe-pill {
       flex: 1;
-      height: 76px;
+      min-width: 0;
+      min-height: 78px;
       border-radius: 9999px;
       background: var(--pink);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 18px;
+      padding: 12px 16px;
       gap: 12px;
-      box-shadow: 0 6px 20px -6px rgba(255, 102, 196, 0.42);
+      box-shadow: 0 8px 24px -8px rgba(255, 102, 196, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
     }
-    .kloe-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
-    .kloe-pill img { width: 42px; height: 48px; object-fit: contain; flex-shrink: 0; }
+    .kloe-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+    .kloe-pill img { width: 46px; height: 52px; object-fit: contain; flex-shrink: 0; }
     .kloe-text {
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 700;
       color: #ffffff;
       letter-spacing: -0.02em;
@@ -90,12 +103,14 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .kloe-chevron { color: rgba(255, 255, 255, 0.85); flex-shrink: 0; }
     @media (prefers-color-scheme: dark) {
       .kloe-text { color: #09090b; }
+      .kloe-chevron { color: rgba(9, 9, 11, 0.72); }
     }
     .flame-pill {
-      min-width: 80px;
-      height: 76px;
+      min-width: 78px;
+      height: 78px;
       padding: 0 14px;
       border-radius: 9999px;
       background: var(--surface);
@@ -103,30 +118,34 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 2px;
+      gap: 1px;
       flex-shrink: 0;
     }
     .flame-mask {
-      width: 34px;
+      width: 36px;
       height: 36px;
       background-color: #a1a1aa;
       -webkit-mask: url('streak-flame.png') no-repeat center / contain;
       mask: url('streak-flame.png') no-repeat center / contain;
     }
     .flame-num {
-      font-size: 24px;
-      font-weight: 800;
+      font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif;
+      font-size: 25px;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
       color: #a1a1aa;
+      line-height: 1;
       letter-spacing: -0.02em;
+      margin-left: -2px;
     }
 
-    /* Closet Sub-tabs */
+    /* Closet Sub-tabs (exact Closet page proportions) */
     .tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       border-bottom: 1px solid var(--border);
       margin-bottom: 16px;
+      padding-top: 4px;
     }
     .tab-btn {
       background: none;
@@ -136,7 +155,7 @@
       align-items: center;
       justify-content: center;
       position: relative;
-      color: var(--icon);
+      color: var(--fg-3);
       cursor: pointer;
     }
     .tab-btn.active { color: var(--pink); }
@@ -144,14 +163,14 @@
       content: '';
       position: absolute;
       bottom: 0;
-      left: 22%;
-      right: 22%;
+      left: 12px;
+      right: 12px;
       height: 2.5px;
       border-radius: 9999px;
       background: var(--pink);
     }
 
-    /* Grids & Cards */
+    /* Grids & Cards — 1:1 match with live Closet Card (pure 3/4 garment card, no text below, subtle heart top-right) */
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -160,9 +179,10 @@
     }
     .garment-card {
       min-width: 0;
+      position: relative;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 22px;
+      border-radius: 24px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -170,20 +190,29 @@
     .garment-img-box {
       width: 100%;
       aspect-ratio: 3 / 4;
-      background: #ffffff;
+      background: var(--garment-bg);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 10px;
       overflow: hidden;
+      position: relative;
     }
     .garment-img-box img {
       width: 100%;
       height: 100%;
       object-fit: contain;
+      transform: scale(0.86);
+    }
+    .garment-heart {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      color: #a1a1aa;
+      opacity: 0.85;
+      pointer-events: none;
     }
     .garment-meta {
-      padding: 8px 11px 10px;
+      padding: 8px 12px 10px;
       font-size: 12.5px;
       font-weight: 600;
       color: var(--fg);
@@ -196,7 +225,7 @@
     .outfit-collage {
       width: 100%;
       aspect-ratio: 3 / 4;
-      background: #ffffff;
+      background: var(--garment-bg);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -244,12 +273,12 @@
     }
 
     .skel-card {
-      border-radius: 22px;
+      border-radius: 24px;
       aspect-ratio: 3 / 4;
       break-inside: avoid;
-      margin-bottom: 12px;
     }
-    .skel-card.tall { aspect-ratio: 4 / 5; }
+    .masonry .skel-card { margin-bottom: 12px; border-radius: 20px; }
+    .masonry .skel-card.tall { aspect-ratio: 4 / 5; }
 
     /* Calendar Mini View */
     .cal-box {
@@ -407,6 +436,7 @@
             <img src="k-bubble-black.png" alt="Kloe" class="k-dark" />
             <span class="kloe-text">¿Qué me pongo hoy?</span>
           </div>
+          <svg class="kloe-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </div>
         <div class="flame-pill" id="streak-pill">
           <span class="flame-mask" id="streak-flame"></span>
@@ -516,13 +546,13 @@
       function renderClosetItems() {
         var container = document.getElementById('closet-items-panel');
         var items = Array.isArray(vault.closetItems) ? vault.closetItems : [];
+        var heartSvg = '<svg class="garment-heart" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
         var html = '<div class="grid-2">';
         items.forEach(function (it) {
           var src = resolveImg(it.imageUrl);
           if (src) {
             html += '<div class="garment-card">' +
-              '<div class="garment-img-box"><img src="' + src + '" alt="' + esc(it.name) + '" /></div>' +
-              '<div class="garment-meta">' + esc(it.name || 'Prenda') + '</div>' +
+              '<div class="garment-img-box"><img src="' + src + '" alt="' + esc(it.name) + '" />' + heartSvg + '</div>' +
               '</div>';
           }
         });
