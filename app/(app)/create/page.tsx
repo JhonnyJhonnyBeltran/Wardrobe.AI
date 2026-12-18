@@ -1042,7 +1042,7 @@ function CreateOutfitContent() {
 
                                 {/* Mobile Calendar Scheduling (Switch disabled by default -> defaults to today when enabled) */}
                                 {isPro ? (
-                                    <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--border-color)] shadow-xs overflow-hidden">
+                                    <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--border-color)] shadow-xs shrink-0">
                                         <div className="flex items-center justify-between gap-3">
                                             <div className="flex items-center gap-2.5 min-w-0">
                                                 <motion.div
@@ -1056,8 +1056,8 @@ function CreateOutfitContent() {
                                                     <Calendar className="w-4 h-4" />
                                                 </motion.div>
                                                 <div className="min-w-0">
-                                                    <p className="text-xs font-bold text-[var(--foreground)]">Programar en Calendario</p>
-                                                    <p className="text-[10px] text-[var(--foreground-tertiary)]">
+                                                    <p className="text-xs font-bold text-[var(--foreground)] leading-tight">Programar en Calendario</p>
+                                                    <p className="text-[11px] text-[var(--foreground-tertiary)] leading-tight mt-0.5">
                                                         {scheduledDate ? 'Guardado en tu calendario' : 'Activa para asignar un día'}
                                                     </p>
                                                 </div>
@@ -1074,12 +1074,12 @@ function CreateOutfitContent() {
                                                         setScheduledDate(getTodayLocalSql());
                                                     }
                                                 }}
-                                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 cursor-pointer shrink-0 ${scheduledDate ? 'bg-[var(--brand-pink)]' : 'bg-zinc-300 dark:bg-zinc-700'}`}
+                                                className={`relative inline-flex h-7 w-12 items-center rounded-full p-[2px] transition-colors duration-200 cursor-pointer shrink-0 ${scheduledDate ? 'bg-[var(--brand-pink)]' : 'bg-zinc-300 dark:bg-zinc-700'}`}
                                             >
                                                 <motion.span
-                                                    layout
+                                                    animate={{ x: scheduledDate ? 20 : 0 }}
                                                     transition={{ type: 'spring', stiffness: 520, damping: 32 }}
-                                                    className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm ${scheduledDate ? 'translate-x-[22px]' : 'translate-x-[2px]'}`}
+                                                    className="inline-block h-6 w-6 rounded-full bg-white shadow-sm"
                                                 />
                                             </button>
                                         </div>
@@ -1409,8 +1409,8 @@ function CreateOutfitContent() {
                                             <Calendar className="w-4 h-4" />
                                         </motion.div>
                                         <div className="min-w-0">
-                                            <p className="text-xs font-bold text-[var(--foreground)]">Programar en Calendario</p>
-                                            <p className="text-[10px] text-[var(--foreground-tertiary)]">
+                                            <p className="text-xs font-bold text-[var(--foreground)] leading-tight">Programar en Calendario</p>
+                                            <p className="text-[11px] text-[var(--foreground-tertiary)] leading-tight mt-0.5">
                                                 {scheduledDate ? 'Guardado en tu calendario' : 'Activa para asignar un día'}
                                             </p>
                                         </div>
@@ -1426,12 +1426,12 @@ function CreateOutfitContent() {
                                                 setScheduledDate(getTodayLocalSql());
                                             }
                                         }}
-                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 cursor-pointer shrink-0 ${scheduledDate ? 'bg-[var(--brand-pink)]' : 'bg-zinc-300 dark:bg-zinc-700'}`}
+                                        className={`relative inline-flex h-7 w-12 items-center rounded-full p-[2px] transition-colors duration-200 cursor-pointer shrink-0 ${scheduledDate ? 'bg-[var(--brand-pink)]' : 'bg-zinc-300 dark:bg-zinc-700'}`}
                                     >
                                         <motion.span
-                                            layout
+                                            animate={{ x: scheduledDate ? 20 : 0 }}
                                             transition={{ type: 'spring', stiffness: 520, damping: 32 }}
-                                            className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm ${scheduledDate ? 'translate-x-[22px]' : 'translate-x-[2px]'}`}
+                                            className="inline-block h-6 w-6 rounded-full bg-white shadow-sm"
                                         />
                                     </button>
                                 </div>

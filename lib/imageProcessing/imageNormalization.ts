@@ -20,8 +20,8 @@ export function getContentBoundingBox(imageData: ImageData): BoundingBox | null 
     let maxY = 0;
     let hasContent = false;
 
-    // Sample every pixel for accuracy (needed for precise cropping)
-    const alphaThreshold = 20;
+    // Sample every pixel for accuracy (low threshold preserves soft anti-aliased edges)
+    const alphaThreshold = 12;
     
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
@@ -40,8 +40,8 @@ export function getContentBoundingBox(imageData: ImageData): BoundingBox | null 
 
     if (!hasContent) return null;
 
-    // Add small margin to prevent edge clipping
-    const margin = 2;
+    // Add generous margin to prevent edge clipping on curved soles, collars & sleeves
+    const margin = 6;
     minX = Math.max(0, minX - margin);
     minY = Math.max(0, minY - margin);
     maxX = Math.min(width - 1, maxX + margin);

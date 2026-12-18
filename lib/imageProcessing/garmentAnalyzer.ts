@@ -289,9 +289,9 @@ export async function analyzeAndRepairGarment(
   const bgG = bgSamples > 0 ? bgGSum / bgSamples : 245;
   const bgB = bgSamples > 0 ? bgBSum / bgSamples : 245;
 
-  // 1. Tighten alpha matte, decontaminate background fringe, and restore 100% original RGB
-  const ALPHA_LOW = 64;
-  const ALPHA_HIGH = 196;
+  // 1. Preserve smooth anti-aliased garment edges, gently decontaminate fringe only on non-light garments, and restore 100% original RGB
+  const ALPHA_LOW = 18;
+  const ALPHA_HIGH = 225;
   const ALPHA_SPAN = ALPHA_HIGH - ALPHA_LOW;
   const isSolid = new Uint8Array(totalPixels);
   let solidCount = 0;
@@ -304,25 +304,27 @@ export async function analyzeAndRepairGarment(
       alpha = 0;
     } else if (alpha < ALPHA_HIGH) {
       alpha = Math.round(((alpha - ALPHA_LOW) / ALPHA_SPAN) * 255);
-      // Anti-halo: if semi-transparent fringe matches border background color, tighten it
-      const dr = oPixels[p] - bgR;
-      const dg = oPixels[p + 1] - bgG;
-      const db = oPixels[p + 2] - bgB;
-      const bgDist = Math.sqrt(dr * dr + dg * dg + db * db);
-      if (bgDist < 34) {
-        alpha = Math.round(alpha * 0.42);
+      // Anti-halo: only tighten fringe matching background on darker garments so white/cream edges are never chewed
+      if (!isLightGarmentHint && alpha < 140) {
+        const dr = oPixels[p] - bgR;
+        const dg = oPixels[p + 1] - bgG;
+        const db = oPixels[p + 2] - bgB;
+        const bgDist = Math.sqrt(dr * dr + dg * dg + db * db);
+        if (bgDist < 26) {
+          alpha = Math.round(alpha * 0.55);
+        }
       }
     } else {
       alpha = 255;
     }
 
-    // Restore original unedited RGB colors under the tightened alpha matte
+    // Restore original unedited RGB colors under the smooth alpha matte
     sPixels[p] = oPixels[p];
     sPixels[p + 1] = oPixels[p + 1];
     sPixels[p + 2] = oPixels[p + 2];
     sPixels[p + 3] = alpha;
 
-    if (alpha >= 96) {
+    if (alpha >= 64) {
       isSolid[i] = 1;
       solidCount++;
     }

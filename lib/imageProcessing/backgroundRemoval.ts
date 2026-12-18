@@ -50,9 +50,9 @@ async function performBackgroundRemoval(
     let lastProgressUpdate = 0;
     
     try {
-        // Use requested model quality (isnet_quint8 for fast/balanced, isnet_fp16 for quality)
+        // Always use high-precision fp16 model in Web Worker so garment edges (white sneakers, collars, laces) stay crisp
         const config: Config = {
-            model: (modelConfig.name as Config['model']) || 'isnet_quint8',
+            model: 'isnet_fp16',
             publicPath: modelConfig.publicPath,
             debug: false,
             device: 'cpu', // Detach loading & inference from GPU (runs via WASM in Web Worker, keeping GPU unblocked)
