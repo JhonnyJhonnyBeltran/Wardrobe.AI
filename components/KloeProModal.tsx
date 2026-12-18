@@ -83,53 +83,31 @@ export default function KloeProModal({
     try {
       haptics.tap();
 
-      if (isNative) {
-        const res = await purchaseRevenueCatPlan({
-          plan: selectedPlan,
-          appUserId: user?.id,
-          customerEmail: user?.email,
-        });
-
-        if (res.purchasedOrRestored) {
-          haptics.success();
-          await refreshProfile();
-          toast.success('¡Bienvenido a Klozet Pro!');
-          onClose();
-          if (redirectBackToCloset) {
-            router.push('/closet');
-          }
-          return;
-        }
-
-        if (res.cancelled) {
-          return;
-        }
-
-        if (res.error) {
-          toast.error(res.error);
-        }
-        return;
-      }
-
-      // Web: Direct Stripe Checkout session with Apple Pay, Google Pay & Card
-      const res = await fetch('/api/stripe/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: selectedPlan }),
+      // Unified RevenueCat checkout for both Native iOS (App Store IAP) & Web (RevenueCat Web Billing)
+      const res = await purchaseRevenueCatPlan({
+        plan: selectedPlan,
+        appUserId: user?.id,
+        customerEmail: user?.email,
       });
 
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson?.error || 'No se pudo iniciar la pasarela de pago');
-      }
-
-      const data = await res.json();
-      if (data?.url) {
-        window.location.href = data.url;
+      if (res.purchasedOrRestored) {
+        haptics.success();
+        await refreshProfile();
+        toast.success('¡Bienvenido a Klozet Pro!');
+        onClose();
+        if (redirectBackToCloset) {
+          router.push('/closet');
+        }
         return;
       }
 
-      throw new Error('No se recibió la URL de pago de Stripe.');
+      if (res.cancelled) {
+        return;
+      }
+
+      if (res.error) {
+        toast.error(res.error);
+      }
     } catch (err: any) {
       console.error('[KloeProModal] Checkout error:', err);
       toast.error(err?.message || 'No se pudo iniciar el pago.');

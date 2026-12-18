@@ -722,3 +722,21 @@ export async function restoreKlozetPurchases(appUserId?: string): Promise<boolea
     return false;
   }
 }
+
+/**
+ * Returns the RevenueCat Web Billing customer portal URL (managementURL) for the signed-in user.
+ */
+export async function getRevenueCatManagementUrl(appUserId?: string): Promise<string | null> {
+  if (typeof window === 'undefined' || isNativeCapacitor()) return null;
+
+  try {
+    await initRevenueCat(appUserId);
+    const { Purchases } = await import('@revenuecat/purchases-js');
+    if (!Purchases.isConfigured()) return null;
+    const customerInfo = await Purchases.getSharedInstance().getCustomerInfo();
+    return customerInfo?.managementURL || null;
+  } catch (err) {
+    console.warn('[RevenueCat] getRevenueCatManagementUrl warning:', err);
+    return null;
+  }
+}

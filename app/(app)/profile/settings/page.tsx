@@ -14,7 +14,7 @@ import { supabase } from '@/lib/supabase/client';
 import { clearNativeOfflineVault } from '@/lib/offline/syncOfflineVault';
 import { useTourStore } from '@/store/tourStore';
 import { useModerationStore } from '@/store/moderationStore';
-import { restoreKlozetPurchases } from '@/lib/revenuecat/client';
+import { restoreKlozetPurchases, getRevenueCatManagementUrl } from '@/lib/revenuecat/client';
 import Avatar from '@/components/Avatar';
 import { Card, Button } from '@/components';
 import Link from 'next/link';
@@ -124,15 +124,22 @@ export default function SettingsPage() {
     const handleOpenStripePortal = async () => {
         setIsOpeningPortal(true);
         try {
+            // 1. Prefer RevenueCat Web Billing management portal
+            const rcUrl = await getRevenueCatManagementUrl(user?.id);
+            if (rcUrl) {
+                window.location.href = rcUrl;
+                return;
+            }
+            // 2. Fallback for legacy direct Stripe subscriptions
             const res = await fetch('/api/stripe/portal', { method: 'POST' });
             const data = await res.json();
             if (data.url) {
                 window.location.href = data.url;
             } else {
-                toast.info(data.error || 'No hay sesión de Stripe activa para esta cuenta');
+                toast.info(data.error || 'No hay portal de suscripción web activo para esta cuenta');
             }
         } catch (err) {
-            toast.error('Error al abrir el portal de Stripe');
+            toast.error('Error al abrir el portal de suscripción');
         } finally {
             setIsOpeningPortal(false);
         }
@@ -1219,14 +1226,14 @@ export default function SettingsPage() {
                                 </div>
 
                                 <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4 text-left">
-                                    {/* Web Stripe portal — hidden inside native mobile app */}
+                                    {/* Web subscription portal (RevenueCat Web Billing) — hidden inside native mobile app */}
                                     {!isNativeMobile && (
                                         <div className="p-4 rounded-2xl bg-[var(--background-secondary)] space-y-3">
                                             <div className="text-xs font-bold text-[var(--foreground)] uppercase tracking-wider">
-                                                {tr('Pagos por Web (Stripe / Tarjeta)')}
+                                                {tr('Pagos por Web')}
                                             </div>
                                             <p className="text-xs text-[var(--foreground-secondary)] leading-relaxed">
-                                                {tr('Si te suscribiste por web con tarjeta, Apple Pay o Google Pay, puedes cancelar o cambiar de plan en el portal de Stripe:')}
+                                                {tr('Si te suscribiste desde el navegador web, puedes cancelar o cambiar de plan desde tu portal de suscripción:')}
                                             </p>
                                             <button
                                                 type="button"
@@ -1237,12 +1244,12 @@ export default function SettingsPage() {
                                                 {isOpeningPortal ? (
                                                     <>
                                                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                        <span>{tr('Conectando con Stripe...')}</span>
+                                                        <span>{tr('Abriendo portal...')}</span>
                                                     </>
                                                 ) : (
                                                     <>
                                                         <ExternalLink className="w-3.5 h-3.5" />
-                                                        <span>{tr('Abrir portal de suscripción en Stripe')}</span>
+                                                        <span>{tr('Abrir portal de suscripción')}</span>
                                                     </>
                                                 )}
                                             </button>
