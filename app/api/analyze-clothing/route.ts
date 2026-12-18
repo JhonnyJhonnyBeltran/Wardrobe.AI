@@ -5,6 +5,9 @@ import { checkIpRateLimit, getMadridDayKey } from '@/lib/closy/rateLimiter';
 import { getGeminiApiKey } from '@/lib/ai/geminiClient';
 import { validateUserSubscription, syncExpiredProfileIfNecessary } from '@/lib/server/subscriptionValidator';
 
+// Allow up to 60s on Vercel so cold starts + Gemini Vision never hit the 10s default timeout on garment #1
+export const maxDuration = 60;
+
 // In-memory hot cache for instant sub-millisecond responses on serverless instances
 const memoryImageCache = new Map<string, { data: AnalyzeResponse; timestamp: number }>();
 const MEMORY_CACHE_TTL = 1000 * 60 * 60 * 24; // 24 hours
@@ -260,7 +263,7 @@ Devuelve ÚNICAMENTE un JSON válido sin texto extra:
       try {
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 12000);
+        const timeout = setTimeout(() => controller.abort(), 18000);
 
         const generationConfig: Record<string, any> = {
           response_mime_type: 'application/json',

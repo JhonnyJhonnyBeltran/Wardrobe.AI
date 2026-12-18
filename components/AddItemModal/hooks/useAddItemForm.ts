@@ -231,14 +231,14 @@ export function useAddItemForm({
         });
     }, []);
 
-    // Downscale image to crisp JPEG (max 1024px) for accurate Gemini Vision brand & name recognition
+    // Downscale image to crisp JPEG (max 896px, ~75KB) for fast upload + accurate Gemini Vision logo reading
     const optimizeImageForVision = useCallback((dataUrl: string): Promise<string> => {
         return new Promise((resolve) => {
             const img = new window.Image();
             img.onload = () => {
                 let w = img.width;
                 let h = img.height;
-                const maxDim = 1024;
+                const maxDim = 896;
                 if (w > maxDim || h > maxDim) {
                     if (w > h) {
                         h = Math.round((h * maxDim) / w);
@@ -254,7 +254,7 @@ export function useAddItemForm({
                 const ctx = canvas.getContext('2d');
                 if (ctx) {
                     ctx.drawImage(img, 0, 0, w, h);
-                    resolve(canvas.toDataURL('image/jpeg', 0.88));
+                    resolve(canvas.toDataURL('image/jpeg', 0.84));
                 } else {
                     resolve(dataUrl);
                 }
@@ -262,6 +262,40 @@ export function useAddItemForm({
             img.onerror = () => resolve(dataUrl);
             img.src = dataUrl;
         });
+    }, []);
+
+    // Resilient AI classification with automatic retry (handles Vercel cold start / transient 504 on garment #1)
+    const analyzeClothingWithRetry = useCallback(async (visionBase64: string, maxAttempts = 3): Promise<any | null> => {
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 25000);
+            try {
+                const res = await fetch('/api/analyze-clothing', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ imageBase64: visionBase64 }),
+                    signal: controller.signal,
+                });
+                clearTimeout(timer);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.category && !isGenericName(data.name)) {
+                        return data;
+                    }
+                    // If server returned generic fallback, retry once more in case of transient model hiccup
+                    if (attempt === maxAttempts) return data;
+                } else if (res.status === 401 || res.status === 429) {
+                    return null;
+                }
+            } catch (err) {
+                clearTimeout(timer);
+                console.warn(`[AddItemForm] AI classification attempt ${attempt}/${maxAttempts} failed:`, err);
+            }
+            if (attempt < maxAttempts) {
+                await new Promise((r) => setTimeout(r, 600 * attempt));
+            }
+        }
+        return null;
     }, []);
 
     // Clear single active image and reset
@@ -346,17 +380,8 @@ export function useAddItemForm({
         const visionBase64 = await optimizeImageForVision(initialDataUrl);
         onItemProgress?.(14);
 
-        // Start AI classification in background
-        const analyzePromise = fetch('/api/analyze-clothing', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ imageBase64: visionBase64 })
-        })
-        .then(res => res.ok ? res.json() : null)
-        .catch(err => {
-            console.warn('[AddItemForm] AI classification fallback:', err);
-            return null;
-        });
+        // Start AI classification with retry in background
+        const analyzePromise = analyzeClothingWithRetry(visionBase64, 2);
 
         // Background removal with retry mechanism (up to 2 attempts)
         let processResult: any = null;
@@ -387,7 +412,14 @@ export function useAddItemForm({
         }
 
         try {
-            const aiAnalysis = await analyzePromise;
+            let aiAnalysis = await analyzePromise;
+            // If first garment's AI call failed while ONNX model was downloading, retry once now that network is free
+            if (!aiAnalysis || isGenericName(aiAnalysis?.name)) {
+                const retryAnalysis = await analyzeClothingWithRetry(visionBase64, 1);
+                if (retryAnalysis && !isGenericName(retryAnalysis?.name)) {
+                    aiAnalysis = retryAnalysis;
+                }
+            }
 
             let detectedColor = aiAnalysis?.color;
             let detectedColorHex = aiAnalysis?.colorHex;
@@ -625,22 +657,9 @@ export function useAddItemForm({
         setProcessingProgress(8);
         setError(null);
 
-        // 1. Kick off AI Classification immediately
-        const analyzePromise = (async () => {
-            try {
-                const res = await fetch('/api/analyze-clothing', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ imageBase64: originalDataUrl })
-                });
-                if (res.ok) {
-                    return await res.json();
-                }
-            } catch (err) {
-                console.warn('[AddItemForm] AI classification error:', err);
-            }
-            return null;
-        })();
+        // 1. Kick off AI Classification immediately with retry (handles cold start on garment #1)
+        const visionBase64 = await optimizeImageForVision(originalDataUrl);
+        const analyzePromise = analyzeClothingWithRetry(visionBase64, 3);
 
         // 2. Real-time form update: As soon as AI responds (~1s), populate name, type, and color immediately in UI!
         analyzePromise.then(async (aiAnalysis) => {

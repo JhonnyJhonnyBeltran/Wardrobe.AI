@@ -5,8 +5,8 @@
 
 import type { ProcessingQuality, ModelConfig } from './types';
 
-/** Maximum processing time before timeout (20 seconds for quality model) */
-export const MAX_PROCESSING_TIME_MS = 20000;
+/** Maximum processing time before timeout (45s so first garment downloading ONNX model never times out) */
+export const MAX_PROCESSING_TIME_MS = 45000;
 
 /** Default canvas dimensions (larger for better quality) */
 export const DEFAULT_CANVAS_WIDTH = 1200;
