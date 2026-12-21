@@ -7,7 +7,7 @@ import {
   resolveNotificationLanguage,
 } from './notificationCopy';
 
-const SCHEDULED_LANG_KEY = 'klozet_native_reminders_lang_v5';
+const SCHEDULED_LANG_KEY = 'klozet_native_reminders_lang_v6';
 const STREAK_NOTIF_IDS = [2001, 2002, 2003, 2004, 2005, 2006];
 
 /**
