@@ -190,7 +190,7 @@ async function preCropAndStraightenGarment(
                         URL.revokeObjectURL(objUrl);
                         resolve(blob && blob.size > 256 ? blob : sourceFile);
                     },
-                    'image/jpeg',
+                    needsRotation ? 'image/png' : 'image/jpeg',
                     0.94
                 );
             } catch {
