@@ -696,8 +696,11 @@ export default function KloePage() {
     fetchRemoteConvs();
   }, [user?.id]);
 
-  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
-    messagesEndRef.current?.scrollIntoView({ behavior, block: 'end' });
+  const scrollToBottom = (behavior: ScrollBehavior = 'auto') => {
+    const el = messagesContainerRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+    }
   };
 
   useEffect(() => {
@@ -1136,21 +1139,23 @@ export default function KloePage() {
     const html = document.documentElement;
     const body = document.body;
     const prevHtmlOverflow = html.style.overflow;
+    const prevHtmlScrollBehavior = html.style.scrollBehavior;
     const prevBodyOverflow = body.style.overflow;
     const prevBodyPosition = body.style.position;
     const prevBodyInset = body.style.inset;
     const prevBodyWidth = body.style.width;
 
     html.style.overflow = 'hidden';
+    html.style.scrollBehavior = 'auto';
     body.style.overflow = 'hidden';
     body.style.position = 'fixed';
     body.style.inset = '0';
     body.style.width = '100%';
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
 
     const resetWindowScroll = () => {
       if (window.scrollY !== 0 || html.scrollTop !== 0 || body.scrollTop !== 0) {
-        window.scrollTo(0, 0);
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
         html.scrollTop = 0;
         body.scrollTop = 0;
       }
@@ -1167,6 +1172,7 @@ export default function KloePage() {
       vv?.removeEventListener('scroll', resetWindowScroll);
       window.removeEventListener('scroll', resetWindowScroll);
       html.style.overflow = prevHtmlOverflow;
+      html.style.scrollBehavior = prevHtmlScrollBehavior;
       body.style.overflow = prevBodyOverflow;
       body.style.position = prevBodyPosition;
       body.style.inset = prevBodyInset;
@@ -1985,7 +1991,7 @@ export default function KloePage() {
               enterKeyHint="send"
               autoComplete="off"
               onFocus={() => {
-                window.scrollTo(0, 0);
+                window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
                 if (messagesContainerRef.current) {
                   messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
                 }

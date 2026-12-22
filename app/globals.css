@@ -140,6 +140,7 @@ html {
 /* Collapse home-indicator bottom padding while iOS virtual keyboard is open so bottom inputs sit flush */
 html[data-keyboard-open="true"] {
   --kb-safe-bottom: 0px;
+  scroll-behavior: auto !important;
 }
 
 .pt-safe {
