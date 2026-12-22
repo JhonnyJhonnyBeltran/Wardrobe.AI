@@ -199,13 +199,14 @@ export default function CreatePostPage() {
 
     const slides = useMemo(() => {
         const list: Array<{ type: 'photo'; url: string } | { type: 'outfit'; outfit: any }> = [];
-        if (realImage) list.push({ type: 'photo', url: realImage });
-        // When publishing a look from Kloe, keep the photo frame empty until the user adds their own photo
-        if (selectedOutfit && (!isFromKloe || realImage)) {
-            list.push({ type: 'outfit', outfit: selectedOutfit });
+        if (realImage) {
+            list.push({ type: 'photo', url: realImage });
+            if (selectedOutfit) {
+                list.push({ type: 'outfit', outfit: selectedOutfit });
+            }
         }
         return list;
-    }, [realImage, selectedOutfit, isFromKloe]);
+    }, [realImage, selectedOutfit]);
 
     const goToSlide = (index: number) => {
         setActiveSlide(index);
@@ -488,7 +489,10 @@ export default function CreatePostPage() {
                     console.warn('[CreatePost] Error updating tour step:', tourErr);
                 }
 
-                try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
+                try {
+                    sessionStorage.removeItem(DRAFT_KEY);
+                    sessionStorage.setItem('klozet_post_published_confetti', '1');
+                } catch {}
                 router.push('/profile');
             }
 
@@ -735,7 +739,7 @@ export default function CreatePostPage() {
                                         <div className="text-center">
                                             <p className="font-bold text-[var(--foreground)]">Añadir imagen</p>
                                             <p className="text-xs text-[var(--foreground-tertiary)] mt-0.5">
-                                                {isFromKloe ? 'Añade una foto para publicar tu look' : 'Opcional si usas Outfit'}
+                                                Añade una foto para tu publicación
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-2.5 w-full max-w-[260px]">
@@ -774,41 +778,12 @@ export default function CreatePostPage() {
                                 className="hidden"
                                 onChange={handleImageUpload}
                             />
-
-                            {/* Clean Add Image actions below frame when outfit is selected without image */}
-                            {selectedOutfit && !realImage && !isFromKloe && (
-                                <div className="flex items-center gap-2.5">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            haptics.tap();
-                                            setShowCamera(true);
-                                        }}
-                                        className="flex-1 py-3 px-4 rounded-full bg-[var(--card-bg)] border border-[var(--border-color)] hover:bg-[var(--background-secondary)] transition-colors flex items-center justify-center gap-2 text-sm font-semibold text-[var(--foreground)] cursor-pointer shadow-sm active:scale-98"
-                                    >
-                                        <Camera className="w-4 h-4 text-[var(--brand-pink)]" />
-                                        <span>Cámara</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            haptics.tap();
-                                            galleryInputRef.current?.click();
-                                        }}
-                                        className="flex-1 py-3 px-4 rounded-full bg-[var(--card-bg)] border border-[var(--border-color)] hover:bg-[var(--background-secondary)] transition-colors flex items-center justify-center gap-2 text-sm font-semibold text-[var(--foreground)] cursor-pointer shadow-sm active:scale-98"
-                                    >
-                                        <ImageIcon className="w-4 h-4 text-[var(--foreground-secondary)]" />
-                                        <span>Galería</span>
-                                    </button>
-                                </div>
-                            )}
                         </div>
 
                         {/* RIGHT COLUMN: Form & Logic */}
                         <div className="space-y-6 flex flex-col justify-start h-full py-2">
                             {/* Outfit Section */}
                             <div className="space-y-2">
-                                <label className="text-xs font-bold tracking-wider text-[var(--foreground-tertiary)] uppercase ml-1">Outfit vinculado</label>
                                 {selectedOutfit ? (
                                     <div className="flex items-center gap-4 p-4 bg-[var(--card-bg)] rounded-2xl border border-[var(--border-color)] shadow-sm">
                                         <div className="w-14 h-14 bg-[var(--background-secondary)] rounded-xl relative overflow-hidden shrink-0 border border-[var(--border-color)]/60 flex items-center justify-center">
@@ -867,8 +842,20 @@ export default function CreatePostPage() {
                                 )}
                             </div>
 
-                            {/* Style Tags Section */}
+                            {/* Caption Section (right below linked outfit) */}
                             <div className="space-y-2">
+                                <label className="text-xs font-bold tracking-wider text-[var(--foreground-tertiary)] uppercase ml-1">Descripción</label>
+                                <textarea
+                                    className="w-full p-4 rounded-2xl bg-[var(--card-bg)] border border-[var(--border-color)] outline-none focus:border-[var(--foreground-tertiary)] resize-none h-28 transition-all placeholder:text-[var(--foreground-tertiary)] text-sm shadow-sm"
+                                    placeholder="¿Qué estás vistiendo hoy?..."
+                                    value={caption}
+                                    onChange={(e) => setCaption(e.target.value)}
+                                />
+                            </div>
+
+                            {/* Style Tags Section (last) */}
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold tracking-wider text-[var(--foreground-tertiary)] uppercase ml-1">Estilos</label>
                                 {/* Main View: Selected style pills in brand pink (tap to remove) + Add/Close button */}
                                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
                                     {selectedStyles.map((styleKey) => {
@@ -969,17 +956,6 @@ export default function CreatePostPage() {
                                         </motion.div>
                                     )}
                                 </AnimatePresence>
-                            </div>
-
-                            {/* Caption Section */}
-                            <div className="space-y-2">
-                                <label className="text-xs font-bold tracking-wider text-[var(--foreground-tertiary)] uppercase ml-1">Descripción</label>
-                                <textarea
-                                    className="w-full p-4 rounded-2xl bg-[var(--card-bg)] border border-[var(--border-color)] outline-none focus:border-[var(--foreground-tertiary)] resize-none h-28 transition-all placeholder:text-[var(--foreground-tertiary)] text-sm shadow-sm"
-                                    placeholder="¿Qué estás vistiendo hoy?..."
-                                    value={caption}
-                                    onChange={(e) => setCaption(e.target.value)}
-                                />
                             </div>
 
                             {errorMessage && (

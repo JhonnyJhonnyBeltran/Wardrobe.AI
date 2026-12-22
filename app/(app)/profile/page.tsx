@@ -31,6 +31,8 @@ import { Avatar, Button as UiButton, OutfitCard, EmptyState, KloeEmptyVisual, Sk
 import PostCard, { type Post } from '@/components/Feed/PostCard';
 import FolderPreview from '@/components/FolderPreview';
 import { useUiStore } from '@/store/uiStore';
+import { launchGarmentConfetti } from '@/lib/confetti';
+import { haptics } from '@/lib/haptic';
 
 // Simple Button Component Local
 function Button({ className, children, ...props }: any) {
@@ -83,6 +85,17 @@ export default function ProfilePage() {
   const [folderToDelete, setFolderToDelete] = useState<SaveFolder | null>(null);
   const [isDeletingFolder, setIsDeletingFolder] = useState(false);
   const [showAvatarModal, setShowAvatarModal] = useState(false);
+
+  // Fire celebratory confetti when landing on profile right after publishing a new post
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('klozet_post_published_confetti') === '1') {
+        sessionStorage.removeItem('klozet_post_published_confetti');
+        haptics.success();
+        launchGarmentConfetti();
+      }
+    } catch {}
+  }, []);
 
   // Hide TabBar when viewing profile photo in fullscreen
   useEffect(() => {
