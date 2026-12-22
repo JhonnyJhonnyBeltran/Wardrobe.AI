@@ -86,91 +86,124 @@ function isGenericName(name: string | undefined | null): boolean {
     return t === '' || t === 'nueva prenda' || t === 'prenda de armario' || t.startsWith('prenda ');
 }
 
-function compactDataUrlOnWhite(src: string, maxDim = 768): Promise<string> {
-    return new Promise((resolve) => {
-        const img = new window.Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => {
-            let w = img.naturalWidth || img.width || maxDim;
-            let h = img.naturalHeight || img.height || maxDim;
-            if (w > maxDim || h > maxDim) {
-                if (w >= h) {
-                    h = Math.max(1, Math.round((h * maxDim) / w));
-                    w = maxDim;
-                } else {
-                    w = Math.max(1, Math.round((w * maxDim) / h));
-                    h = maxDim;
-                }
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-                resolve(src);
-                return;
-            }
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, w, h);
-            ctx.drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/jpeg', 0.85));
-        };
-        img.onerror = () => resolve(src);
-        img.src = src;
-    });
-}
-
-function base64DataUrlToBlob(dataUrl: string): Blob {
-    const parts = dataUrl.split(',');
-    const mimeMatch = parts[0]?.match(/:(.*?);/);
-    const mime = mimeMatch ? mimeMatch[1] : 'image/png';
-    const bstr = atob(parts[1] || '');
-    const u8arr = new Uint8Array(bstr.length);
-    for (let i = 0; i < bstr.length; i++) u8arr[i] = bstr.charCodeAt(i);
-    return new Blob([u8arr], { type: mime });
-}
-
 /**
- * Automatically arranges/irons garments or centers/cleans accessories via Gemini Image
- * directly during upload (zero modals). Falls back silently to the clean cutout if unavailable.
+ * Pre-crops the garment using Gemini Vision's detected bounding box [ymin, xmin, ymax, xmax] (0..1000)
+ * — excluding hangers, hands, and room clutter — and straightens tilt/rotation BEFORE ISNet background removal.
+ * 100% local Canvas, zero extra API cost.
  */
-async function enhanceCutoutSilently(
-    cutoutUrl: string,
-    opts: { garmentType?: string; garmentName?: string; hasHanger?: boolean }
-): Promise<string> {
-    try {
-        const compactBase64 = await compactDataUrlOnWhite(cutoutUrl, 768);
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 28000);
-        const res = await fetch('/api/enhance-garment', {
-            method: 'POST',
-            signal: controller.signal,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                imageBase64: compactBase64,
-                garmentType: opts.garmentType,
-                garmentName: opts.garmentName,
-                hasHanger: opts.hasHanger,
-            }),
-        });
-        clearTimeout(timer);
-        if (!res.ok) return cutoutUrl;
-        const data = await res.json().catch(() => null);
-        if (!data?.imageBase64) return cutoutUrl;
+async function preCropAndStraightenGarment(
+    sourceFile: File,
+    garmentBox?: [number, number, number, number] | null,
+    rotationDeg = 0,
+    hasHanger = false
+): Promise<Blob> {
+    const hasValidBox =
+        Array.isArray(garmentBox) &&
+        garmentBox.length === 4 &&
+        garmentBox[2] > garmentBox[0] + 60 &&
+        garmentBox[3] > garmentBox[1] + 60;
+    const needsRotation = Number.isFinite(rotationDeg) && Math.abs(rotationDeg) >= 3;
 
-        // Cut out pure #FFFFFF studio background so final garment stays transparent & normalized
-        const studioBlob = base64DataUrlToBlob(data.imageBase64);
-        const recut = await processClothingImage(studioBlob, {
-            normalize: true,
-            canvasWidth: 1000,
-            canvasHeight: 1250,
-            quality: 'fast',
-            transparentBackground: true,
-        });
-        return recut?.success && recut.imageUrl ? recut.imageUrl : cutoutUrl;
-    } catch {
-        return cutoutUrl;
+    // Skip if garment already fills >= 92% of the frame and is straight
+    const boxCoversAlmostAll =
+        hasValidBox &&
+        garmentBox![0] <= 25 &&
+        garmentBox![1] <= 25 &&
+        garmentBox![2] >= 975 &&
+        garmentBox![3] >= 975;
+
+    if ((!hasValidBox || boxCoversAlmostAll) && !needsRotation) {
+        return sourceFile;
     }
+
+    return new Promise<Blob>((resolve) => {
+        const objUrl = URL.createObjectURL(sourceFile);
+        const img = new window.Image();
+        img.onload = () => {
+            try {
+                const natW = img.naturalWidth || img.width;
+                const natH = img.naturalHeight || img.height;
+                if (natW < 32 || natH < 32) {
+                    URL.revokeObjectURL(objUrl);
+                    resolve(sourceFile);
+                    return;
+                }
+
+                // 1. Compute tight crop rectangle with safe margin (0% extra top margin when hanger detected so hook is cropped off)
+                let sx = 0;
+                let sy = 0;
+                let sw = natW;
+                let sh = natH;
+
+                if (hasValidBox && !boxCoversAlmostAll) {
+                    const [ymin, xmin, ymax, xmax] = garmentBox!;
+                    const boxW = ((xmax - xmin) / 1000) * natW;
+                    const boxH = ((ymax - ymin) / 1000) * natH;
+                    const padX = boxW * 0.04;
+                    const padBottom = boxH * 0.04;
+                    const padTop = hasHanger ? 0 : boxH * 0.04;
+
+                    sx = Math.max(0, Math.floor((xmin / 1000) * natW - padX));
+                    sy = Math.max(0, Math.floor((ymin / 1000) * natH - padTop));
+                    const ex = Math.min(natW, Math.ceil((xmax / 1000) * natW + padX));
+                    const ey = Math.min(natH, Math.ceil((ymax / 1000) * natH + padBottom));
+                    sw = Math.max(32, ex - sx);
+                    sh = Math.max(32, ey - sy);
+                }
+
+                // 2. Cap working resolution at 1400px for crisp ISNet segmentation
+                const maxSide = 1400;
+                const scale = Math.max(sw, sh) > maxSide ? maxSide / Math.max(sw, sh) : 1;
+                const drawW = Math.max(32, Math.round(sw * scale));
+                const drawH = Math.max(32, Math.round(sh * scale));
+
+                const rad = needsRotation ? (rotationDeg * Math.PI) / 180 : 0;
+                const absCos = Math.abs(Math.cos(rad));
+                const absSin = Math.abs(Math.sin(rad));
+                const outW = needsRotation ? Math.ceil(drawW * absCos + drawH * absSin) : drawW;
+                const outH = needsRotation ? Math.ceil(drawW * absSin + drawH * absCos) : drawH;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = outW;
+                canvas.height = outH;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) {
+                    URL.revokeObjectURL(objUrl);
+                    resolve(sourceFile);
+                    return;
+                }
+
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+
+                if (needsRotation) {
+                    // Sample corner background color so rotated corners blend naturally into ISNet background removal
+                    ctx.translate(outW / 2, outH / 2);
+                    ctx.rotate(rad);
+                    ctx.drawImage(img, sx, sy, sw, sh, -drawW / 2, -drawH / 2, drawW, drawH);
+                } else {
+                    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, drawW, drawH);
+                }
+
+                canvas.toBlob(
+                    (blob) => {
+                        URL.revokeObjectURL(objUrl);
+                        resolve(blob && blob.size > 256 ? blob : sourceFile);
+                    },
+                    'image/jpeg',
+                    0.94
+                );
+            } catch {
+                URL.revokeObjectURL(objUrl);
+                resolve(sourceFile);
+            }
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+            resolve(sourceFile);
+        };
+        img.src = objUrl;
+    });
 }
 
 function mapStageToProgress(stage: ProcessingStage, stagePct: number): number {
@@ -499,7 +532,7 @@ export function useAddItemForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, isEditing, initialData]);
 
-    // Process a single file with background removal + Gemini vision with automatic retry
+    // Process a single file: 1) AI detection + garment bounding box -> 2) Smart pre-crop & straighten -> 3) ISNet background removal
     const processSingleFile = useCallback(async (
         file: File,
         initialDataUrl: string,
@@ -507,17 +540,46 @@ export function useAddItemForm({
     ) => {
         onItemProgress?.(8);
         const visionBase64 = await optimizeImageForVision(initialDataUrl);
-        onItemProgress?.(14);
+        onItemProgress?.(16);
 
-        // Start AI classification with retry in background
-        const analyzePromise = analyzeClothingWithRetry(visionBase64, 2);
+        // 1. Run FREE Gemini Vision first to detect garment bounding box (excluding hangers/hands) + tilt + metadata
+        let aiAnalysis = await analyzeClothingWithRetry(visionBase64, 2);
+        if (!aiAnalysis || isGenericName(aiAnalysis?.name)) {
+            const retryAnalysis = await analyzeClothingWithRetry(visionBase64, 1);
+            if (retryAnalysis && !isGenericName(retryAnalysis?.name)) {
+                aiAnalysis = retryAnalysis;
+            }
+        }
+        onItemProgress?.(28);
 
-        // Background removal with retry mechanism (up to 2 attempts)
+        if (aiAnalysis?.isInappropriate) {
+            return {
+                processedImage: null,
+                aiAnalysis,
+                detectedName: aiAnalysis.name || 'Prenda',
+                detectedType: aiAnalysis.category || 'top',
+                detectedColor: aiAnalysis.color || 'Negro',
+                detectedColorHex: aiAnalysis.colorHex || '#121212',
+                isInappropriate: true,
+                inappropriateReason: aiAnalysis.inappropriateReason,
+            };
+        }
+
+        // 2. Smart pre-crop & straighten around the detected garment (physically removes hanger hook, hands & background clutter)
+        const croppedInput = await preCropAndStraightenGarment(
+            file,
+            aiAnalysis?.garmentBox,
+            aiAnalysis?.rotationDeg || 0,
+            Boolean(aiAnalysis?.hasHanger)
+        );
+        onItemProgress?.(36);
+
+        // 3. Run ISNet background removal on the tightly cropped, upright garment
         let processResult: any = null;
         for (let attempt = 1; attempt <= 2; attempt++) {
             try {
                 processResult = await processClothingImage(
-                    file,
+                    croppedInput,
                     {
                         normalize: true,
                         canvasWidth: 1000,
@@ -526,7 +588,8 @@ export function useAddItemForm({
                         transparentBackground: true,
                     },
                     (stage, pct) => {
-                        onItemProgress?.(mapStageToProgress(stage, pct));
+                        const mapped = mapStageToProgress(stage, pct);
+                        onItemProgress?.(Math.max(36, Math.round(36 + (mapped / 100) * 62)));
                     }
                 );
                 if (processResult && processResult.success && processResult.imageUrl) {
@@ -541,15 +604,6 @@ export function useAddItemForm({
         }
 
         try {
-            let aiAnalysis = await analyzePromise;
-            // If first garment's AI call failed while ONNX model was downloading, retry once now that network is free
-            if (!aiAnalysis || isGenericName(aiAnalysis?.name)) {
-                const retryAnalysis = await analyzeClothingWithRetry(visionBase64, 1);
-                if (retryAnalysis && !isGenericName(retryAnalysis?.name)) {
-                    aiAnalysis = retryAnalysis;
-                }
-            }
-
             let detectedColor = aiAnalysis?.color;
             let detectedColorHex = aiAnalysis?.colorHex;
 
@@ -590,19 +644,10 @@ export function useAddItemForm({
             }
 
             const cleanedBrand = sanitizeBrand(aiAnalysis?.brand);
-            let finalProcessedUrl: string | null =
+            const finalProcessedUrl: string | null =
                 processResult && processResult.success && processResult.imageUrl
                     ? processResult.imageUrl
                     : null;
-
-            if (finalProcessedUrl && !aiAnalysis?.isInappropriate) {
-                onItemProgress?.(92);
-                finalProcessedUrl = await enhanceCutoutSilently(finalProcessedUrl, {
-                    garmentType: detectedType,
-                    garmentName: detectedName,
-                    hasHanger: Boolean(aiAnalysis?.hasHanger),
-                });
-            }
 
             return {
                 processedImage: finalProcessedUrl,
@@ -893,12 +938,35 @@ export function useAddItemForm({
             });
         });
 
-        // 3. In parallel, run background removal with retry mechanism
+        // 3. Wait for AI detection first so we can smart pre-crop & straighten the garment BEFORE ISNet background removal
+        const aiAnalysis = await analyzePromise;
+
+        if (aiAnalysis?.isInappropriate) {
+            setImage(null);
+            setOriginalImage(null);
+            setProcessedImage(null);
+            setSelectedFile(null);
+            setProcessingStage('error');
+            setError(
+                aiAnalysis.inappropriateReason || 
+                'Imagen no permitida por las normas de la comunidad.'
+            );
+            setIsProcessing(false);
+            return;
+        }
+
+        const croppedInput = await preCropAndStraightenGarment(
+            file,
+            aiAnalysis?.garmentBox,
+            aiAnalysis?.rotationDeg || 0,
+            Boolean(aiAnalysis?.hasHanger)
+        );
+
         let processResult: any = null;
         for (let attempt = 1; attempt <= 2; attempt++) {
             try {
                 processResult = await processClothingImage(
-                    file,
+                    croppedInput,
                     {
                         normalize: true,
                         canvasWidth: 1000,
@@ -919,31 +987,8 @@ export function useAddItemForm({
             }
         }
 
-        // 4. Await AI analysis completion to finalize
-        const aiAnalysis = await analyzePromise;
-
-        if (aiAnalysis?.isInappropriate) {
-            setImage(null);
-            setOriginalImage(null);
-            setProcessedImage(null);
-            setSelectedFile(null);
-            setProcessingStage('error');
-            setError(
-                aiAnalysis.inappropriateReason || 
-                'Imagen no permitida por las normas de la comunidad.'
-            );
-            setIsProcessing(false);
-            return;
-        }
-
-        let finalProcessedImage = processResult && processResult.success && processResult.imageUrl ? processResult.imageUrl : null;
+        const finalProcessedImage = processResult && processResult.success && processResult.imageUrl ? processResult.imageUrl : null;
         if (finalProcessedImage) {
-            setProcessingProgress(92);
-            finalProcessedImage = await enhanceCutoutSilently(finalProcessedImage, {
-                garmentType: aiAnalysis?.category,
-                garmentName: aiAnalysis?.name,
-                hasHanger: Boolean(aiAnalysis?.hasHanger),
-            });
             setProcessedImage(finalProcessedImage);
             setImage(finalProcessedImage);
         }

@@ -25,6 +25,8 @@ export interface AnalyzeResponse {
   isWrinkled?: boolean;
   hasHanger?: boolean;
   needsEnhancement?: boolean;
+  garmentBox?: [number, number, number, number] | null;
+  rotationDeg?: number;
 }
 
 const INVALID_BRAND_VALUES = new Set([
@@ -248,10 +250,12 @@ Analiza detenidamente la fotografía real de la prenda u objeto subido por el us
    - "fabric": Algodón | Denim | Cuero | Lana | Lino | Poliéster | Punto | Seda | Pana | Sintético.
    - "season": "spring" | "summer" | "autumn" | "winter" | "all-season".
 
-5. CALIDAD DE LA FOTO (ARRUGAS Y PERCHA):
-   - "isWrinkled": true SOLO si la prenda tiene arrugas evidentes, pliegues marcados, está arrugada/doblada/amontonada o mal estirada. Pon false si la prenda ya está lisa, bien presentada o es una foto limpia de tienda/catálogo.
-   - "hasHanger": true si en la foto aparece una percha visible (gancho superior, barra de madera/plástico/metal, pinzas de pantalón o estructura de percha). Pon false si NO se ve ninguna percha.
-   - "needsEnhancement": true si isWrinkled es true O hasHanger es true; false si la prenda ya está lisa y sin percha.
+5. DETECCIÓN PRECISA DE LA PRENDA PARA RECORTE AUTOMÁTICO (MUY IMPORTANTE):
+   - "hasHanger": true si en la foto aparece una percha visible (gancho superior, barra de madera/plástico/metal, pinzas de pantalón). Pon false si NO se ve percha.
+   - "garmentBox": Array de 4 enteros [ymin, xmin, ymax, xmax] en escala normalizada 0 a 1000 que encuadra EXCLUSIVAMENTE la prenda principal (o calzado/bolso/accesorio):
+     * EXCLUYE por completo el gancho/barra de la percha que sobresale por arriba, manos sujetando la prenda, brazos, persona, fondo, cama o muebles.
+     * INCLUYE toda la prenda completa (cuello, mangas, perneras, bajo) sin cortar ningún borde de la prenda.
+   - "rotationDeg": Grados enteros (-180 a 180) para enderezar la prenda en vertical derecha (0 si ya está recta; 90/-90/180 si la foto está girada; o ángulo pequeño ej. -12 a 12 si está inclinada).
 
 Devuelve ÚNICAMENTE un JSON válido sin texto extra:
 {
@@ -264,9 +268,9 @@ Devuelve ÚNICAMENTE un JSON válido sin texto extra:
   "colorHex": "#hex",
   "fabric": "Tejido",
   "season": "all-season",
-  "isWrinkled": false,
   "hasHanger": false,
-  "needsEnhancement": false
+  "garmentBox": [100, 150, 920, 850],
+  "rotationDeg": 0
 }
 `;
 
@@ -327,9 +331,20 @@ Devuelve ÚNICAMENTE un JSON válido sin texto extra:
             if (parsed && parsed.category) {
               parsed.brand = sanitizeBrandValue(parsed.brand);
               parsed.name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
-              parsed.isWrinkled = Boolean(parsed.isWrinkled);
               parsed.hasHanger = Boolean(parsed.hasHanger);
-              parsed.needsEnhancement = Boolean(parsed.isWrinkled || parsed.hasHanger);
+              // Validate garmentBox [ymin, xmin, ymax, xmax] in 0..1000
+              if (
+                Array.isArray(parsed.garmentBox) &&
+                parsed.garmentBox.length === 4 &&
+                parsed.garmentBox.every((n) => typeof n === 'number' && Number.isFinite(n))
+              ) {
+                const [y1, x1, y2, x2] = parsed.garmentBox.map((n) => Math.max(0, Math.min(1000, Math.round(n))));
+                parsed.garmentBox = y2 > y1 + 40 && x2 > x1 + 40 ? [y1, x1, y2, x2] : null;
+              } else {
+                parsed.garmentBox = null;
+              }
+              const rawRot = Number(parsed.rotationDeg);
+              parsed.rotationDeg = Number.isFinite(rawRot) ? Math.max(-180, Math.min(180, Math.round(rawRot))) : 0;
 
               // 5. CACHE WRITE & USER QUOTA INCREMENT (only cache real non-generic analyses)
               if (!isGenericFallbackAnalysis(parsed)) {
