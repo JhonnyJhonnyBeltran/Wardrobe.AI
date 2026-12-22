@@ -29,6 +29,41 @@ function dataUrlToBlob(dataUrl: string): Blob {
   return new Blob([u8arr], { type: mime });
 }
 
+/** Downscales image to <= 768px JPEG on white bg before sending to Gemini to minimize input tokens & latency */
+function compactImageForEnhance(src: string, maxDim = 768): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      let w = img.naturalWidth || img.width || maxDim;
+      let h = img.naturalHeight || img.height || maxDim;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) {
+          h = Math.max(1, Math.round((h * maxDim) / w));
+          w = maxDim;
+        } else {
+          w = Math.max(1, Math.round((w * maxDim) / h));
+          h = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(src);
+        return;
+      }
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => resolve(src);
+    img.src = src;
+  });
+}
+
 export function GarmentEnhanceModal({
   isOpen,
   originalImage,
@@ -70,11 +105,12 @@ export function GarmentEnhanceModal({
     }, 350);
 
     try {
+      const compactBase64 = await compactImageForEnhance(originalImage, 768);
       const res = await fetch('/api/enhance-garment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          imageBase64: originalImage,
+          imageBase64: compactBase64,
           garmentType,
           garmentName,
           hasHanger,
