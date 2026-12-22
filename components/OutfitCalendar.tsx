@@ -200,36 +200,40 @@ export default function OutfitCalendar({
         localStorage.setItem(monthCacheKey, JSON.stringify(grouped));
       } catch {}
       const todayStr = formatDateToSQL(new Date());
-      const todayOutfits = grouped[todayStr] || [];
-      const activeLook = todayOutfits[0];
-      const activeImg =
-        activeLook?.image_url ||
-        activeLook?.items?.find((i: any) => i.image_url)?.image_url ||
-        null;
+      const monthStartStr = formatDateToSQL(startOfMonth);
+      const monthEndStr = formatDateToSQL(endOfMonth);
+      if (todayStr >= monthStartStr && todayStr <= monthEndStr) {
+        const todayOutfits = grouped[todayStr] || [];
+        const activeLook = todayOutfits[0];
+        const activeImg =
+          activeLook?.image_url ||
+          activeLook?.items?.find((i: any) => i.image_url)?.image_url ||
+          null;
 
-      syncNativeWidget({
-        userId: user.id,
-        hasOutfit: Boolean(activeLook),
-        outfitId: activeLook?.id || null,
-        outfitName: activeLook?.name || null,
-        outfitImageUrl: activeImg,
-        outfitItems: activeLook?.items || null,
-        date: todayStr,
-      });
-      const todayItemImgs = (activeLook?.items || [])
-        .map((it: any) => resolveToAbsoluteUrl(it?.image_url || it?.imageUrl))
-        .filter(Boolean)
-        .slice(0, 4);
-      syncOfflineVaultSection(
-        'calendarToday',
-        {
-          date: todayStr,
+        syncNativeWidget({
+          userId: user.id,
           hasOutfit: Boolean(activeLook),
-          name: activeLook?.name || null,
-          itemImages: todayItemImgs,
-        },
-        todayItemImgs
-      );
+          outfitId: activeLook?.id || null,
+          outfitName: activeLook?.name || null,
+          outfitImageUrl: activeImg,
+          outfitItems: activeLook?.items || null,
+          date: todayStr,
+        });
+        const todayItemImgs = (activeLook?.items || [])
+          .map((it: any) => resolveToAbsoluteUrl(it?.image_url || it?.imageUrl))
+          .filter(Boolean)
+          .slice(0, 4);
+        syncOfflineVaultSection(
+          'calendarToday',
+          {
+            date: todayStr,
+            hasOutfit: Boolean(activeLook),
+            name: activeLook?.name || null,
+            itemImages: todayItemImgs,
+          },
+          todayItemImgs
+        );
+      }
     } catch (error) {
       console.error('Error fetching calendar data:', error);
     } finally {

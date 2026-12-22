@@ -625,22 +625,40 @@ export async function GET(req: NextRequest) {
           : [];
 
         const computed = calculateStreakFromDates(rawDates, todayDate, recoveredDates);
-        streakCount = computed.streak;
-        streakActiveToday = computed.activeToday;
-        streakLost =
-          !todayOutfit &&
-          !computed.activeToday &&
-          (computed.canRecover || (rawDates.length > 0 && computed.streak === 0));
+        if (rawDates.length > 0) {
+          streakCount = computed.streak;
+          streakActiveToday = computed.activeToday;
+          streakLost =
+            !todayOutfit &&
+            !computed.activeToday &&
+            (computed.canRecover || computed.streak === 0);
 
-        if (!todayOutfit) {
-          const pastDates = rawDates.filter((d) => d <= todayDate).sort();
-          const latestPast = pastDates[pastDates.length - 1];
-          if (latestPast) {
-            const diffMs =
-              new Date(`${todayDate}T00:00:00Z`).getTime() -
-              new Date(`${latestPast}T00:00:00Z`).getTime();
-            daysSinceLastOutfit = Math.max(0, Math.round(diffMs / 86400000));
+          if (!todayOutfit) {
+            const pastDates = rawDates.filter((d) => d <= todayDate).sort();
+            const latestPast = pastDates[pastDates.length - 1];
+            if (latestPast) {
+              const diffMs =
+                new Date(`${todayDate}T00:00:00Z`).getTime() -
+                new Date(`${latestPast}T00:00:00Z`).getTime();
+              daysSinceLastOutfit = Math.max(0, Math.round(diffMs / 86400000));
+            }
           }
+        } else if (savedLocationRecord) {
+          // When RLS returns 0 rows from calendar_outfits for anonymous WidgetKit requests,
+          // honor the authenticated snapshot persisted in profiles.notification_preferences.widget_today
+          streakCount =
+            typeof savedLocationRecord.streak === 'number'
+              ? savedLocationRecord.streak
+              : todayOutfit
+                ? 1
+                : 0;
+          streakActiveToday = Boolean(todayOutfit) || Boolean(savedLocationRecord.streakActiveToday);
+          streakLost = !todayOutfit && Boolean(savedLocationRecord.streakLost);
+          daysSinceLastOutfit = todayOutfit
+            ? 0
+            : typeof savedLocationRecord.daysSinceLastOutfit === 'number'
+              ? savedLocationRecord.daysSinceLastOutfit
+              : 0;
         }
       } else if (typeof savedLocationRecord?.streak === 'number') {
         streakCount = savedLocationRecord.streak;

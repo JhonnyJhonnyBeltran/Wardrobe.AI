@@ -677,6 +677,19 @@ function CreateOutfitContent() {
                                 outfitId: savedOutfitId,
                                 outfitName,
                                 outfitImageUrl: publicImageUrl || firstItemImg?.imageUrl || (firstItemImg as any)?.image_url || null,
+                                outfitItems: flatItems.map((it: any) => ({
+                                    name: it?.name || null,
+                                    category: it?.category || null,
+                                    image_url: it?.imageUrl || it?.image_url || null,
+                                    position_x: it?.position_x ?? null,
+                                    position_y: it?.position_y ?? null,
+                                    scale: it?.scale ?? null,
+                                    rotation: it?.rotation ?? null,
+                                    layer_order: it?.layer_order ?? null,
+                                })),
+                                streakActiveToday: true,
+                                streakLost: false,
+                                daysSinceLastOutfit: 0,
                                 date: todayLocal,
                             });
                         }

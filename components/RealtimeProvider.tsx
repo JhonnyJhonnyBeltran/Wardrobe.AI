@@ -100,7 +100,12 @@ export function RealtimeProvider({
               name,
               image_url,
               outfit_items (
-                clothing_item:clothing_items (image_url)
+                position_x,
+                position_y,
+                scale,
+                rotation,
+                layer_order,
+                clothing_item:clothing_items (name, category, image_url)
               )
             )
           `)
@@ -111,7 +116,19 @@ export function RealtimeProvider({
           .maybeSingle();
 
         const activeLook = data?.outfits;
-        const imgUrl = activeLook?.image_url || activeLook?.outfit_items?.[0]?.clothing_item?.image_url || null;
+        const mappedItems = (activeLook?.outfit_items || [])
+          .filter((oi: any) => oi?.clothing_item?.image_url)
+          .map((oi: any) => ({
+            name: oi.clothing_item.name || null,
+            category: oi.clothing_item.category || null,
+            image_url: oi.clothing_item.image_url,
+            position_x: oi.position_x,
+            position_y: oi.position_y,
+            scale: oi.scale,
+            rotation: oi.rotation,
+            layer_order: oi.layer_order,
+          }));
+        const imgUrl = activeLook?.image_url || mappedItems[0]?.image_url || null;
         const { syncNativeWidget } = await import('@/lib/widgets/syncWidget');
         syncNativeWidget({
           userId: user.id,
@@ -119,6 +136,7 @@ export function RealtimeProvider({
           outfitId: activeLook?.id || null,
           outfitName: activeLook?.name || null,
           outfitImageUrl: imgUrl,
+          outfitItems: mappedItems.length > 0 ? mappedItems : null,
           date: todayStr,
         });
       } catch (err) {

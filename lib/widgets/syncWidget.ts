@@ -128,7 +128,12 @@ export async function syncNativeWidget(params?: string | WidgetSnapshotSyncOptio
             ...(typeof opts.streakActiveToday === 'boolean' ? { streakActiveToday: opts.streakActiveToday } : {}),
             ...(typeof opts.streakLost === 'boolean' ? { streakLost: opts.streakLost } : {}),
             ...(typeof opts.daysSinceLastOutfit === 'number' ? { daysSinceLastOutfit: opts.daysSinceLastOutfit } : {}),
-            date: opts.date || new Date().toISOString().split('T')[0],
+            date:
+              opts.date ||
+              (() => {
+                const now = new Date();
+                return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+              })(),
           }).catch(() => null);
         } else {
           bridge.reloadWidget().catch(() => null);
