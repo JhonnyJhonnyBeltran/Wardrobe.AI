@@ -1512,20 +1512,10 @@ export default function KloePage() {
                   className="w-full mt-3.5 bg-[var(--card-bg)] border border-[var(--border-color)] rounded-2xl p-4 shadow-sm space-y-3.5"
                 >
                   {/* Outfit Info Header */}
-                  <div className="flex items-center justify-between border-b border-[var(--border-color)]/60 pb-2.5">
-                    <div>
-                      <h4 className="text-sm font-bold text-[var(--foreground)]">
-                        {msg.recommended_outfit.name || 'Outfit Recomendado'}
-                      </h4>
-                      {msg.recommended_outfit.occasion && (
-                        <p className="text-[11px] text-[var(--foreground-tertiary)] capitalize">
-                          Para: {msg.recommended_outfit.occasion}
-                        </p>
-                      )}
-                    </div>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-pink)]/10 text-[var(--brand-pink)]">
-                      {msg.recommended_outfit.items.length} prendas
-                    </span>
+                  <div className="border-b border-[var(--border-color)]/60 pb-2.5">
+                    <h4 className="text-sm font-bold text-[var(--foreground)]">
+                      {msg.recommended_outfit.name || 'Outfit Recomendado'}
+                    </h4>
                   </div>
 
                   {/* Garments Preview Grid */}
