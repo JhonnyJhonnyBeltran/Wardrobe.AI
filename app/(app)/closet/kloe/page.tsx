@@ -1129,20 +1129,48 @@ export default function KloePage() {
     );
   });
 
-  // Prevent iOS WKWebView outer document scroll when virtual keyboard opens so input sits flush above keyboard
+  // Lock document scroll while Kloe is mounted so iOS WKWebView NEVER drifts/slides when keyboard opens
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyPosition = body.style.position;
+    const prevBodyInset = body.style.inset;
+    const prevBodyWidth = body.style.width;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    body.style.position = 'fixed';
+    body.style.inset = '0';
+    body.style.width = '100%';
+    window.scrollTo(0, 0);
+
     const resetWindowScroll = () => {
-      if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) {
+      if (window.scrollY !== 0 || html.scrollTop !== 0 || body.scrollTop !== 0) {
         window.scrollTo(0, 0);
+        html.scrollTop = 0;
+        body.scrollTop = 0;
+      }
+      if (messagesContainerRef.current) {
+        messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
       }
     };
     const vv = window.visualViewport;
     vv?.addEventListener('resize', resetWindowScroll);
     vv?.addEventListener('scroll', resetWindowScroll);
+    window.addEventListener('scroll', resetWindowScroll, { passive: true });
     return () => {
       vv?.removeEventListener('resize', resetWindowScroll);
       vv?.removeEventListener('scroll', resetWindowScroll);
+      window.removeEventListener('scroll', resetWindowScroll);
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.position = prevBodyPosition;
+      body.style.inset = prevBodyInset;
+      body.style.width = prevBodyWidth;
     };
   }, []);
 
@@ -1348,6 +1376,7 @@ export default function KloePage() {
 
       {/* Messages Container */}
       <div 
+        ref={messagesContainerRef}
         onScroll={handleMessagesScroll}
         className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 pt-4 pb-6 space-y-6 no-scrollbar w-full max-w-5xl mx-auto"
       >
@@ -1956,10 +1985,10 @@ export default function KloePage() {
               enterKeyHint="send"
               autoComplete="off"
               onFocus={() => {
-                setTimeout(() => {
-                  window.scrollTo(0, 0);
-                  messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-                }, 60);
+                window.scrollTo(0, 0);
+                if (messagesContainerRef.current) {
+                  messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+                }
               }}
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
