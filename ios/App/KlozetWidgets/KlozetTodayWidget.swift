@@ -40,6 +40,22 @@ struct KlozetTodayWidgetView: View {
         return active && streakDays > 0
     }
 
+    private var isStreakLost: Bool {
+        !snap.hasOutfitToday && (snap.streakLost ?? false)
+    }
+
+    private var recoverStreakPrompt: String {
+        let lang = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "es"
+        switch String(lang) {
+        case "en": return "Recover your streak"
+        case "fr": return "Récupère ta série"
+        case "de": return "Rette deine Serie"
+        case "it": return "Recupera la serie"
+        case "pt": return "Recupera a série"
+        default: return "Recupera tu racha"
+        }
+    }
+
     /// 6-tier progressive streak colors matching the web app 1:1:
     /// 0/inactive = gray disabled, 1+ pink, 7+ red, 30+ green (glow), 50+ blue (glow), 100+ gold (glow)
     private var streakStyle: (color: Color, hasGlow: Bool) {
@@ -84,6 +100,8 @@ struct KlozetTodayWidgetView: View {
         Group {
             if snap.hasOutfitToday {
                 activeOutfitLayout
+            } else if isStreakLost {
+                lostStreakLayout
             } else {
                 emptyStateLayout
             }
@@ -124,19 +142,28 @@ struct KlozetTodayWidgetView: View {
 
     /// Top-left Weather + Temp (icon always compact & visible on the left) + City directly underneath
     @ViewBuilder
-    private func weatherHeaderBlock(iconSize: CGFloat, tempSize: CGFloat, degreeSize: CGFloat, citySize: CGFloat) -> some View {
+    private func weatherHeaderBlock(
+        iconSize: CGFloat,
+        tempSize: CGFloat,
+        degreeSize: CGFloat,
+        citySize: CGFloat,
+        onVibrantBackground: Bool = false
+    ) -> some View {
         let sym = weatherSymbolData
+        let primaryIconColor: Color = onVibrantBackground && sym.name.contains("sun")
+            ? Color(red: 1.0, green: 0.88, blue: 0.28)
+            : (onVibrantBackground && sym.name.contains("cloud") ? .white : sym.primary)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 4) {
                 Group {
                     if let secondary = sym.secondary {
                         Image(systemName: sym.name)
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(sym.primary, secondary)
+                            .foregroundStyle(primaryIconColor, onVibrantBackground ? Color(red: 1.0, green: 0.88, blue: 0.28) : secondary)
                     } else {
                         Image(systemName: sym.name)
                             .symbolRenderingMode(.monochrome)
-                            .foregroundStyle(sym.primary)
+                            .foregroundStyle(primaryIconColor)
                     }
                 }
                 .font(.system(size: iconSize, weight: .medium))
@@ -153,14 +180,14 @@ struct KlozetTodayWidgetView: View {
                         .lineLimit(1)
                         .padding(.top, 1)
                 }
-                .foregroundStyle(.primary)
+                .foregroundStyle(onVibrantBackground ? Color.white : Color.primary)
                 .fixedSize(horizontal: true, vertical: false)
             }
             .fixedSize(horizontal: true, vertical: false)
 
             Text(snap.city)
                 .font(.system(size: citySize, weight: .regular, design: .rounded))
-                .foregroundStyle(.primary.opacity(0.82))
+                .foregroundStyle(onVibrantBackground ? Color.white.opacity(0.92) : Color.primary.opacity(0.82))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .padding(.leading, iconSize * 0.75)
@@ -312,6 +339,122 @@ struct KlozetTodayWidgetView: View {
         }
         .widgetBackground(Color(.systemBackground))
     }
+
+    // MARK: - 3. LOST STREAK STATE ("Recupera tu racha" red-orange gradient + sweating black Kloe)
+    private var lostStreakLayout: some View {
+        let sweatBlue = Color(red: 0.30, green: 0.65, blue: 1.0)
+        let mutedFlame = Color(red: 0.68, green: 0.31, blue: 0.16)
+        let gradient = LinearGradient(
+            gradient: Gradient(colors: [
+                Color(red: 1.0, green: 0.18, blue: 0.18),
+                Color(red: 1.0, green: 0.40, blue: 0.24),
+                Color(red: 1.0, green: 0.60, blue: 0.28)
+            ]),
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+
+        return GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+
+            ZStack(alignment: .topLeading) {
+                // Bottom-left giant peeking Black Kloe mascot with 2 blue sweat drops
+                ZStack {
+                    Image("KloeMascotBlack")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: w * 0.66, height: h * 0.74)
+                        .rotationEffect(.degrees(10))
+
+                    // Top cleft sweat drop
+                    SweatDropShape()
+                        .fill(sweatBlue)
+                        .frame(width: w * 0.06, height: h * 0.088)
+                        .rotationEffect(.degrees(6))
+                        .offset(x: w * 0.01, y: -h * 0.25)
+
+                    // Right cheek sweat drop
+                    SweatDropShape()
+                        .fill(sweatBlue)
+                        .frame(width: w * 0.055, height: h * 0.082)
+                        .rotationEffect(.degrees(12))
+                        .offset(x: w * 0.20, y: -h * 0.05)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .offset(x: -w * 0.16, y: h * 0.14)
+
+                // Top-left Weather + White Temp + White City
+                weatherHeaderBlock(
+                    iconSize: 19,
+                    tempSize: 25,
+                    degreeSize: 17,
+                    citySize: 11,
+                    onVibrantBackground: true
+                )
+                .padding(.top, 9)
+                .padding(.leading, 10)
+
+                // Right side: Large muted burnt-orange Flame + "Recupera tu racha" in crisp white
+                VStack(alignment: .center, spacing: 6) {
+                    Spacer(minLength: h * 0.26)
+
+                    Image("StreakFlame")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: w * 0.34, height: h * 0.38)
+                        .foregroundStyle(mutedFlame)
+
+                    Text(recoverStreakPrompt)
+                        .font(.system(size: 11.5, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: w * 0.56)
+
+                    Spacer(minLength: 10)
+                }
+                .padding(.trailing, 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+            }
+            .frame(width: w, height: h)
+            .clipped()
+        }
+        .widgetBackground {
+            gradient
+        }
+    }
+}
+
+/// Crisp teardrop vector shape for Kloe's sweat drops in the lost-streak widget
+private struct SweatDropShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let w = rect.width
+        let h = rect.height
+        path.move(to: CGPoint(x: w * 0.5, y: 0))
+        path.addCurve(
+            to: CGPoint(x: w, y: h * 0.65),
+            control1: CGPoint(x: w * 0.72, y: h * 0.25),
+            control2: CGPoint(x: w, y: h * 0.45)
+        )
+        path.addArc(
+            center: CGPoint(x: w * 0.5, y: h * 0.65),
+            radius: w * 0.5,
+            startAngle: .degrees(0),
+            endAngle: .degrees(180),
+            clockwise: false
+        )
+        path.addCurve(
+            to: CGPoint(x: w * 0.5, y: 0),
+            control1: CGPoint(x: 0, y: h * 0.45),
+            control2: CGPoint(x: w * 0.28, y: h * 0.25)
+        )
+        path.closeSubpath()
+        return path
+    }
 }
 
 struct KlozetTodayWidget: Widget {
@@ -345,6 +488,17 @@ extension View {
             }
         } else {
             self.background(color)
+        }
+    }
+
+    @ViewBuilder
+    func widgetBackground<Background: View>(@ViewBuilder _ background: () -> Background) -> some View {
+        if #available(iOS 17.0, *) {
+            self.containerBackground(for: .widget) {
+                background()
+            }
+        } else {
+            self.background(background())
         }
     }
 }

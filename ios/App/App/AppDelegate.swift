@@ -120,6 +120,7 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
             let isDay: Bool?
             let streak: Int?
             let streakActiveToday: Bool?
+            let streakLost: Bool?
         }
 
         let existing: BridgeWidgetSnapshot? = {
@@ -135,6 +136,7 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         let incomingIsDay = call.getBool("isDay")
         let incomingStreak = call.getInt("streak")
         let incomingStreakActiveToday = call.getBool("streakActiveToday")
+        let incomingStreakLost = call.getBool("streakLost")
         let incomingLat = call.getDouble("lat")
         let incomingLon = call.getDouble("lon")
         let incomingHasOutfit = call.getBool("hasOutfit")
@@ -149,6 +151,7 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         let resolvedIsDay = incomingIsDay ?? existing?.isDay
         let resolvedStreak = incomingStreak ?? existing?.streak
         let resolvedStreakActiveToday = incomingStreakActiveToday ?? (incomingHasOutfit != nil ? hasOutfit : existing?.streakActiveToday)
+        let resolvedStreakLost = incomingStreakLost ?? (hasOutfit ? false : existing?.streakLost)
 
         // Persist latest GPS/city in App Group so the 15-min background WidgetKit refresh queries exact location
         if let c = incomingCity, !c.isEmpty {
@@ -174,7 +177,8 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
             condition: resolvedCondition,
             isDay: resolvedIsDay,
             streak: resolvedStreak,
-            streakActiveToday: resolvedStreakActiveToday
+            streakActiveToday: resolvedStreakActiveToday,
+            streakLost: resolvedStreakLost
         )
 
         if let encoded = try? JSONEncoder().encode(snap) {

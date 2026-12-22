@@ -112,11 +112,16 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
         setCanRecover(computed.canRecover);
         setRecoverableStreak(computed.recoverableStreak);
 
+        const isStreakLost =
+          !computed.activeToday &&
+          (computed.canRecover || (dates.length > 0 && computed.streak === 0));
+
         // Sync live streak to native iOS widget + server + Offline Vault
         syncNativeWidget({
           userId: user.id,
           streak: computed.streak,
           streakActiveToday: computed.activeToday,
+          streakLost: isStreakLost,
           date: todayKey,
         });
         syncOfflineVaultSection('streak', {

@@ -22,6 +22,7 @@ struct KlozetWidgetSnapshot: Codable {
     let isDay: Bool?
     let streak: Int?
     let streakActiveToday: Bool?
+    let streakLost: Bool?
 
     static let emptyFallback = KlozetWidgetSnapshot(
         date: "",
@@ -35,7 +36,8 @@ struct KlozetWidgetSnapshot: Codable {
         condition: "sunny",
         isDay: true,
         streak: 0,
-        streakActiveToday: false
+        streakActiveToday: false,
+        streakLost: false
     )
 
     static let galleryPlaceholder = KlozetWidgetSnapshot(
@@ -50,7 +52,8 @@ struct KlozetWidgetSnapshot: Codable {
         condition: "sunny",
         isDay: true,
         streak: 7,
-        streakActiveToday: true
+        streakActiveToday: true,
+        streakLost: false
     )
 
     static var widgetImageURL: URL? {
@@ -404,6 +407,7 @@ struct KlozetWidgetSnapshot: Codable {
                 let hasOutfit: Bool?
                 let streak: Int?
                 let streakActiveToday: Bool?
+                let streakLost: Bool?
                 let outfit: OutfitData?
 
                 struct OutfitData: Decodable {
@@ -433,7 +437,8 @@ struct KlozetWidgetSnapshot: Codable {
                 condition: res.condition ?? currentCached.condition ?? "sunny",
                 isDay: res.isDay ?? currentCached.isDay ?? true,
                 streak: res.streak ?? currentCached.streak ?? 0,
-                streakActiveToday: res.streakActiveToday ?? serverHasOutfit
+                streakActiveToday: res.streakActiveToday ?? serverHasOutfit,
+                streakLost: res.streakLost ?? (serverHasOutfit ? false : (currentCached.streakLost ?? false))
             )
 
             KlozetWidgetSnapshot.saveToAppGroup(snapshot)

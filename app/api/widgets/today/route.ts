@@ -37,6 +37,7 @@ interface WidgetTodayRecord {
   condition?: string | null;
   streak?: number | null;
   streakActiveToday?: boolean | null;
+  streakLost?: boolean | null;
   updatedAt: string;
 }
 
@@ -174,6 +175,14 @@ export async function POST(req: NextRequest) {
             ? Boolean(body.hasOutfit)
             : typeof sameDayExisting.streakActiveToday === 'boolean'
               ? sameDayExisting.streakActiveToday
+              : null,
+      streakLost:
+        typeof body.streakLost === 'boolean'
+          ? body.streakLost
+          : hasOutfitProvided && body.hasOutfit
+            ? false
+            : typeof sameDayExisting.streakLost === 'boolean'
+              ? sameDayExisting.streakLost
               : null,
       updatedAt: nowIso,
     };
@@ -520,6 +529,7 @@ export async function GET(req: NextRequest) {
     // 3b. Compute real calendar streak (including 1-day gap recovery dates) for the widget flame
     let streakCount = 0;
     let streakActiveToday = Boolean(todayOutfit);
+    let streakLost = false;
     try {
       const streakUserId = resolvedUserIdForStreak || targetUserId;
       if (streakUserId) {
@@ -555,9 +565,14 @@ export async function GET(req: NextRequest) {
         const computed = calculateStreakFromDates(rawDates, todayDate, recoveredDates);
         streakCount = computed.streak;
         streakActiveToday = computed.activeToday;
+        streakLost =
+          !todayOutfit &&
+          !computed.activeToday &&
+          (computed.canRecover || (rawDates.length > 0 && computed.streak === 0));
       } else if (typeof savedLocationRecord?.streak === 'number') {
         streakCount = savedLocationRecord.streak;
         streakActiveToday = Boolean(todayOutfit) || Boolean(savedLocationRecord.streakActiveToday);
+        streakLost = !todayOutfit && Boolean(savedLocationRecord.streakLost);
       }
       // Fallback if DB query was blocked by RLS without service key: honor synced profile streak
       if (streakCount === 0 && typeof savedLocationRecord?.streak === 'number' && savedLocationRecord.streak > 0) {
@@ -591,6 +606,7 @@ export async function GET(req: NextRequest) {
         outfit: todayOutfit,
         streak: streakCount,
         streakActiveToday,
+        streakLost,
         updatedAt: new Date().toISOString(),
       },
       {
