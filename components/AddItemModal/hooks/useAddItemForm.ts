@@ -13,7 +13,7 @@ import { extractDominantColor, hexToRgb, rgbToColorName } from '@/lib/utils/colo
 import { DEFAULT_FORM_DATA, COLOR_OPTIONS, matchColorToOption } from '../constants';
 import { useUiStore } from '@/store/uiStore';
 import { normalizeBrand } from '@/lib/utils/string';
-import type { ItemFormData, FormMode, InputMethod, BatchItem } from '../types';
+import type { ItemFormData, FormMode, InputMethod, BatchItem, EnhancementCheck } from '../types';
 import type { ClothingItem } from '@/types/clothing';
 
 interface UseAddItemFormProps {
@@ -34,6 +34,7 @@ interface UseAddItemFormReturn {
     originalImage: string | null;
     processedImage: string | null;
     selectedFile: File | null;
+    enhancementCheck: EnhancementCheck | null;
 
     // Batch state
     batchItems: BatchItem[];
@@ -119,6 +120,7 @@ export function useAddItemForm({
     const [originalImage, setOriginalImage] = useState<string | null>(null);
     const [processedImage, setProcessedImage] = useState<string | null>(null);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [enhancementCheck, setEnhancementCheck] = useState<EnhancementCheck | null>(null);
 
     // Batch items state
     const [batchItems, setBatchItems] = useState<BatchItem[]>([]);
@@ -145,6 +147,7 @@ export function useAddItemForm({
         setOriginalImage(null);
         setProcessedImage(null);
         setSelectedFile(null);
+        setEnhancementCheck(null);
         setFormData(DEFAULT_FORM_DATA);
         setBatchItems([]);
         setCurrentBatchIndex(0);
@@ -305,6 +308,7 @@ export function useAddItemForm({
         setOriginalImage(null);
         setProcessedImage(null);
         setSelectedFile(null);
+        setEnhancementCheck(null);
         setFormData(DEFAULT_FORM_DATA);
         useUiStore.getState().clearPendingUploadItem();
     }, []);
@@ -319,6 +323,7 @@ export function useAddItemForm({
                         ...updated[batchIndex],
                         image: enhancedUrl,
                         processedImage: enhancedUrl,
+                        enhancementCheck: { isWrinkled: false, hasHanger: false, needsEnhancement: false },
                     };
                 }
                 useUiStore.getState().setPendingUploadItem({
@@ -335,6 +340,7 @@ export function useAddItemForm({
 
         setProcessedImage(enhancedUrl);
         setImage(enhancedUrl);
+        setEnhancementCheck({ isWrinkled: false, hasHanger: false, needsEnhancement: false });
         useUiStore.getState().setPendingUploadItem({
             formData,
             image: enhancedUrl,
@@ -641,6 +647,17 @@ export function useAddItemForm({
                                 fabric: result.aiAnalysis?.fabric || currentItem.formData.fabric || 'Algodón',
                                 season: result.aiAnalysis?.season || currentItem.formData.season || 'all-season',
                             },
+                            enhancementCheck: result.aiAnalysis
+                                ? {
+                                      isWrinkled: Boolean(result.aiAnalysis.isWrinkled),
+                                      hasHanger: Boolean(result.aiAnalysis.hasHanger),
+                                      needsEnhancement: Boolean(
+                                          result.aiAnalysis.needsEnhancement ||
+                                              result.aiAnalysis.isWrinkled ||
+                                              result.aiAnalysis.hasHanger
+                                      ),
+                                  }
+                                : null,
                             error: result.isInappropriate 
                                 ? (result.inappropriateReason || 'Contenido inapropiado detectado.') 
                                 : null,
@@ -687,6 +704,7 @@ export function useAddItemForm({
 
         setOriginalImage(originalDataUrl);
         setImage(originalDataUrl);
+        setEnhancementCheck(null);
 
         setIsProcessing(true);
         setProcessingStage('compressing');
@@ -739,6 +757,14 @@ export function useAddItemForm({
             }
 
             const detectedBrand = sanitizeBrand(aiAnalysis?.brand);
+
+            setEnhancementCheck({
+                isWrinkled: Boolean(aiAnalysis?.isWrinkled),
+                hasHanger: Boolean(aiAnalysis?.hasHanger),
+                needsEnhancement: Boolean(
+                    aiAnalysis?.needsEnhancement || aiAnalysis?.isWrinkled || aiAnalysis?.hasHanger
+                ),
+            });
 
             setFormData(prev => ({
                 ...prev,
@@ -814,6 +840,16 @@ export function useAddItemForm({
         if (finalProcessedImage) {
             setProcessedImage(finalProcessedImage);
             setImage(finalProcessedImage);
+        }
+
+        if (aiAnalysis) {
+            setEnhancementCheck({
+                isWrinkled: Boolean(aiAnalysis.isWrinkled),
+                hasHanger: Boolean(aiAnalysis.hasHanger),
+                needsEnhancement: Boolean(
+                    aiAnalysis.needsEnhancement || aiAnalysis.isWrinkled || aiAnalysis.hasHanger
+                ),
+            });
         }
 
         let detectedColor = aiAnalysis?.color;
@@ -920,6 +956,7 @@ export function useAddItemForm({
                 isProcessing: false,
                 processingMessage: '',
                 formData: { ...formData },
+                enhancementCheck,
             }];
         }
 
@@ -1179,6 +1216,7 @@ export function useAddItemForm({
         originalImage,
         processedImage,
         selectedFile,
+        enhancementCheck,
 
         // Batch state
         batchItems,

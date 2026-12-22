@@ -22,6 +22,9 @@ export interface AnalyzeResponse {
   season: 'spring' | 'summer' | 'autumn' | 'winter' | 'all-season';
   isInappropriate: boolean;
   inappropriateReason?: string;
+  isWrinkled?: boolean;
+  hasHanger?: boolean;
+  needsEnhancement?: boolean;
 }
 
 const INVALID_BRAND_VALUES = new Set([
@@ -245,6 +248,11 @@ Analiza detenidamente la fotografía real de la prenda u objeto subido por el us
    - "fabric": Algodón | Denim | Cuero | Lana | Lino | Poliéster | Punto | Seda | Pana | Sintético.
    - "season": "spring" | "summer" | "autumn" | "winter" | "all-season".
 
+5. CALIDAD DE LA FOTO (ARRUGAS Y PERCHA):
+   - "isWrinkled": true SOLO si la prenda tiene arrugas evidentes, pliegues marcados, está arrugada/doblada/amontonada o mal estirada. Pon false si la prenda ya está lisa, bien presentada o es una foto limpia de tienda/catálogo.
+   - "hasHanger": true si en la foto aparece una percha visible (gancho superior, barra de madera/plástico/metal, pinzas de pantalón o estructura de percha). Pon false si NO se ve ninguna percha.
+   - "needsEnhancement": true si isWrinkled es true O hasHanger es true; false si la prenda ya está lisa y sin percha.
+
 Devuelve ÚNICAMENTE un JSON válido sin texto extra:
 {
   "isInappropriate": false,
@@ -255,7 +263,10 @@ Devuelve ÚNICAMENTE un JSON válido sin texto extra:
   "color": "Color principal",
   "colorHex": "#hex",
   "fabric": "Tejido",
-  "season": "all-season"
+  "season": "all-season",
+  "isWrinkled": false,
+  "hasHanger": false,
+  "needsEnhancement": false
 }
 `;
 
@@ -316,6 +327,9 @@ Devuelve ÚNICAMENTE un JSON válido sin texto extra:
             if (parsed && parsed.category) {
               parsed.brand = sanitizeBrandValue(parsed.brand);
               parsed.name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
+              parsed.isWrinkled = Boolean(parsed.isWrinkled);
+              parsed.hasHanger = Boolean(parsed.hasHanger);
+              parsed.needsEnhancement = Boolean(parsed.isWrinkled || parsed.hasHanger);
 
               // 5. CACHE WRITE & USER QUOTA INCREMENT (only cache real non-generic analyses)
               if (!isGenericFallbackAnalysis(parsed)) {

@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const { imageBase64 } = body;
+    const { imageBase64, hasHanger, isWrinkled } = body;
 
     if (!imageBase64 || typeof imageBase64 !== 'string') {
       return NextResponse.json({ error: 'Se requiere una imagen.' }, { status: 400 });
@@ -55,13 +55,22 @@ export async function POST(request: NextRequest) {
         ? 'image/webp'
         : 'image/jpeg';
 
-    const prompt = `Edit ONLY the presentation of this exact clothing garment so it looks freshly steamed, ironed, and neatly laid flat for a clean catalog photo.
+    const hangerClause = hasHanger
+      ? `MANDATORY HANGER REMOVAL: A clothes hanger is visible in this photo. COMPLETELY remove 100% of the hanger (hook, neck, shoulders, wooden/plastic/metal bar, trouser clips, and rack) and seamlessly reconstruct the natural garment collar, neckline, inner neck, shoulders, or waistband that was behind the hanger.`
+      : `HANGER REMOVAL: If any clothes hanger, hook, bar, or trouser clips are visible anywhere on or above the garment, COMPLETELY remove the hanger and cleanly reconstruct the natural collar, neckline, or waistband behind it.`;
+
+    const wrinkleClause = isWrinkled === false
+      ? `Keep the fabric smooth, clean, and neatly presented.`
+      : `Smooth out wrinkles, creases, and folds so the fabric looks freshly steamed, ironed, and neatly laid flat (or upright if footwear/bag).`;
+
+    const prompt = `Edit ONLY the presentation of this exact clothing garment for a clean studio catalog photo.
 ABSOLUTE FIDELITY RULES (NON-NEGOTIABLE — DO NOT CHANGE ANYTHING ABOUT THE GARMENT):
 1. ZERO alterations to the garment itself: keep 100% identical every single graphic, drawing, illustration, text, print, pattern, logo, patch, and embroidery in the exact same position, size, and colors.
 2. Exact structural preservation: keep the EXACT same number, shape, and placement of pockets (e.g. if it has 3 pockets, output must have those exact 3 pockets), buttons, zippers, seams, stitching, collar, cuffs, sleeves, straps, hems, labels, and cut. Never add, remove, merge, or simplify any detail.
 3. Exact material & color fidelity: preserve the exact shade, wash, distressing, and fabric texture of the original photo.
-4. ONLY perform two edits: (a) smooth out wrinkles, creases, and folds so the fabric looks neatly steamed/ironed and laid flat (or upright if footwear/bag), and (b) place it centered on a pure, solid #FFFFFF white background with soft, even studio lighting and zero hangers, hands, or clutter.
-5. Output ONLY the edited garment image.`;
+4. ${hangerClause}
+5. ${wrinkleClause} Place the garment centered on a pure, solid #FFFFFF white background with soft, even studio lighting and zero hands, pins, hangers, or clutter.
+6. Output ONLY the edited garment image.`;
 
     const models = [
       'gemini-3.1-flash-image',

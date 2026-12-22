@@ -63,6 +63,7 @@ export default function AddItemModal({
         image,
         originalImage,
         processedImage,
+        enhancementCheck,
         batchItems,
         currentBatchIndex,
         setCurrentBatchIndex,
@@ -96,11 +97,16 @@ export default function AddItemModal({
 
     const isBatch = batchItems.length > 0;
 
-    // Extra step: AI garment ironing / enhancement modal
-    const [enhanceTarget, setEnhanceTarget] = React.useState<{ image: string; batchIndex?: number } | null>(null);
+    // Extra step: AI garment ironing / hanger removal modal
+    const [enhanceTarget, setEnhanceTarget] = React.useState<{
+        image: string;
+        batchIndex?: number;
+        hasHanger?: boolean;
+        isWrinkled?: boolean;
+    } | null>(null);
     const lastPromptedImageRef = React.useRef<string | null>(null);
 
-    // Automatically offer the extra ironing step once a newly uploaded single garment finishes cutting out
+    // Automatically offer the extra fix step ONLY when AI detects wrinkles or a visible hanger
     useEffect(() => {
         if (
             isOpen &&
@@ -108,15 +114,20 @@ export default function AddItemModal({
             !isBatch &&
             !isProcessing &&
             processedImage &&
+            enhancementCheck?.needsEnhancement &&
             lastPromptedImageRef.current !== processedImage
         ) {
             lastPromptedImageRef.current = processedImage;
-            setEnhanceTarget({ image: processedImage });
+            setEnhanceTarget({
+                image: processedImage,
+                hasHanger: enhancementCheck.hasHanger,
+                isWrinkled: enhancementCheck.isWrinkled,
+            });
         }
         if (!image && !isBatch) {
             lastPromptedImageRef.current = null;
         }
-    }, [isOpen, isEditing, isBatch, isProcessing, processedImage, image]);
+    }, [isOpen, isEditing, isBatch, isProcessing, processedImage, image, enhancementCheck]);
 
     // Native hidden input for adding more photos
     const addMoreInputRef = React.useRef<HTMLInputElement>(null);
@@ -566,7 +577,7 @@ export default function AddItemModal({
                                             brands={brands}
                                             mode={mode}
                                         />
-                                        {batchItems[currentBatchIndex] && !batchItems[currentBatchIndex].isProcessing && batchItems[currentBatchIndex].image && (
+                                        {batchItems[currentBatchIndex] && !batchItems[currentBatchIndex].isProcessing && batchItems[currentBatchIndex].image && batchItems[currentBatchIndex].enhancementCheck?.needsEnhancement && (
                                             <div className="flex justify-center">
                                                 <button
                                                     type="button"
@@ -574,11 +585,17 @@ export default function AddItemModal({
                                                         setEnhanceTarget({
                                                             image: batchItems[currentBatchIndex].image,
                                                             batchIndex: currentBatchIndex,
+                                                            hasHanger: batchItems[currentBatchIndex].enhancementCheck?.hasHanger,
+                                                            isWrinkled: batchItems[currentBatchIndex].enhancementCheck?.isWrinkled,
                                                         })
                                                     }
                                                     className="px-4 py-2 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer active:scale-95"
                                                 >
-                                                    Planchar esta prenda
+                                                    {batchItems[currentBatchIndex].enhancementCheck?.hasHanger && batchItems[currentBatchIndex].enhancementCheck?.isWrinkled
+                                                        ? 'Quitar percha y planchar'
+                                                        : batchItems[currentBatchIndex].enhancementCheck?.hasHanger
+                                                            ? 'Quitar percha'
+                                                            : 'Planchar esta prenda'}
                                                 </button>
                                             </div>
                                         )}
@@ -599,14 +616,24 @@ export default function AddItemModal({
                                             />
                                         </div>
 
-                                        {image && !isProcessing && !isEditing && (
+                                        {image && !isProcessing && !isEditing && enhancementCheck?.needsEnhancement && (
                                             <div className="flex justify-center -mt-1">
                                                 <button
                                                     type="button"
-                                                    onClick={() => setEnhanceTarget({ image })}
+                                                    onClick={() =>
+                                                        setEnhanceTarget({
+                                                            image,
+                                                            hasHanger: enhancementCheck.hasHanger,
+                                                            isWrinkled: enhancementCheck.isWrinkled,
+                                                        })
+                                                    }
                                                     className="px-4 py-2 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer active:scale-95"
                                                 >
-                                                    Planchar prenda
+                                                    {enhancementCheck.hasHanger && enhancementCheck.isWrinkled
+                                                        ? 'Quitar percha y planchar'
+                                                        : enhancementCheck.hasHanger
+                                                            ? 'Quitar percha'
+                                                            : 'Planchar prenda'}
                                                 </button>
                                             </div>
                                         )}
@@ -886,6 +913,8 @@ export default function AddItemModal({
             <GarmentEnhanceModal
                 isOpen={Boolean(enhanceTarget)}
                 originalImage={enhanceTarget?.image || null}
+                hasHanger={enhanceTarget?.hasHanger}
+                isWrinkled={enhanceTarget?.isWrinkled}
                 onKeepOriginal={() => setEnhanceTarget(null)}
                 onAcceptEnhanced={(enhancedUrl) => {
                     if (enhanceTarget) {
@@ -893,7 +922,7 @@ export default function AddItemModal({
                         applyEnhancedImage(enhancedUrl, enhanceTarget.batchIndex);
                     }
                     setEnhanceTarget(null);
-                    toast.success('Prenda planchada aplicada');
+                    toast.success('Prenda mejorada aplicada');
                 }}
             />
 

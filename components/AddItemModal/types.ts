@@ -91,6 +91,13 @@ export interface ColorPickerProps {
 export type FormMode = 'quick' | 'complete';
 export type InputMethod = 'upload' | 'url';
 
+// AI photo quality check (wrinkles / hanger detection)
+export interface EnhancementCheck {
+    isWrinkled: boolean;
+    hasHanger: boolean;
+    needsEnhancement: boolean;
+}
+
 // Batch upload item definition
 export interface BatchItem {
     id: string;
@@ -102,5 +109,6 @@ export interface BatchItem {
     processingMessage?: string;
     progress?: number;
     formData: ItemFormData;
+    enhancementCheck?: EnhancementCheck | null;
     error?: string | null;
 }

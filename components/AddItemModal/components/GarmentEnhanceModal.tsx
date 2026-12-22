@@ -10,6 +10,8 @@ import { CircularProgressRing } from './CircularProgressRing';
 interface GarmentEnhanceModalProps {
   isOpen: boolean;
   originalImage: string | null;
+  hasHanger?: boolean;
+  isWrinkled?: boolean;
   onKeepOriginal: () => void;
   onAcceptEnhanced: (enhancedDataUrl: string) => void;
 }
@@ -27,12 +29,38 @@ function dataUrlToBlob(dataUrl: string): Blob {
 export function GarmentEnhanceModal({
   isOpen,
   originalImage,
+  hasHanger = false,
+  isWrinkled = true,
   onKeepOriginal,
   onAcceptEnhanced,
 }: GarmentEnhanceModalProps) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [enhancedImage, setEnhancedImage] = useState<string | null>(null);
+
+  const titleBefore =
+    hasHanger && isWrinkled
+      ? '¿Quitamos la percha y la planchamos?'
+      : hasHanger
+        ? '¿Quitamos la percha?'
+        : '¿Planchamos tu prenda?';
+
+  const subtitleBefore =
+    hasHanger && isWrinkled
+      ? 'Borramos la percha y alisamos arrugas sin cambiar nada de tu prenda.'
+      : hasHanger
+        ? 'Eliminamos la percha y dejamos tu prenda limpia, sin alterar ningún detalle.'
+        : 'Alisamos arrugas sin cambiar dibujos, bolsillos ni detalles de tu prenda.';
+
+  const ctaLabel =
+    hasHanger && isWrinkled
+      ? 'Sí, arreglar prenda'
+      : hasHanger
+        ? 'Sí, quitar percha'
+        : 'Sí, planchar prenda';
+
+  const loadingLabel = hasHanger ? 'Arreglando prenda...' : 'Planchando prenda...';
+  const resultLabel = hasHanger && !isWrinkled ? 'Sin percha' : 'Arreglada';
 
   useEffect(() => {
     if (!isOpen) {
@@ -56,7 +84,7 @@ export function GarmentEnhanceModal({
       const res = await fetch('/api/enhance-garment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: originalImage }),
+        body: JSON.stringify({ imageBase64: originalImage, hasHanger, isWrinkled }),
       });
 
       clearInterval(tick);
@@ -134,12 +162,12 @@ export function GarmentEnhanceModal({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h4 className="text-base font-bold text-[var(--foreground)] leading-snug">
-                  {enhancedImage ? '¿Te quedas con esta?' : '¿Planchamos tu prenda?'}
+                  {enhancedImage ? '¿Te quedas con esta?' : titleBefore}
                 </h4>
                 <p className="text-xs text-[var(--foreground-secondary)] mt-0.5 leading-relaxed">
                   {enhancedImage
-                    ? 'Sin arrugas y lista para combinar.'
-                    : 'Alisamos arrugas y la dejamos con acabado de catálogo.'}
+                    ? 'Mismos detalles, acabado limpio de catálogo.'
+                    : subtitleBefore}
                 </p>
               </div>
               {!isGenerating && (
@@ -200,8 +228,8 @@ export function GarmentEnhanceModal({
                         {isGenerating ? (
                           <CircularProgressRing progress={progress} size={48} strokeWidth={4.5} showLabel />
                         ) : (
-                          <span className="px-2.5 py-1 rounded-full bg-white/90 dark:bg-zinc-900/90 text-[10px] font-bold text-[var(--foreground)] shadow-sm">
-                            Sin arrugas
+                          <span className="text-[11px] font-bold text-white drop-shadow-sm text-center px-2">
+                            {resultLabel}
                           </span>
                         )}
                       </div>
@@ -209,7 +237,7 @@ export function GarmentEnhanceModal({
                   )}
                 </div>
                 <span className="text-[11px] font-semibold text-[var(--brand-pink)]">
-                  Planchada
+                  {resultLabel}
                 </span>
               </div>
             </div>
@@ -223,7 +251,7 @@ export function GarmentEnhanceModal({
                   className="w-full py-3 rounded-full kz-pink-surface text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-transform"
                 >
                   <Check className="w-4 h-4 stroke-[2.5]" />
-                  <span>Quedarme con la planchada</span>
+                  <span>Quedarme con la mejorada</span>
                 </button>
               ) : (
                 <button
@@ -232,7 +260,7 @@ export function GarmentEnhanceModal({
                   disabled={isGenerating}
                   className="w-full py-3 rounded-full kz-pink-surface text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-transform disabled:opacity-60"
                 >
-                  <span>{isGenerating ? 'Planchando prenda...' : 'Sí, planchar prenda'}</span>
+                  <span>{isGenerating ? loadingLabel : ctaLabel}</span>
                 </button>
               )}
 
