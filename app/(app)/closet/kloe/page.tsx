@@ -1286,11 +1286,11 @@ export default function KloePage() {
     >
       
       {/* DESKTOP HEADER — 3 Floating Apple Glass Pills */}
-      <header className="hidden md:flex shrink-0 z-30 relative px-6 py-3 items-center justify-between bg-transparent">
+      <header className="hidden md:flex absolute top-0 left-0 right-0 z-30 px-6 py-3 items-center justify-between pointer-events-none">
         {/* Left Pill: Back */}
         <button
           onClick={() => router.push('/closet')}
-          className="w-12 h-12 rounded-full apple-glass-bar flex items-center justify-center text-[var(--foreground)] hover:text-[var(--brand-pink)] active:scale-95 transition-all cursor-pointer"
+          className="pointer-events-auto w-12 h-12 rounded-full apple-glass-bar flex items-center justify-center text-[var(--foreground)] hover:text-[var(--brand-pink)] active:scale-95 transition-all cursor-pointer"
           title="Volver a Armario"
           aria-label="Volver a Armario"
         >
@@ -1303,7 +1303,7 @@ export default function KloePage() {
         </div>
 
         {/* Right Pill: History + Physical Profile */}
-        <div className="h-12 px-1.5 rounded-full apple-glass-bar flex items-center gap-1">
+        <div className="pointer-events-auto h-12 px-1.5 rounded-full apple-glass-bar flex items-center gap-1">
           <button
             onClick={() => {
               haptics.selection();
@@ -1334,11 +1334,11 @@ export default function KloePage() {
       </header>
 
       {/* MOBILE HEADER — 3 Floating Apple Glass Pills */}
-      <header className="shrink-0 z-30 relative px-4 pb-2 pt-[max(env(safe-area-inset-top,0px),10px)] flex items-center justify-between md:hidden bg-transparent">
+      <header className="absolute top-0 left-0 right-0 z-30 px-4 pb-2 pt-[max(env(safe-area-inset-top,0px),10px)] flex items-center justify-between md:hidden pointer-events-none">
         {/* Left Pill: Back */}
         <button
           onClick={() => router.push('/closet')}
-          className="w-11 h-11 rounded-full apple-glass-bar flex items-center justify-center text-[var(--foreground)] hover:text-[var(--brand-pink)] active:scale-95 transition-all cursor-pointer"
+          className="pointer-events-auto w-11 h-11 rounded-full apple-glass-bar flex items-center justify-center text-[var(--foreground)] hover:text-[var(--brand-pink)] active:scale-95 transition-all cursor-pointer"
           aria-label="Volver a Armario"
           title="Volver a Armario"
         >
@@ -1351,7 +1351,7 @@ export default function KloePage() {
         </div>
 
         {/* Right Pill: History + Physical Profile */}
-        <div className="h-11 px-1.5 rounded-full apple-glass-bar flex items-center gap-0.5">
+        <div className="pointer-events-auto h-11 px-1.5 rounded-full apple-glass-bar flex items-center gap-0.5">
           <button
             onClick={() => {
               haptics.selection();
@@ -1385,7 +1385,7 @@ export default function KloePage() {
       <div 
         ref={messagesContainerRef}
         onScroll={handleMessagesScroll}
-        className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 pt-4 pb-6 space-y-6 no-scrollbar w-full max-w-5xl mx-auto"
+        className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 pt-[calc(4.5rem+env(safe-area-inset-top,0px))] md:pt-20 pb-6 space-y-6 no-scrollbar w-full max-w-5xl mx-auto"
       >
         {messages.map((msg, msgIndex) => {
           const isLatestAssistant =
