@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plane, X, Plus, Trash2, Check, Loader2, MapPin, CalendarDays } from 'lucide-react';
 import { toast } from 'sonner';
+import { haptics } from '@/lib/haptic';
 import InteractiveOutfitViewer from '@/components/InteractiveOutfitViewer';
 import { getTripDates, type UserTrip } from '@/lib/trips/userTrips';
 import type { DailyWeatherEntry } from '@/app/api/weather/route';
@@ -86,10 +87,12 @@ export default function TripPlannerModal({
     e.preventDefault();
     const cleanDest = destination.trim();
     if (!cleanDest) {
+      haptics.error();
       toast.error('Escribe el destino de tu viaje.');
       return;
     }
     if (!startDate || !endDate || endDate < startDate) {
+      haptics.error();
       toast.error('Revisa las fechas del viaje.');
       return;
     }
@@ -122,8 +125,10 @@ export default function TripPlannerModal({
       };
 
       await onSaveTrip(newTrip);
+      haptics.success();
       toast.success(`Viaje a ${resolvedCity} guardado`);
     } catch {
+      haptics.error();
       toast.error('No se pudo guardar el viaje.');
     } finally {
       setSaving(false);
@@ -152,12 +157,14 @@ export default function TripPlannerModal({
       }
       await onTripOutfitsGenerated();
       setShowKloeQuestion(false);
+      haptics.success();
       toast.success(
         reusePieces
           ? `Kloe ha preparado tu maleta cápsula para ${trip.destination}`
           : `Kloe ha creado ${data.createdCount || dates.length} looks para ${trip.destination}`
       );
     } catch (err: any) {
+      haptics.error();
       toast.error(err?.message || 'Error al generar looks del viaje.');
     } finally {
       setGeneratingTrip(false);
@@ -296,7 +303,10 @@ export default function TripPlannerModal({
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => onDeleteTrip(trip.id)}
+                        onClick={() => {
+                          haptics.warning();
+                          onDeleteTrip(trip.id);
+                        }}
                         aria-label="Eliminar viaje"
                         className="w-8 h-8 rounded-full bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                       >

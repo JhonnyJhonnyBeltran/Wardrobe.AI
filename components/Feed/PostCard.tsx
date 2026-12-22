@@ -129,6 +129,7 @@ function PostCard({
     const toggleQuickSave = async (e: React.MouseEvent | React.TouchEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        haptics.tap();
 
         const previousState = isSavedState;
         setIsSavedState(!previousState);

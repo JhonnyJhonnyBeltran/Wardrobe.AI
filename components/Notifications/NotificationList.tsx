@@ -13,6 +13,7 @@ import { LogoMark, Avatar, InfiniteScrollFooter, SkeletonNotifications, KloeEmpt
 import Link from 'next/link';
 import { useWardrobe } from '@/lib/hooks/useWardrobe';
 import { useRouter } from 'next/navigation';
+import { haptics } from '@/lib/haptic';
 import { useLanguageStore } from '@/store/languageStore';
 import { formatRelativeTime, getNotificationUiCopy } from '@/lib/notifications/notificationCopy';
 import SwipeableNotificationRow from './SwipeableNotificationRow';
@@ -553,6 +554,7 @@ export default function NotificationList({ compact = false, onClose }: Notificat
     // Handler for Follow/Unfollow - Direct follow (no pending)
     const handleFollow = async (targetId: string) => {
         if (!user) return;
+        haptics.tap();
         const currentStatus = followMap[targetId];
         const isFollowing = currentStatus === 'accepted';
 
@@ -583,12 +585,14 @@ export default function NotificationList({ compact = false, onClose }: Notificat
 
     const handleAcceptFollow = async (followerId: string, notifId: string) => {
         if (!user) return;
+        haptics.success();
         setFetchedNotifications(prev => prev.filter(n => n.id !== notifId));
         await acceptFollowRequest(followerId, user.id);
     };
 
     const handleRejectFollow = async (followerId: string, notifId: string) => {
         if (!user) return;
+        haptics.warning();
         setFetchedNotifications(prev => prev.filter(n => n.id !== notifId));
         await rejectFollowRequest(followerId, user.id);
     };

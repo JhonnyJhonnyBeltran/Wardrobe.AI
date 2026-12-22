@@ -6,6 +6,17 @@ export interface WidgetSnapshotSyncOptions {
   outfitId?: string | null;
   outfitName?: string | null;
   outfitImageUrl?: string | null;
+  outfitItems?: Array<{
+    name?: string | null;
+    category?: string | null;
+    image_url?: string | null;
+    imageUrl?: string | null;
+    position_x?: number | null;
+    position_y?: number | null;
+    scale?: number | null;
+    rotation?: number | null;
+    layer_order?: number | null;
+  }> | null;
   city?: string | null;
   lat?: number | null;
   lon?: number | null;

@@ -55,7 +55,15 @@ function triggerNativeCapacitorHaptic(type: HapticType): void {
   }
 }
 
+let lastHapticAt = 0;
+
+export function getLastHapticTimestamp(): number {
+  return lastHapticAt;
+}
+
 export function triggerHaptic(type: HapticType = 'light'): void {
+  lastHapticAt = Date.now();
+
   if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
     triggerNativeCapacitorHaptic(type);
     return;

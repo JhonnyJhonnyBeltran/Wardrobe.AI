@@ -89,7 +89,11 @@ export default function Button({
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!isDisabled) {
       try {
-        haptics.tap();
+        if (variant === 'destructive') {
+          haptics.warning();
+        } else {
+          haptics.tap();
+        }
       } catch {}
     }
     onClick?.(e);

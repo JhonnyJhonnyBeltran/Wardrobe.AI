@@ -30,6 +30,16 @@ interface WidgetTodayRecord {
   outfitId?: string | null;
   outfitName?: string | null;
   outfitImageUrl?: string | null;
+  outfitItems?: Array<{
+    name?: string | null;
+    category?: string | null;
+    image_url?: string | null;
+    position_x?: number | null;
+    position_y?: number | null;
+    scale?: number | null;
+    rotation?: number | null;
+    layer_order?: number | null;
+  }> | null;
   city?: string | null;
   lat?: number | null;
   lon?: number | null;
@@ -141,6 +151,23 @@ export async function POST(req: NextRequest) {
           ? makeAbsoluteUrl(body.outfitImageUrl)
           : null
         : sameDayExisting.outfitImageUrl || null,
+      outfitItems: hasOutfitProvided
+        ? body.hasOutfit && Array.isArray(body.outfitItems)
+          ? body.outfitItems
+              .slice(0, 8)
+              .map((it: any) => ({
+                name: it?.name || null,
+                category: it?.category || null,
+                image_url: makeAbsoluteUrl(it?.image_url || it?.imageUrl),
+                position_x: typeof it?.position_x === 'number' ? it.position_x : null,
+                position_y: typeof it?.position_y === 'number' ? it.position_y : null,
+                scale: typeof it?.scale === 'number' ? it.scale : null,
+                rotation: typeof it?.rotation === 'number' ? it.rotation : null,
+                layer_order: typeof it?.layer_order === 'number' ? it.layer_order : null,
+              }))
+              .filter((it: any) => Boolean(it.image_url))
+          : null
+        : sameDayExisting.outfitItems || null,
       city: body.city || sameDayExisting.city || existingWidget.city || null,
       lat:
         typeof body.lat === 'number' && Number.isFinite(body.lat)
@@ -334,24 +361,23 @@ export async function GET(req: NextRequest) {
     let resolvedUserIdForStreak: string | null = targetUserId;
     let savedLocationRecord: Partial<WidgetTodayRecord> | null = null;
 
-    // Fetch saved widget_today record early so we always know the user's latest GPS/city
+    // Always read saved widget_today fresh from Supabase (never rely on stale per-lambda memory cache)
     if (targetUserId) {
-      const mem = widgetMemoryCache.get(targetUserId);
-      if (mem) {
-        savedLocationRecord = mem;
-      } else {
-        try {
-          const { data: prof } = await adminClient
-            .from('profiles')
-            .select('notification_preferences')
-            .eq('id', targetUserId)
-            .maybeSingle();
-          const wt = (prof as any)?.notification_preferences?.widget_today as WidgetTodayRecord | undefined;
-          if (wt) {
-            savedLocationRecord = wt;
-            widgetMemoryCache.set(targetUserId, wt);
-          }
-        } catch {}
+      try {
+        const { data: prof } = await adminClient
+          .from('profiles')
+          .select('notification_preferences')
+          .eq('id', targetUserId)
+          .maybeSingle();
+        const wt = (prof as any)?.notification_preferences?.widget_today as WidgetTodayRecord | undefined;
+        if (wt) {
+          savedLocationRecord = wt;
+          widgetMemoryCache.set(targetUserId, wt);
+        }
+      } catch {}
+      if (!savedLocationRecord) {
+        const mem = widgetMemoryCache.get(targetUserId);
+        if (mem) savedLocationRecord = mem;
       }
     }
 
@@ -438,9 +464,11 @@ export async function GET(req: NextRequest) {
       if (matchedRecord && matchedRecord.hasOutfit) {
         let imgUrl = makeAbsoluteUrl(matchedRecord.outfitImageUrl);
         let name = matchedRecord.outfitName || 'Look de hoy';
-        let items: any[] = [];
+        let items: any[] = Array.isArray(matchedRecord.outfitItems)
+          ? matchedRecord.outfitItems.filter((it) => Boolean(it?.image_url))
+          : [];
 
-        if (matchedRecord.outfitId) {
+        if (matchedRecord.outfitId && items.length === 0) {
           const enriched = await resolveOutfitDetailsById(matchedRecord.outfitId);
           if (enriched) {
             name = enriched.name || name;
@@ -454,7 +482,7 @@ export async function GET(req: NextRequest) {
         todayOutfit = {
           id: matchedRecord.outfitId || undefined,
           name,
-          image_url: imgUrl,
+          image_url: imgUrl || items[0]?.image_url || null,
           items,
           outfit_items: items,
         };

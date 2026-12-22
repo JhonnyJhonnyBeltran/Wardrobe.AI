@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
-import { ChevronLeft, ChevronRight, CalendarDays, X, Plus, Trash2, Shirt, Search, Heart, Edit2, Sun, Cloud, CloudRain, CloudSnow, MapPin, ArrowLeftRight, Lock, Plane } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, X, Plus, Trash2, Shirt, Search, Heart, Edit2, Sun, Cloud, CloudRain, CloudSnow, MapPin, ArrowLeftRight, Lock, Plane, Flame } from 'lucide-react';
 import Link from 'next/link';
 import type { DailyWeatherEntry, WeatherCondition } from '@/app/api/weather/route';
 import { supabase } from '@/lib/supabase/client';
@@ -28,6 +28,7 @@ import {
 } from '@/lib/trips/userTrips';
 import TripPlannerModal from '@/components/TripPlannerModal';
 import { scheduleTripPlanningNotifications } from '@/lib/notifications/nativeSchedule';
+import { haptics } from '@/lib/haptic';
 
 // Helper to format date as YYYY-MM-DD in exact local calendar timezone
 const formatDateToSQL = (date: Date) => {
@@ -108,6 +109,7 @@ export default function OutfitCalendar({
   const [userTrips, setUserTrips] = useState<UserTrip[]>([]);
   const [tripModalMode, setTripModalMode] = useState<'create' | 'detail' | null>(null);
   const [activeTripModal, setActiveTripModal] = useState<UserTrip | null>(null);
+  const [pendingRemoveTodayId, setPendingRemoveTodayId] = useState<string | null>(null);
 
   // Derive calendar grid
   const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
@@ -211,6 +213,7 @@ export default function OutfitCalendar({
         outfitId: activeLook?.id || null,
         outfitName: activeLook?.name || null,
         outfitImageUrl: activeImg,
+        outfitItems: activeLook?.items || null,
         date: todayStr,
       });
       const todayItemImgs = (activeLook?.items || [])
@@ -697,6 +700,7 @@ export default function OutfitCalendar({
           outfitId,
           outfitName: pickedOutfit?.name || 'Look de hoy',
           outfitImageUrl: pickedImg,
+          outfitItems: pickedOutfit?.items || null,
           streakActiveToday: true,
           streakLost: false,
           daysSinceLastOutfit: 0,
@@ -724,22 +728,49 @@ export default function OutfitCalendar({
     }
   };
 
-  const handleRemoveAssignment = async (calendarId: string) => {
+  const executeRemoveAssignment = async (calendarId: string, isRemovingLastToday: boolean) => {
     try {
       const { error } = await (supabase as any).from('calendar_outfits').delete().eq('id', calendarId);
       if (error) throw error;
+      if (isRemovingLastToday && user?.id) {
+        haptics.warning();
+        syncNativeWidget({
+          userId: user.id,
+          hasOutfit: false,
+          streakActiveToday: false,
+          date: formatDateToSQL(new Date()),
+        });
+      } else {
+        haptics.tap();
+      }
       window.dispatchEvent(
         new CustomEvent('klozet:streak_updated', { detail: { addedToday: false } })
       );
       fetchCalendarData();
     } catch (err) {
       console.error('Error removing assignment:', err);
+      haptics.error();
       showModal({
         title: 'Error',
         message: 'No se pudo quitar el outfit.',
         type: 'error',
       });
     }
+  };
+
+  const handleRemoveAssignment = async (calendarId: string) => {
+    const todayKeyNow = formatDateToSQL(new Date());
+    const todayList = calendarData[todayKeyNow] || [];
+    const isTodayAssignment = todayList.some((o: any) => o.calendar_id === calendarId);
+
+    // If removing the ONLY outfit on today (which holds today's active streak), ask for confirmation first
+    if (isTodayAssignment && todayList.length === 1) {
+      haptics.warning();
+      setPendingRemoveTodayId(calendarId);
+      return;
+    }
+
+    await executeRemoveAssignment(calendarId, false);
   };
 
   const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -878,14 +909,14 @@ export default function OutfitCalendar({
           <div className="flex-1 min-w-0 w-full flex flex-col">
             {/* Header */}
             <div className={`flex items-center justify-between ${todayOutfits.length > 0 ? 'mb-3 lg:mb-6' : 'mb-3'} bg-[var(--card-bg)] p-4 rounded-3xl shadow-sm border border-[var(--border-color)]`}>
-              <button onClick={handlePrevMonth} className="p-2 rounded-full hover:bg-[var(--background-secondary)] text-[var(--foreground)] transition-colors cursor-pointer">
+              <button onClick={() => { haptics.selection(); handlePrevMonth(); }} className="p-2 rounded-full hover:bg-[var(--background-secondary)] text-[var(--foreground)] transition-colors cursor-pointer">
                 <ChevronLeft className="w-6 h-6" />
               </button>
               <h2 className="text-xl font-bold text-[var(--foreground)] capitalize flex items-center gap-2">
                 <CalendarDays className="w-5 h-5 text-[var(--brand-pink)]" />
                 {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
               </h2>
-              <button onClick={handleNextMonth} className="p-2 rounded-full hover:bg-[var(--background-secondary)] text-[var(--foreground)] transition-colors cursor-pointer">
+              <button onClick={() => { haptics.selection(); handleNextMonth(); }} className="p-2 rounded-full hover:bg-[var(--background-secondary)] text-[var(--foreground)] transition-colors cursor-pointer">
                 <ChevronRight className="w-6 h-6" />
               </button>
             </div>
@@ -956,6 +987,7 @@ export default function OutfitCalendar({
                 <button
                   key={`day-${i}`}
                   onClick={() => {
+                    haptics.selection();
                     if (dayTrip) {
                       setActiveTripModal(dayTrip);
                       setTripModalMode('detail');
@@ -1028,6 +1060,7 @@ export default function OutfitCalendar({
               type="button"
               whileTap={{ scale: 0.98 }}
               onClick={() => {
+                haptics.tap();
                 setActiveTripModal(null);
                 setTripModalMode('create');
               }}
@@ -1445,6 +1478,73 @@ export default function OutfitCalendar({
             onDelete={() => {}}
         />
     )}
+
+    {/* Confirm Remove Today's Outfit (Streak Loss Warning) */}
+    <AnimatePresence>
+      {pendingRemoveTodayId && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.14 }}
+          className="fixed inset-0 z-[6200] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => {
+            haptics.selection();
+            setPendingRemoveTodayId(null);
+          }}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.93, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 8 }}
+            transition={{ type: 'spring', stiffness: 440, damping: 28 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[340px] bg-[var(--card-bg)] rounded-3xl p-6 border border-[var(--border-color)] shadow-2xl text-center space-y-4"
+          >
+            <div className="w-13 h-13 rounded-full bg-red-500/12 text-[#FF3B30] flex items-center justify-center mx-auto">
+              <Flame className="w-6 h-6" />
+            </div>
+            <div className="space-y-1.5">
+              <h4 className="text-base font-bold text-[var(--foreground)]">
+                ¿Quitar el outfit de hoy?
+              </h4>
+              <p className="text-xs text-[var(--foreground-secondary)] leading-relaxed">
+                Si quitas esto, perderás la racha del día de hoy.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 pt-1">
+              <motion.button
+                type="button"
+                whileTap={{ scaleX: 1.04, scaleY: 0.94 }}
+                transition={{ duration: 0.08 }}
+                onClick={() => {
+                  const idToRemove = pendingRemoveTodayId;
+                  setPendingRemoveTodayId(null);
+                  if (idToRemove) {
+                    executeRemoveAssignment(idToRemove, true);
+                  }
+                }}
+                className="w-full py-3 rounded-full bg-[#FF3B30] hover:bg-[#E03127] text-white text-xs font-bold cursor-pointer transition-colors"
+              >
+                Sí, quitar y perder racha
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                transition={{ duration: 0.08 }}
+                onClick={() => {
+                  haptics.selection();
+                  setPendingRemoveTodayId(null);
+                }}
+                className="w-full py-2.5 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] text-[var(--foreground)] text-xs font-semibold cursor-pointer transition-colors"
+              >
+                Mantener mi racha
+              </motion.button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
 
     <TripPlannerModal
       mode={tripModalMode}

@@ -15,6 +15,7 @@ import PremiumModal from './PremiumModal';
 import StreakCelebrationOverlay from './StreakCelebrationOverlay';
 import { OnboardingCompleteModal } from './OnboardingCompleteModal';
 import { useUiStore } from '@/store/uiStore';
+import { haptics, getLastHapticTimestamp } from '@/lib/haptic';
 import { UploadCloud, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -95,6 +96,31 @@ export default function AppLayout({ children }: AppLayoutProps) {
       removeListener?.();
     };
   }, [router]);
+
+  // Global automatic Taptic Engine haptics for every interactive button/switch/tab across the entire app
+  // (deduplicated against explicit semantic haptics like success/warning/error/tap via getLastHapticTimestamp)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onGlobalClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const interactive = target.closest(
+        'button:not([disabled]), [role="switch"]:not([aria-disabled="true"]), [role="tab"]:not([aria-disabled="true"])'
+      ) as HTMLElement | null;
+      if (!interactive) return;
+      if (interactive.dataset.noHaptic === 'true') return;
+      if (Date.now() - getLastHapticTimestamp() < 120) return;
+
+      const cls = typeof interactive.className === 'string' ? interactive.className : '';
+      if (cls.includes('bg-[#FF3B30]') || cls.includes('bg-red-500') || cls.includes('bg-red-600')) {
+        haptics.warning();
+      } else {
+        haptics.selection();
+      }
+    };
+    document.addEventListener('click', onGlobalClick, false);
+    return () => document.removeEventListener('click', onGlobalClick, false);
+  }, []);
 
   useEffect(() => {
     if (saveToast) {
