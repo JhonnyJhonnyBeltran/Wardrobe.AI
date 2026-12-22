@@ -524,11 +524,30 @@ struct KlozetTodayProvider: TimelineProvider {
             let snapshot = liveSnapshot ?? KlozetWidgetSnapshot.loadFromAppGroup()
             let image = snapshot.hasOutfitToday ? (liveImage ?? KlozetWidgetSnapshot.loadCachedImage()) : nil
             let now = Date()
-            let entry = KlozetTodayEntry(date: now, snapshot: snapshot, outfitImage: image)
 
-            // Refresh every 15 minutes
-            let nextRefresh = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
-            completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+            // Schedule hourly entries for the next 6 hours so "Recupera tu racha" and
+            // "No rompas la racha" alternate automatically all day even between network refreshes.
+            var entries: [KlozetTodayEntry] = [
+                KlozetTodayEntry(date: now, snapshot: snapshot, outfitImage: image)
+            ]
+            if !snapshot.hasOutfitToday {
+                let cal = Calendar.current
+                if let nextHourStart = cal.nextDate(
+                    after: now,
+                    matching: DateComponents(minute: 0, second: 0),
+                    matchingPolicy: .nextTime
+                ) {
+                    for offset in 0..<6 {
+                        if let entryDate = cal.date(byAdding: .hour, value: offset, to: nextHourStart) {
+                            entries.append(KlozetTodayEntry(date: entryDate, snapshot: snapshot, outfitImage: image))
+                        }
+                    }
+                }
+            }
+
+            // Refresh live data every 30 minutes
+            let nextRefresh = Calendar.current.date(byAdding: .minute, value: 30, to: now) ?? now.addingTimeInterval(1800)
+            completion(Timeline(entries: entries, policy: .after(nextRefresh)))
         }
     }
 }

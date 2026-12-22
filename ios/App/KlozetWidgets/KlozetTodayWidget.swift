@@ -56,6 +56,25 @@ struct KlozetTodayWidgetView: View {
         }
     }
 
+    private var dontBreakStreakPrompt: String {
+        let lang = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "es"
+        switch String(lang) {
+        case "en": return "Don't break your streak"
+        case "fr": return "Ne casse pas ta série"
+        case "de": return "Brich deine Serie nicht"
+        case "it": return "Non rompere la serie"
+        case "pt": return "Não quebres a série"
+        default: return "No rompas la racha"
+        }
+    }
+
+    /// Alternates continuously throughout the day (every hour) between
+    /// "Recupera tu racha" (soft white→pink style) and "No rompas la racha" (urgent red-orange style).
+    private var shouldShowUrgentStreakVariant: Bool {
+        let hour = Calendar.current.component(.hour, from: entry.date)
+        return hour % 2 == 1
+    }
+
     /// 6-tier progressive streak colors matching the web app 1:1:
     /// 0/inactive = gray disabled, 1+ pink, 7+ red, 30+ green (glow), 50+ blue (glow), 100+ gold (glow)
     private var streakStyle: (color: Color, hasGlow: Bool) {
@@ -100,10 +119,10 @@ struct KlozetTodayWidgetView: View {
         Group {
             if snap.hasOutfitToday {
                 activeOutfitLayout
-            } else if isStreakLost {
-                lostStreakLayout
+            } else if shouldShowUrgentStreakVariant {
+                urgentStreakLayout
             } else {
-                emptyStateLayout
+                recoverStreakLayout
             }
         }
         .widgetURL(deepLink)
@@ -230,9 +249,29 @@ struct KlozetTodayWidgetView: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
-    // MARK: - 1. EMPTY STATE (No outfit assigned today — matches Mockup 1)
-    private var emptyStateLayout: some View {
-        GeometryReader { geo in
+    // MARK: - 1. RECOVER STREAK STATE ("Recupera tu racha" — soft white→pink gradient + pink Kloe + grey flame & number)
+    private var recoverStreakLayout: some View {
+        let softPinkGradient = LinearGradient(
+            gradient: Gradient(colors: colorScheme == .dark
+                ? [
+                    Color(red: 0.13, green: 0.11, blue: 0.14),
+                    Color(red: 0.22, green: 0.12, blue: 0.19),
+                    Color(red: 0.30, green: 0.13, blue: 0.24)
+                ]
+                : [
+                    Color.white,
+                    Color(red: 1.0, green: 0.92, blue: 0.97),
+                    Color(red: 1.0, green: 0.80, blue: 0.92)
+                ]
+            ),
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        let mutedGray = colorScheme == .dark
+            ? Color(white: 0.62)
+            : Color(red: 0.67, green: 0.65, blue: 0.67)
+
+        return GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
 
@@ -251,19 +290,29 @@ struct KlozetTodayWidgetView: View {
                     .padding(.top, 9)
                     .padding(.leading, 10)
 
-                // Center-right large Flame PNG + Streak Number + Prompt underneath
-                VStack(alignment: .trailing, spacing: 4) {
+                // Center-right large Grey Flame + Grey Streak Number + "Recupera tu racha" underneath
+                VStack(alignment: .trailing, spacing: 5) {
                     Spacer(minLength: h * 0.24)
 
-                    flameWithNumberRow(
-                        flameW: w * 0.30,
-                        flameH: w * 0.35,
-                        numberSize: w * 0.30,
-                        spacing: 4
-                    )
+                    HStack(alignment: .center, spacing: 4) {
+                        Image("StreakFlame")
+                            .renderingMode(.template)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: w * 0.31, height: w * 0.36)
+                            .foregroundStyle(mutedGray)
+
+                        Text("\(streakDays)")
+                            .font(.system(size: w * 0.30, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(mutedGray)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
                     .padding(.trailing, 8)
 
-                    Text(widgetPrompt)
+                    Text(recoverStreakPrompt)
                         .font(.system(size: 11.5, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.trailing)
@@ -272,14 +321,16 @@ struct KlozetTodayWidgetView: View {
                         .frame(maxWidth: w * 0.62, alignment: .trailing)
                         .padding(.trailing, 8)
 
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
             }
             .frame(width: w, height: h)
             .clipped()
         }
-        .widgetBackground(Color(.systemBackground))
+        .widgetBackground {
+            softPinkGradient
+        }
     }
 
     // MARK: - 2. ACTIVE STATE (Outfit assigned today — matches Mockup 2)
@@ -340,8 +391,8 @@ struct KlozetTodayWidgetView: View {
         .widgetBackground(Color(.systemBackground))
     }
 
-    // MARK: - 3. LOST STREAK STATE ("Recupera tu racha" red-orange gradient + sweating black Kloe)
-    private var lostStreakLayout: some View {
+    // MARK: - 3. URGENT STREAK STATE ("No rompas la racha" red-orange gradient + sweating black Kloe)
+    private var urgentStreakLayout: some View {
         let sweatBlue = Color(red: 0.30, green: 0.65, blue: 1.0)
         let mutedFlame = Color(red: 0.68, green: 0.31, blue: 0.16)
         let gradient = LinearGradient(
@@ -406,7 +457,7 @@ struct KlozetTodayWidgetView: View {
                         .frame(width: w * 0.34, height: h * 0.38)
                         .foregroundStyle(mutedFlame)
 
-                    Text(recoverStreakPrompt)
+                    Text(dontBreakStreakPrompt)
                         .font(.system(size: 11.5, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
