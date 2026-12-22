@@ -21,6 +21,8 @@ import {
   Camera,
   Share2,
   Lock,
+  Plane,
+  CalendarDays,
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -41,6 +43,7 @@ import KloeMascot from '@/components/KloeMascot';
 import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 import { resolveImageUrl } from '@/lib/imageUtils';
 import { MAX_PER_DAY_FREE } from '@/lib/closy/rateLimiter';
+import { loadUserTrips, saveUserTrips, type UserTrip } from '@/lib/trips/userTrips';
 
 interface ChatMessage {
   id: string;
@@ -54,6 +57,19 @@ interface ChatMessage {
     avatar_loading?: boolean;
     avatar_error?: string | null;
   } | null;
+  trip_plan?: {
+    destination: string;
+    startDate: string;
+    endDate: string;
+    reusePieces?: boolean;
+    days: Array<{
+      date: string;
+      outfitName: string;
+      existingOutfitId?: string | null;
+      items: Array<any>;
+    }>;
+  } | null;
+  tripAddedToCalendar?: boolean;
   highlighted_items?: Array<any>;
   follow_up_suggestions?: string[];
   attached_items?: Array<any>;
@@ -1054,6 +1070,7 @@ export default function KloePage() {
         role: 'assistant',
         content: data.message || 'Aquí tienes mi recomendación de look.',
         recommended_outfit: data.recommended_outfit || null,
+        trip_plan: data.trip_plan || null,
         highlighted_items: data.highlighted_items || [],
         follow_up_suggestions: data.follow_up_suggestions || [],
         timestamp: new Date()
@@ -1112,11 +1129,129 @@ export default function KloePage() {
     );
   });
 
+  // Prevent iOS WKWebView outer document scroll when virtual keyboard opens so input sits flush above keyboard
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const resetWindowScroll = () => {
+      if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) {
+        window.scrollTo(0, 0);
+      }
+    };
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', resetWindowScroll);
+    vv?.addEventListener('scroll', resetWindowScroll);
+    return () => {
+      vv?.removeEventListener('resize', resetWindowScroll);
+      vv?.removeEventListener('scroll', resetWindowScroll);
+    };
+  }, []);
+
+  const [addingTripMsgId, setAddingTripMsgId] = useState<string | null>(null);
+
+  const handleAddTripPlanToCalendar = async (
+    msgId: string,
+    tripPlan: NonNullable<ChatMessage['trip_plan']>
+  ) => {
+    if (!user?.id || addingTripMsgId) return;
+    if (!isPremium()) {
+      setShowProModal(true);
+      toast.info('Añadir viajes y outfits al calendario es exclusivo de Klozet Pro');
+      return;
+    }
+
+    setAddingTripMsgId(msgId);
+    try {
+      haptics.tap();
+      let resolvedDest = tripPlan.destination;
+      let lat: number | undefined;
+      let lon: number | undefined;
+
+      try {
+        const geoRes = await fetch(`/api/weather?city=${encodeURIComponent(tripPlan.destination)}`);
+        if (geoRes.ok) {
+          const geo = await geoRes.json();
+          if (geo?.city) resolvedDest = geo.city;
+          if (typeof geo?.lat === 'number') lat = geo.lat;
+          if (typeof geo?.lon === 'number') lon = geo.lon;
+        }
+      } catch {}
+
+      const existingTrips = await loadUserTrips(user.id);
+      const newTrip: UserTrip = {
+        id: `trip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        destination: resolvedDest,
+        lat,
+        lon,
+        startDate: tripPlan.startDate,
+        endDate: tripPlan.endDate,
+        createdAt: new Date().toISOString(),
+      };
+      await saveUserTrips(user.id, [...existingTrips, newTrip]);
+
+      for (const day of tripPlan.days) {
+        let outfitIdToAssign = day.existingOutfitId || null;
+
+        if (!outfitIdToAssign && Array.isArray(day.items) && day.items.length > 0) {
+          const firstImg = day.items[0]?.image_url || day.items[0]?.imageUrl || null;
+          const { data: createdOutfit } = await (supabase as any)
+            .from('outfits')
+            .insert({
+              user_id: user.id,
+              name: day.outfitName || `Look ${resolvedDest}`,
+              occasion: 'travel',
+              season: 'all-season',
+              image_url: firstImg,
+              is_public: false,
+            })
+            .select('id')
+            .single();
+
+          if (createdOutfit?.id) {
+            outfitIdToAssign = createdOutfit.id;
+            const payloadItems = day.items.map((it: any, idx: number) => ({
+              outfit_id: createdOutfit.id,
+              clothing_item_id: it.id,
+              position_x: 50,
+              position_y: 25 + idx * 18,
+              scale: 1,
+              rotation: 0,
+              layer_order: idx + 1,
+            }));
+            await (supabase as any).from('outfit_items').insert(payloadItems);
+          }
+        }
+
+        if (outfitIdToAssign) {
+          await (supabase as any).from('calendar_outfits').insert({
+            user_id: user.id,
+            outfit_id: outfitIdToAssign,
+            date: day.date,
+          });
+        }
+      }
+
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msgId ? { ...m, tripAddedToCalendar: true } : m))
+      );
+      window.dispatchEvent(new CustomEvent('klozet:streak_updated', { detail: { addedToday: false } }));
+      haptics.success();
+      toast.success(`¡Viaje a ${resolvedDest} y outfits añadidos al calendario!`);
+    } catch (err: any) {
+      console.error('[Kloe] Add trip plan error:', err);
+      toast.error('No se pudo añadir el viaje al calendario.');
+    } finally {
+      setAddingTripMsgId(null);
+    }
+  };
+
   return (
-    <div className="h-[100dvh] overflow-hidden bg-[var(--background)] flex flex-col max-w-5xl mx-auto">
+    <div
+      className="fixed top-0 left-0 right-0 md:left-[72px] overflow-hidden bg-[var(--background)] flex flex-col"
+      style={{ bottom: 'var(--kb-height, 0px)' }}
+    >
       
       {/* DESKTOP HEADER */}
-      <header className="hidden md:flex fixed top-0 md:left-[72px] left-0 right-0 z-30 h-16 bg-[var(--background)]/85 backdrop-blur-xl border-b border-[var(--border-color)]/50 px-8 items-center justify-between">
+      <header className="hidden md:flex shrink-0 z-30 h-16 bg-[var(--background)]/85 backdrop-blur-xl border-b border-[var(--border-color)]/50 px-8 items-center justify-between">
         <div className="flex items-center gap-3">
           <button
             onClick={() => router.push('/closet')}
@@ -1165,7 +1300,7 @@ export default function KloePage() {
       </header>
 
       {/* MOBILE HEADER */}
-      <header className="fixed top-0 left-0 right-0 z-30 min-h-14 apple-glass-bar px-4 flex items-center justify-between pt-safe md:hidden">
+      <header className="shrink-0 z-30 min-h-14 apple-glass-bar px-4 flex items-center justify-between pt-safe md:hidden">
         <button
           onClick={() => router.push('/closet')}
           className="touch-target-44 flex items-center justify-center -ml-2 text-[var(--foreground)] hover:text-[var(--brand-pink)] transition-colors cursor-pointer"
@@ -1214,7 +1349,7 @@ export default function KloePage() {
       {/* Messages Container */}
       <div 
         onScroll={handleMessagesScroll}
-        className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 pt-[calc(4.5rem+env(safe-area-inset-top,0px))] md:pt-20 pb-6 space-y-6 no-scrollbar"
+        className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 pt-4 pb-6 space-y-6 no-scrollbar w-full max-w-5xl mx-auto"
       >
         {messages.map((msg, msgIndex) => {
           const isLatestAssistant =
@@ -1418,6 +1553,104 @@ export default function KloePage() {
                 </motion.div>
               )}
 
+              {/* Trip Plan Card with "Añadir al calendario" */}
+              {msg.trip_plan && msg.trip_plan.days && msg.trip_plan.days.length > 0 && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.12 }}
+                  className="w-full mt-3.5 bg-[var(--card-bg)] border border-sky-500/30 rounded-2xl p-4 shadow-sm space-y-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color)]/60 pb-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-full bg-sky-500 text-white flex items-center justify-center shrink-0">
+                        <Plane className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-[var(--foreground)] truncate">
+                          Viaje a {msg.trip_plan.destination}
+                        </h4>
+                        <p className="text-[11px] text-[var(--foreground-secondary)]">
+                          {msg.trip_plan.days.length} {msg.trip_plan.days.length === 1 ? 'día' : 'días'}
+                          {msg.trip_plan.reusePieces ? ' · Maleta ligera' : ' · Prendas distintas'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {msg.trip_plan.days.map((day, dIdx) => (
+                      <div
+                        key={`${msg.id}-day-${day.date}-${dIdx}`}
+                        className="rounded-xl bg-[var(--background-secondary)]/70 border border-[var(--border-color)]/70 p-2.5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[var(--foreground)] truncate">
+                            {day.outfitName}
+                          </span>
+                          <span className="text-[10px] font-semibold text-sky-600 dark:text-sky-400 shrink-0 tabular-nums">
+                            {new Date(`${day.date}T12:00:00`).toLocaleDateString('es-ES', {
+                              weekday: 'short',
+                              day: 'numeric',
+                              month: 'short',
+                            })}
+                          </span>
+                        </div>
+                        {day.items && day.items.length > 0 && (
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {day.items.slice(0, 4).map((item: any) => (
+                              <div
+                                key={`${day.date}-${item.id}`}
+                                onClick={() => setSelectedProduct(item)}
+                                className="bg-[var(--card-bg)] rounded-xl overflow-hidden border border-[var(--border-color)] p-1 cursor-pointer"
+                              >
+                                <GarmentThumbnail
+                                  item={item}
+                                  showLabel={false}
+                                  className="w-full rounded-lg"
+                                  imgClassName="w-full h-full object-contain"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-1 flex items-center gap-2">
+                    {msg.tripAddedToCalendar ? (
+                      <Link
+                        href="/closet?tab=calendar"
+                        className="w-full py-2.5 px-4 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400 text-xs font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <Check className="w-4 h-4 stroke-[2.5]" />
+                        <span>Añadido · Ver en calendario</span>
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={addingTripMsgId === msg.id}
+                        onClick={() => handleAddTripPlanToCalendar(msg.id, msg.trip_plan!)}
+                        className="w-full py-2.5 px-4 rounded-full bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-60"
+                      >
+                        {addingTripMsgId === msg.id ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Añadiendo al calendario...</span>
+                          </>
+                        ) : (
+                          <>
+                            <CalendarDays className="w-3.5 h-3.5" />
+                            <span>Añadir al calendario</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+
               {/* Highlighted Garments Row */}
               {msg.highlighted_items && msg.highlighted_items.length > 0 && !msg.recommended_outfit && (
                 <div className="flex items-center gap-2 overflow-x-auto py-2.5 max-w-full no-scrollbar">
@@ -1503,8 +1736,8 @@ export default function KloePage() {
 
       {/* Bottom Input Bar - Flush to bottom & keyboard (TabBar hidden on Kloe) */}
       <div
-        className="shrink-0 w-full px-3 sm:px-4 md:px-6 pt-2 md:pb-5 z-30 flex flex-col items-center bg-[var(--background)]/95 backdrop-blur-xl border-t border-[var(--border-color)]/30 transition-[padding] duration-200"
-        style={{ paddingBottom: 'calc(var(--kb-height, 0px) + max(var(--kb-safe-bottom, env(safe-area-inset-bottom, 0px)), 8px))' }}
+        className="shrink-0 w-full px-3 sm:px-4 md:px-6 pt-2 md:pb-5 z-30 flex flex-col items-center bg-[var(--background)]/95 backdrop-blur-xl border-t border-[var(--border-color)]/30"
+        style={{ paddingBottom: 'max(var(--kb-safe-bottom, env(safe-area-inset-bottom, 0px)), 8px)' }}
       >
         
         {/* Floating Attachment Cards Strip */}
@@ -1722,6 +1955,12 @@ export default function KloePage() {
               type="text"
               enterKeyHint="send"
               autoComplete="off"
+              onFocus={() => {
+                setTimeout(() => {
+                  window.scrollTo(0, 0);
+                  messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+                }, 60);
+              }}
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               placeholder={

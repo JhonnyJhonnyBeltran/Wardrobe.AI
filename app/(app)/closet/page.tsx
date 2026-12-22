@@ -1514,48 +1514,41 @@ export default function ClosetPage() {
         )}
       </AnimatePresence>
 
-      {/* Floating Delete Pill for Bulk Action */}
+      {/* Floating Bulk Selection Bar (Apple Glass Pill matching TabBar) */}
       <AnimatePresence>
         {selectionMode && (
           <motion.div
-            initial={{ y: 80, opacity: 0, scale: 0.95 }}
+            initial={{ y: 72, opacity: 0, scale: 0.94 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 80, opacity: 0, scale: 0.95, transition: { duration: 0.12 } }}
-            transition={{ type: 'spring', stiffness: 450, damping: 26 }}
-            className="fixed bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom,0px)+20px)] md:bottom-8 left-3 right-3 md:left-[calc(72px+16px)] md:right-4 z-[4995] flex justify-center pointer-events-none"
+            exit={{ y: 72, opacity: 0, scale: 0.94, transition: { duration: 0.12 } }}
+            transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+            className="fixed bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom,0px)+14px)] md:bottom-8 left-3 right-3 md:left-[calc(72px+16px)] md:right-4 z-[4995] flex justify-center pointer-events-none"
           >
-            <div className="pointer-events-auto w-full max-w-md bg-[var(--card-bg)]/95 dark:bg-[#16161b]/95 backdrop-blur-2xl border border-[var(--border-color)] rounded-full shadow-2xl flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4 sm:py-2 select-none">
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                <span className="text-xs sm:text-sm font-semibold text-[var(--foreground)] whitespace-nowrap">
-                  {selectedIds.size}{' '}
-                  <span className="hidden sm:inline">seleccionados</span>
-                  <span className="sm:hidden">selec.</span>
+            <div className="pointer-events-auto w-full max-w-md apple-glass-bar rounded-full shadow-[0_12px_36px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.55)] flex items-center justify-between gap-2 pl-4 pr-2 py-2 select-none">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-[13px] font-bold text-[var(--foreground)] whitespace-nowrap tabular-nums">
+                  {selectedIds.size === 1 ? '1 seleccionado' : `${selectedIds.size} seleccionados`}
                 </span>
                 <button
                   type="button"
                   onClick={() => {
                     try { haptics.selection(); } catch {}
                     const allVisibleIds = filteredContent.map(i => i.id);
-                    if (selectedIds.size === allVisibleIds.length) {
+                    if (selectedIds.size === allVisibleIds.length && allVisibleIds.length > 0) {
                       setSelectedIds(new Set());
                     } else {
                       setSelectedIds(new Set(allVisibleIds));
                     }
                   }}
-                  className="text-xs text-[var(--brand-pink)] font-bold hover:underline whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
+                  className="text-xs font-bold text-[var(--brand-pink)] hover:opacity-80 whitespace-nowrap shrink-0 cursor-pointer touch-manipulation transition-opacity"
                 >
-                  <span className="hidden sm:inline">
-                    {selectedIds.size === filteredContent.length ? 'Desmarcar todo' : 'Seleccionar todo'}
-                  </span>
-                  <span className="sm:hidden">
-                    {selectedIds.size === filteredContent.length ? 'Ninguno' : 'Todos'}
-                  </span>
+                  Seleccionar todos
                 </button>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <motion.button
                   type="button"
-                  whileTap={selectedIds.size > 0 ? { scale: 0.96 } : {}}
+                  whileTap={selectedIds.size > 0 ? { scaleX: 1.05, scaleY: 0.94 } : {}}
                   transition={{ duration: 0.08, ease: 'easeOut' }}
                   onClick={async () => {
                     if (selectedIds.size === 0) return;
@@ -1603,9 +1596,14 @@ export default function ClosetPage() {
                       console.error('Error in bulk delete:', err);
                     }
                   }}
-                  className={`px-3 sm:px-4 py-1.5 sm:py-2 min-h-[38px] rounded-full text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation select-none ${selectedIds.size > 0 ? 'bg-red-500 text-white hover:bg-red-600 shadow-[0_4px_16px_rgba(239,68,68,0.35),inset_0_1px_0_rgba(255,255,255,0.25)]' : 'bg-[var(--background-secondary)] text-[var(--foreground-tertiary)] cursor-not-allowed'}`}
+                  className={`px-3.5 py-2 min-h-[38px] rounded-full text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation select-none ${
+                    selectedIds.size > 0
+                      ? 'bg-[#FF3B30] text-white hover:bg-[#E03127] shadow-[0_4px_14px_rgba(255,59,48,0.32)]'
+                      : 'bg-[var(--background-secondary)] text-[var(--foreground-tertiary)] cursor-not-allowed'
+                  }`}
                 >
-                  Eliminar
+                  <Trash2 className="w-3.5 h-3.5 stroke-[2.3]" />
+                  <span>Borrar</span>
                 </motion.button>
                 <motion.button
                   type="button"
@@ -1616,10 +1614,10 @@ export default function ClosetPage() {
                     setSelectionMode(false);
                     setSelectedIds(new Set());
                   }}
-                  aria-label="Cancelar selección"
-                  className="p-1.5 sm:p-2 text-[var(--foreground-secondary)] hover:text-[var(--foreground)] bg-[var(--background-secondary)] rounded-full shrink-0 cursor-pointer touch-manipulation"
+                  aria-label="Cerrar selección"
+                  className="w-9 h-9 flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)] bg-[var(--background-secondary)] rounded-full shrink-0 cursor-pointer touch-manipulation"
                 >
-                  <X className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <X className="w-4 h-4" />
                 </motion.button>
               </div>
             </div>

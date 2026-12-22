@@ -351,6 +351,29 @@ export async function POST(request: NextRequest) {
       (context.user as any).isPremium = isPremium;
     }
 
+    // Load user's saved outfits (up to 20) so Kloe can reuse existing outfits in multi-day trip plans
+    try {
+      const { data: userOutfits } = await (supabase as any)
+        .from('outfits')
+        .select('id, name, occasion, season, outfit_items(clothing_item_id)')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (Array.isArray(userOutfits)) {
+        (context as any).savedOutfits = userOutfits.map((o: any) => ({
+          id: o.id,
+          name: o.name || 'Outfit guardado',
+          occasion: o.occasion || 'casual',
+          season: o.season || 'all-season',
+          item_ids: Array.isArray(o.outfit_items)
+            ? o.outfit_items.map((oi: any) => oi.clothing_item_id).filter(Boolean)
+            : [],
+        }));
+      }
+    } catch {
+      (context as any).savedOutfits = [];
+    }
+
     let resolvedWeather: WeatherContextPayload | null =
       body.weather?.days && Object.keys(body.weather.days).length > 0 ? body.weather : null;
     if (!resolvedWeather) {
@@ -485,9 +508,66 @@ export async function POST(request: NextRequest) {
       .then(() => {})
       .catch((e: any) => console.warn('[ChatRoute] Persistent quota update error:', e));
 
+    // Resolve trip_plan (when Kloe plans a multi-day trip with existing or new outfits)
+    let resolvedTripPlan: any = null;
+    if (aiResult?.trip_plan && Array.isArray(aiResult.trip_plan.days) && aiResult.trip_plan.days.length > 0) {
+      const wardrobeById = new Map<string, any>(
+        (context.wardrobe.items || []).map((i: any) => [i.id, i])
+      );
+      const savedOutfitsList: any[] = Array.isArray((context as any).savedOutfits)
+        ? (context as any).savedOutfits
+        : [];
+      const savedOutfitById = new Map<string, any>(savedOutfitsList.map((o: any) => [o.id, o]));
+
+      const resolvedDays = aiResult.trip_plan.days
+        .map((day: any) => {
+          const existingOutfit =
+            day.existingOutfitId && savedOutfitById.has(day.existingOutfitId)
+              ? savedOutfitById.get(day.existingOutfitId)
+              : null;
+
+          const itemIds: string[] = Array.isArray(day.item_ids)
+            ? day.item_ids
+            : Array.isArray(day.itemIds)
+              ? day.itemIds
+              : [];
+
+          let resolvedItems = itemIds
+            .map((id: string) => wardrobeById.get(id))
+            .filter(Boolean);
+
+          if (resolvedItems.length === 0 && existingOutfit?.item_ids?.length) {
+            resolvedItems = existingOutfit.item_ids
+              .map((id: string) => wardrobeById.get(id))
+              .filter(Boolean);
+          }
+
+          if (resolvedItems.length === 0 && !existingOutfit) return null;
+
+          return {
+            date: String(day.date || ''),
+            outfitName: String(day.outfitName || day.name || existingOutfit?.name || 'Look de viaje').trim(),
+            existingOutfitId: existingOutfit ? existingOutfit.id : null,
+            items: resolvedItems,
+          };
+        })
+        .filter((d: any) => d && /^\d{4}-\d{2}-\d{2}$/.test(d.date));
+
+      if (resolvedDays.length > 0) {
+        resolvedTripPlan = {
+          destination: String(aiResult.trip_plan.destination || 'Tu viaje').trim(),
+          startDate: String(aiResult.trip_plan.startDate || resolvedDays[0].date),
+          endDate: String(aiResult.trip_plan.endDate || resolvedDays[resolvedDays.length - 1].date),
+          reusePieces: Boolean(aiResult.trip_plan.reusePieces),
+          days: resolvedDays,
+        };
+      }
+    }
+
     return NextResponse.json({
       message: finalMessage,
       recommended_outfit: resolvedOutfit,
+      trip_plan: resolvedTripPlan,
       highlighted_items: resolvedHighlightedItems,
       follow_up_suggestions: aiResult.follow_up_suggestions || [
         '¿Cómo lo combino con otros zapatos?',
@@ -675,6 +755,15 @@ CUANDO PREGUNTA POR COMPRAS O TENDENCIAS:
 - Menciona marcas reales (Uniqlo, COS, Massimo Dutti, Zara, Arket, Eme Studios, Nike, etc.), tejidos y cortes específicos.
 - Pon "recommended_outfit": null.
 
+PLANIFICACIÓN DE VIAJES Y MALETA (MUY IMPORTANTE):
+- Fecha de hoy real: ${getMadridDayKey()}.
+- Cuando ${userName} mencione un viaje, escapada, finde fuera o hacer la maleta:
+  1. Si todavía NO te ha dicho si quiere **reutilizar ropa / llevar poca ropa (maleta cápsula)** o llevar **prendas distintas cada día**, pregúntaselo con tu tono cercano y natural antes o junto a tu consejo (ej: "¿Quieres que reutilice prendas entre los looks para llevar poca ropa en la maleta, o prefieres ropa distinta cada día?"), y pon esas opciones directas en "follow_up_suggestions" (ej: "Sí, reutiliza prendas (poca ropa)", "Prefiero outfits distintos cada día").
+  2. Cuando ya tengas destino, fechas aproximadas (o número de días) y preferencia de maleta (o si te pide directamente los outfits del viaje), genera un plan completo día por día en el campo **"trip_plan"** (poniendo "recommended_outfit": null para no duplicar):
+     - Puedes elegir **outfits que ${userName} ya tiene creados** (usando su "existingOutfitId" exacto de OUTFITS YA CREADOS) O crear **combinaciones nuevas** con los IDs exactos de sus prendas reales en "item_ids".
+     - Si quiere llevar poca ropa / reutilizar prendas ("reusePieces": true), repite inteligentemente calzado, chaqueta/abrigo y pantalones entre días cambiando la parte superior.
+     - Calcula las fechas exactas YYYY-MM-DD a partir de hoy (${getMadridDayKey()}).
+
 FORMATO JSON ESTRICTO:
 Devuelve SIEMPRE tu respuesta en formato JSON estrictamente válido:
 {
@@ -683,6 +772,20 @@ Devuelve SIEMPRE tu respuesta en formato JSON estrictamente válido:
     "name": "Nombre con personalidad para el look",
     "occasion": "casual | formal | fiesta | trabajo | cita | noche | verano | invierno",
     "item_ids": ["id_1", "id_2", "id_3"]
+  } | null,
+  "trip_plan": {
+    "destination": "Ciudad destino",
+    "startDate": "YYYY-MM-DD",
+    "endDate": "YYYY-MM-DD",
+    "reusePieces": true,
+    "days": [
+      {
+        "date": "YYYY-MM-DD",
+        "outfitName": "Nombre del look para ese día",
+        "existingOutfitId": "id_outfit_existente_o_null",
+        "item_ids": ["id_1", "id_2", "id_3"]
+      }
+    ]
   } | null,
   "highlighted_item_ids": ["id_prenda_principal"],
   "follow_up_suggestions": ["Sugerencia 1", "Sugerencia 2", "Sugerencia 3"]
@@ -768,6 +871,9 @@ ${JSON.stringify(context.wardrobe.items.map((i: any) => ({
 
 LOOKS Y PUBLICACIONES GUARDADAS POR EL USUARIO (INSPIRACIÓN):
 ${JSON.stringify(context.savedInspirations || [])}
+
+OUTFITS YA CREADOS POR EL USUARIO (puedes reutilizarlos por su "id" en trip_plan.days[].existingOutfitId):
+${JSON.stringify((context as any).savedOutfits || [])}
 `
       }
     ];
@@ -989,6 +1095,9 @@ ${JSON.stringify(context.wardrobe.items.map((i: any) => ({
 
 LOOKS Y PUBLICACIONES GUARDADAS POR EL USUARIO (INSPIRACIÓN):
 ${JSON.stringify(context.savedInspirations || [])}
+
+OUTFITS YA CREADOS POR EL USUARIO (puedes reutilizarlos por su "id" en trip_plan.days[].existingOutfitId):
+${JSON.stringify((context as any).savedOutfits || [])}
 ${attachedItems.length > 0 ? `\nPRENDAS ESPECÍFICAS ADJUNTAS POR EL USUARIO (${attachedItems.length} prendas):\n${JSON.stringify(attachedItems)}\n` : ''}${attachedPost ? `\nPOST GUARDADO ADJUNTO POR EL USUARIO:\n${JSON.stringify(attachedPost)}\n` : ''}
 PETICIÓN DEL USUARIO:
 "${userPrompt}"
