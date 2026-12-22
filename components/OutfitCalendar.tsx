@@ -684,6 +684,24 @@ export default function OutfitCalendar({
         try {
           sessionStorage.setItem('klozet_streak_bounce', '1');
         } catch {}
+        const pickedOutfit: any = userOutfits.find((o: any) => o.id === outfitId);
+        const pickedImg =
+          pickedOutfit?.image_url ||
+          pickedOutfit?.imageUrl ||
+          pickedOutfit?.items?.find((it: any) => it?.image_url || it?.imageUrl)?.image_url ||
+          pickedOutfit?.items?.find((it: any) => it?.imageUrl)?.imageUrl ||
+          null;
+        syncNativeWidget({
+          userId: user.id,
+          hasOutfit: true,
+          outfitId,
+          outfitName: pickedOutfit?.name || 'Look de hoy',
+          outfitImageUrl: pickedImg,
+          streakActiveToday: true,
+          streakLost: false,
+          daysSinceLastOutfit: 0,
+          date: todayKeyNow,
+        });
       }
       window.dispatchEvent(
         new CustomEvent('klozet:streak_updated', {

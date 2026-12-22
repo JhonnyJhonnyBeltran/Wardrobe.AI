@@ -109,6 +109,8 @@ export async function POST(request: NextRequest) {
             role: m.role === 'user' ? 'user' : 'assistant',
             content: String(m.content || ''),
             recommended_outfit: m.recommended_outfit || null,
+            trip_plan: m.trip_plan || null,
+            tripAddedToCalendar: Boolean(m.tripAddedToCalendar),
             highlighted_items: Array.isArray(m.highlighted_items) ? m.highlighted_items : [],
             follow_up_suggestions: Array.isArray(m.follow_up_suggestions) ? m.follow_up_suggestions : [],
             attached_items: Array.isArray(m.attached_items) ? m.attached_items : undefined,

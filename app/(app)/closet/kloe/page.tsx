@@ -1265,9 +1265,18 @@ export default function KloePage() {
         }
       }
 
-      setMessages((prev) =>
-        prev.map((m) => (m.id === msgId ? { ...m, tripAddedToCalendar: true } : m))
-      );
+      setMessages((prev) => {
+        const nextMsgs = prev.map((m) =>
+          m.id === msgId ? { ...m, tripAddedToCalendar: true } : m
+        );
+        const updatedConvs = conversations.map((c) =>
+          c.id === activeConversationId
+            ? { ...c, messages: nextMsgs, updatedAt: Date.now() }
+            : c
+        );
+        persistConversations(updatedConvs);
+        return nextMsgs;
+      });
       window.dispatchEvent(new CustomEvent('klozet:streak_updated', { detail: { addedToday: false } }));
       haptics.success();
       toast.success(`¡Viaje a ${resolvedDest} y outfits añadidos al calendario!`);

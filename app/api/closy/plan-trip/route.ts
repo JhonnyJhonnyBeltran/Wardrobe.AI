@@ -84,20 +84,22 @@ export async function POST(req: NextRequest) {
     let plannedDays: PlannedDayOutfit[] = [];
 
     if (apiKey) {
-      const prompt = `Eres Kloe, estilista personal de Klozet. Crea 1 outfit completo y coherente para CADA día de un viaje a "${destination}".
+      const prompt = `Eres Kloe, estilista personal de Klozet. Crea 1 outfit 100% COMPLETO y ponible para CADA día de un viaje a "${destination}".
 Fechas del viaje: ${dates.join(', ')}.
 ${weatherSummary ? `Clima previsto: ${weatherSummary}.` : ''}
 Regla de maleta: ${
         reusePieces
-          ? 'SÍ REUTILIZAR PRENDAS (maleta cápsula inteligente): reutiliza inteligentemente calzado, abrigos/chaquetas y pantalones entre varios días cambiando las partes de arriba para llevar una maleta ligera.'
-          : 'NO REUTILIZAR PRENDAS: intenta usar prendas diferentes cada día siempre que el armario tenga suficientes piezas.'
+          ? 'SÍ REUTILIZAR PRENDAS (maleta cápsula inteligente): reutiliza SIEMPRE el calzado (1-2 pares máximo) y capas clave (abrigos/chaquetas/pantalones) cambiando las partes de arriba para una maleta ligera.'
+          : 'REUTILIZA SOBRE TODO EL CALZADO (1-2 pares) para que la maleta sea práctica, variando las demás prendas siempre que el armario tenga suficientes piezas.'
       }
 
 Armario real del usuario (USA ÚNICAMENTE ESTOS IDs EXACTOS):
 ${catalogStr}
 
-Reglas:
-- Cada outfit debe tener entre 2 y 4 prendas reales del listado (ej: top + bottom + shoes, o dress + shoes + jacket).
+REGLAS INVIOLABLES DE OUTFIT COMPLETO:
+- Cada outfit DEBE incluir: parte superior base (camiseta/camisa/top/body/jersey/sudadera) + parte inferior (pantalón/vaqueros/shorts/falda) + calzado, O BIEN vestido/mono + calzado.
+- PROHIBIDO poner un abrigo/chaqueta ("jacket"/"outerwear") SIN una prenda superior base debajo (camiseta/top/body/camisa/jersey).
+- Para mujer se puede usar falda o pantalón + top/body + capa superior opcional + calzado, o vestido + calzado.
 - Pon nombres cortos y naturales en español (ej: "Paseo por ${destination}", "Tarde en ${destination}", "Cena en ${destination}").
 - Devuelve SOLO un JSON válido con esta estructura exacta:
 {

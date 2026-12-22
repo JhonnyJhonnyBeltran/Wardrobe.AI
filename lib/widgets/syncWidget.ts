@@ -61,6 +61,31 @@ export async function syncNativeWidget(params?: string | WidgetSnapshotSyncOptio
     const effectiveUserId = opts.userId || (window as any)?.__klozet_user_id;
     const resolvedImageUrl = resolveToAbsoluteUrl(opts.outfitImageUrl) || '';
 
+    // 1. Update server-side widget snapshot FIRST so when WidgetKit triggers reloadAllTimelines()
+    // and queries GET /api/widgets/today, it ALWAYS receives the fresh hasOutfit / streak state immediately.
+    const bodyPayload = {
+      userId: effectiveUserId,
+      ...opts,
+      outfitImageUrl: resolvedImageUrl,
+    };
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4000);
+      await fetch('/api/widgets/today', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(bodyPayload),
+        cache: 'no-store',
+        signal: controller.signal,
+      }).catch(() => null);
+      clearTimeout(timeout);
+    } catch {
+      // Non-blocking fallback
+    }
+
+    // 2. Now update App Group snapshot and trigger WidgetCenter.shared.reloadAllTimelines() on iOS
     if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') {
       const bridge = (window as any).Capacitor?.Plugins?.KlozetWidgetBridge;
       if (bridge) {
@@ -99,21 +124,6 @@ export async function syncNativeWidget(params?: string | WidgetSnapshotSyncOptio
         }
       }
     }
-
-    // Also update server-side widget cache
-    const bodyPayload = {
-      userId: effectiveUserId,
-      ...opts,
-      outfitImageUrl: resolvedImageUrl,
-    };
-
-    fetch('/api/widgets/today', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(bodyPayload),
-      cache: 'no-store',
-    }).catch(() => null);
   } catch (err) {
     // Non-blocking background sync
     console.warn('[syncNativeWidget] Notice:', err);
