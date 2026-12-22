@@ -122,10 +122,12 @@ export function showDatabaseError(error: any, fallbackMessage?: string, options?
         return;
     }
 
-    // 500 / Error de conexión con backend
+    // 500 / Error de conexión con backend (incluye iOS WKWebView "Load failed" y modo offline)
     if (
+        (typeof navigator !== 'undefined' && !navigator.onLine) ||
         (status && status >= 500) ||
         msgLower.includes('failed to fetch') ||
+        msgLower.includes('load failed') ||
         msgLower.includes('network error') ||
         msgLower.includes('networkerror')
     ) {

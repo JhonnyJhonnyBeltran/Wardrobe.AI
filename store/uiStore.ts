@@ -88,6 +88,8 @@ interface UiStore {
     triggerRefetch: () => void;
     lastFocusTimestamp: number;
     setLastFocusTimestamp: (ts: number) => void;
+    isOnline: boolean;
+    setIsOnline: (online: boolean) => void;
 }
 
 const PENDING_STORAGE_KEY = 'wardrobe_pending_upload_item';
@@ -250,4 +252,6 @@ export const useUiStore = create<UiStore>((set) => ({
     triggerRefetch: () => set((state: any) => ({ refetchTrigger: state.refetchTrigger + 1 })),
     lastFocusTimestamp: Date.now(),
     setLastFocusTimestamp: (ts) => set({ lastFocusTimestamp: ts }),
+    isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    setIsOnline: (online) => set({ isOnline: online }),
 }));

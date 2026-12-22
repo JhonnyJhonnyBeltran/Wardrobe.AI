@@ -7,6 +7,7 @@ import Link from 'next/link';
 import type { DailyWeatherEntry, WeatherCondition } from '@/app/api/weather/route';
 import { supabase } from '@/lib/supabase/client';
 import { useUser } from '@/store';
+import { useFocusRefetch } from '@/hooks/useFocusRefetch';
 import { OutfitDetailModal } from '@/components/OutfitDetailModal';
 import ProductModal from '@/components/ProductModal';
 import OutfitCard from '@/components/OutfitCard';
@@ -21,6 +22,7 @@ import { getGpsSettings, getDeviceGpsCoords } from '@/lib/location/locationSetti
 import { useTranslation } from '@/lib/i18n';
 import {
   type UserTrip,
+  getCachedUserTrips,
   loadUserTrips,
   saveUserTrips,
   findTripForDate,
@@ -133,7 +135,12 @@ export default function OutfitCalendar({
       }
     } catch {}
     if (!hydratedCache) {
+      setCalendarData({});
       setLoading(true);
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (hydratedCache) setLoading(false);
+      return;
     }
     try {
       const startOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
@@ -199,6 +206,19 @@ export default function OutfitCalendar({
       try {
         localStorage.setItem(monthCacheKey, JSON.stringify(grouped));
       } catch {}
+
+      // Sync current month summary to native Offline Vault so offline.html renders the exact month grid
+      const compactDays: Record<string, { count: number }> = {};
+      Object.entries(grouped).forEach(([dateKey, list]) => {
+        if (Array.isArray(list) && list.length > 0) {
+          compactDays[dateKey] = { count: list.length };
+        }
+      });
+      syncOfflineVaultSection('calendarMonth', {
+        year: currentDate.getFullYear(),
+        month: currentDate.getMonth(),
+        days: compactDays,
+      });
       const todayStr = formatDateToSQL(new Date());
       const monthStartStr = formatDateToSQL(startOfMonth);
       const monthEndStr = formatDateToSQL(endOfMonth);
@@ -247,7 +267,28 @@ export default function OutfitCalendar({
 
   const loadUserOutfits = useCallback(async () => {
     if (!user || userOutfits.length > 0) return;
-    setOutfitsLoading(true);
+    // Hydrate cached outfits immediately so offline picker still works seamlessly
+    let hydrated = false;
+    try {
+      const cached = localStorage.getItem(`klozet_closet_outfits_${user.id}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setUserOutfits(
+            parsed.map((o: any) => ({
+              ...o,
+              createdAt: o.createdAt ? new Date(o.createdAt) : new Date(),
+            }))
+          );
+          hydrated = true;
+        }
+      }
+    } catch {}
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setOutfitsLoading(!hydrated);
+      return;
+    }
+    if (!hydrated) setOutfitsLoading(true);
     try {
       const { data, error } = await supabase
         .from('outfits')
@@ -507,13 +548,35 @@ export default function OutfitCalendar({
   useEffect(() => {
     if (!user?.id) return;
     let mounted = true;
+    // Synchronous cache hydration first so trips appear immediately offline
+    const cachedTrips = getCachedUserTrips(user.id);
+    if (cachedTrips.length > 0) {
+      setUserTrips(cachedTrips);
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     loadUserTrips(user.id).then((loaded) => {
-      if (mounted) setUserTrips(loaded);
+      if (mounted) {
+        setUserTrips(loaded);
+        syncOfflineVaultSection('trips', loaded);
+      }
     });
     return () => {
       mounted = false;
     };
   }, [user?.id]);
+
+  // Silent auto-recovery when network reconnects or app wakes up
+  useFocusRefetch(() => {
+    if (!user?.id) return;
+    fetchCalendarData();
+    loadUserTrips(user.id).then((loaded) => {
+      setUserTrips(loaded);
+      syncOfflineVaultSection('trips', loaded);
+    }).catch(() => {});
+    if (userOutfits.length === 0) {
+      loadUserOutfits();
+    }
+  }, [user?.id, fetchCalendarData, loadUserOutfits, userOutfits.length]);
 
   // Override location & weather automatically whenever today falls inside an active trip
   const activeTodayTrip = useMemo(() => {
@@ -919,6 +982,9 @@ export default function OutfitCalendar({
               <h2 className="text-xl font-bold text-[var(--foreground)] capitalize flex items-center gap-2">
                 <CalendarDays className="w-5 h-5 text-[var(--brand-pink)]" />
                 {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
+                {loading && (
+                  <span className="inline-block w-2 h-2 rounded-full bg-[var(--brand-pink)] animate-pulse ml-1" />
+                )}
               </h2>
               <button onClick={() => { haptics.selection(); handleNextMonth(); }} className="p-2 rounded-full hover:bg-[var(--background-secondary)] text-[var(--foreground)] transition-colors cursor-pointer">
                 <ChevronRight className="w-6 h-6" />

@@ -115,6 +115,10 @@ export const useProfileStore = create<ProfileState>()(
 
       fetchProfileData: async (userId: string, force = false) => {
         const state = get();
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          set({ isLoading: false });
+          return;
+        }
         const isDifferentUser = state.lastFetchedUserId !== userId;
         const hasData = state.posts.length > 0 || state.savedPosts.length > 0;
         const isRecent = Date.now() - state.lastFetchedAt < 120000; // 2 min cache
@@ -157,7 +161,9 @@ export const useProfileStore = create<ProfileState>()(
               .range(0, PROFILE_POSTS_PER_PAGE - 1),
             followService.getFollowersCount(userId),
             followService.getFollowingCount(userId),
-            fetch('/api/save-folders').then(r => r.json()).catch(() => ({ folders: [] })),
+            fetch('/api/save-folders')
+              .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error('folders failed'))))
+              .catch(() => null),
             supabase
               .from('saves')
               .select(`
@@ -185,16 +191,20 @@ export const useProfileStore = create<ProfileState>()(
               .range(0, PROFILE_POSTS_PER_PAGE - 1)
           ]);
 
-          const userPosts = postsResult.status === 'fulfilled' && postsResult.value.data ? postsResult.value.data : [];
-          const followers = followersCount.status === 'fulfilled' ? followersCount.value : 0;
-          const following = followingCount.status === 'fulfilled' ? followingCount.value : 0;
-          const fetchedFolders = foldersRes.status === 'fulfilled' && foldersRes.value?.folders ? foldersRes.value.folders : [];
+          const postsOk = postsResult.status === 'fulfilled' && !postsResult.value.error && Array.isArray(postsResult.value.data);
+          const savedOk = savedRes.status === 'fulfilled' && !savedRes.value.error && Array.isArray(savedRes.value.data);
+          const foldersOk = foldersRes.status === 'fulfilled' && foldersRes.value && Array.isArray(foldersRes.value.folders);
 
-          let fetchedSavedPosts: any[] = [];
-          let withoutFolder: any[] = [];
+          const userPosts = postsOk ? (postsResult.value.data as any[]) : state.posts;
+          const followers = followersCount.status === 'fulfilled' && typeof followersCount.value === 'number' ? followersCount.value : state.profileStats.followers;
+          const following = followingCount.status === 'fulfilled' && typeof followingCount.value === 'number' ? followingCount.value : state.profileStats.following;
+          const fetchedFolders = foldersOk ? foldersRes.value.folders : state.folders;
 
-          if (savedRes.status === 'fulfilled' && savedRes.value.data) {
-            const rawSaves = savedRes.value.data;
+          let fetchedSavedPosts: any[] = state.savedPosts;
+          let withoutFolder: any[] = state.savedPostsWithoutFolder;
+
+          if (savedOk) {
+            const rawSaves = savedRes.value.data as any[];
             const validSaves = rawSaves
               .filter((s: any) => s.posts)
               .map((s: any) => ({
@@ -211,18 +221,18 @@ export const useProfileStore = create<ProfileState>()(
             savedPosts: fetchedSavedPosts,
             savedPostsWithoutFolder: withoutFolder,
             folders: fetchedFolders,
-            postsHasMore: userPosts.length >= PROFILE_POSTS_PER_PAGE,
-            savedHasMore: fetchedSavedPosts.length >= PROFILE_POSTS_PER_PAGE,
+            postsHasMore: postsOk ? userPosts.length >= PROFILE_POSTS_PER_PAGE : state.postsHasMore,
+            savedHasMore: savedOk ? fetchedSavedPosts.length >= PROFILE_POSTS_PER_PAGE : state.savedHasMore,
             postsPage: 0,
             savedPage: 0,
             profileStats: {
-              posts: userPosts.length,
+              posts: postsOk ? userPosts.length : state.profileStats.posts,
               followers,
               following,
             },
             isLoading: false,
             lastFetchedUserId: userId,
-            lastFetchedAt: Date.now(),
+            ...(postsOk || savedOk ? { lastFetchedAt: Date.now() } : {}),
           });
         } catch (error) {
           console.error('[ProfileStore] Error fetching profile data:', error);
@@ -231,6 +241,7 @@ export const useProfileStore = create<ProfileState>()(
       },
 
       fetchMorePosts: async (userId: string) => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
         const { posts, postsPage, postsHasMore, loadingMorePosts } = get();
         if (loadingMorePosts || !postsHasMore) return;
 
@@ -240,13 +251,17 @@ export const useProfileStore = create<ProfileState>()(
         const to = from + PROFILE_POSTS_PER_PAGE - 1;
 
         try {
-          const { data } = await supabase
+          const { data, error } = await supabase
             .from('posts')
             .select('id, image_url, caption, created_at, likes_count, comments_count, user_id')
             .eq('user_id', userId)
             .order('created_at', { ascending: false })
             .range(from, to);
 
+          if (error) {
+            set({ loadingMorePosts: false });
+            return;
+          }
           const newPosts = data || [];
           set({
             posts: [...posts, ...newPosts],

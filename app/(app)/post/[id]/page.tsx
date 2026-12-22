@@ -11,6 +11,7 @@ import { useLanguageStore } from '@/store/languageStore';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
 import { useUser } from '@/store/userStore';
+import { useFocusRefetch } from '@/hooks/useFocusRefetch';
 import * as followService from '@/lib/services/followService';
 import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 import Avatar from '@/components/Avatar';
@@ -45,10 +46,39 @@ export default function PostDetailPage() {
     const { user } = useUser();
     const postId = params.id as string;
 
-    const [post, setPost] = useState<any>(null);
+    // Synchronously hydrate from Feed/Search caches so preloaded posts open instantly even offline
+    const initialCachedPost = (() => {
+        if (!postId) return null;
+        const feedPost = useFeedStore.getState().posts.find((p: any) => p.id === postId);
+        const searchState = useSearchStore.getState();
+        const searchPost =
+            searchState.explorePosts.find((p: any) => p.id === postId) ||
+            searchState.results.find((p: any) => p.id === postId);
+        const cached: any = feedPost || searchPost;
+        if (!cached) return null;
+        return {
+            id: cached.id,
+            caption: cached.description || cached.title || cached.caption || '',
+            image_url: cached.imageUrl || cached.image_url || null,
+            created_at: cached.created_at || new Date().toISOString(),
+            user_id: cached.user_id || cached.author?.id || null,
+            likes_count: cached.likes ?? cached.likes_count ?? 0,
+            comments_count: cached.comments ?? cached.comments_count ?? 0,
+            profiles: cached.profiles || {
+                id: cached.user_id || cached.author?.id || null,
+                username: cached.author?.name || 'usuario',
+                avatar_url: cached.author?.avatar || null,
+            },
+            outfits: cached.outfits || null,
+        };
+    })();
+
+    const [post, setPost] = useState<any>(initialCachedPost);
     const [comments, setComments] = useState<Comment[]>([]);
     const [newComment, setNewComment] = useState('');
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(!initialCachedPost);
+    const [fetchError, setFetchError] = useState<'offline' | 'not_found' | null>(null);
+    const [retryTick, setRetryTick] = useState(0);
     const [activeSlide, setActiveSlide] = useState(0);
     const [isMobile, setIsMobile] = useState(false);
     const [showExportModal, setShowExportModal] = useState(false);
@@ -215,12 +245,23 @@ export default function PostDetailPage() {
     const isAnimatingScrollRef = useRef(false);
     const [isPhotoZoomed, setIsPhotoZoomed] = useState(false);
 
+    // Silent auto-recovery when network reconnects
+    useFocusRefetch(() => {
+        setRetryTick((t) => t + 1);
+    }, []);
+
     // Fetch Post Data
     useEffect(() => {
         if (!postId) return;
 
         const fetchData = async () => {
-            setLoading(true);
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                setLoading(false);
+                if (!post) setFetchError('offline');
+                return;
+            }
+            if (!post) setLoading(true);
+            setFetchError(null);
             try {
                 console.log('[PostDetail] Fetching data for post:', postId);
 
@@ -436,6 +477,7 @@ export default function PostDetailPage() {
 
             } catch (error: any) {
                 console.error('Error fetching post:', error?.message || error?.details || JSON.stringify(error));
+                if (!post) setFetchError('offline');
             } finally {
                 setLoading(false);
             }
@@ -448,7 +490,7 @@ export default function PostDetailPage() {
                 likeManager.flushAll();
             } catch {}
         };
-    }, [postId, user?.id]);
+    }, [postId, user?.id, retryTick]);
 
 
     // Build Slides Array
@@ -602,7 +644,11 @@ export default function PostDetailPage() {
 
     const toggleSave = async () => {
         if (!user) {
-            router.push('/login');
+            router.push('/auth');
+            return;
+        }
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            toast.error('Sin conexión. No se pudo guardar la publicación.');
             return;
         }
 
@@ -624,20 +670,21 @@ export default function PostDetailPage() {
                     body: JSON.stringify({ post_id: postId })
                 });
                 if (!res.ok) throw new Error('Failed to save');
-                // router.refresh(); // Optional: depend on user behavior
             } catch (error) {
                 console.error('Error saving:', error);
                 setIsSaved(previousState); // Revert
+                useUiStore.getState().hideSaveToast();
+                toast.error('Sin conexión. No se pudo guardar.');
             }
         } else {
             // Unsave
             try {
                 const res = await fetch(`/api/saves?post_id=${postId}`, { method: 'DELETE' });
                 if (!res.ok) throw new Error('Failed to unsave');
-                // router.refresh();
             } catch (error) {
                 console.error('Error unsaving:', error);
                 setIsSaved(previousState); // Revert
+                toast.error('Sin conexión. No se pudo quitar de guardados.');
             }
         }
     };
@@ -847,7 +894,42 @@ export default function PostDetailPage() {
     // Loading state
     if (loading) return <SkeletonPostDetail />;
 
-    if (!post) return <div className="min-h-screen flex items-center justify-center bg-[var(--background)] text-[var(--foreground)]">Publicación no encontrada</div>;
+    if (!post) {
+        const isOfflineState = fetchError === 'offline' || (typeof navigator !== 'undefined' && !navigator.onLine);
+        return (
+            <div className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)]">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-color)]/50 pt-safe">
+                    <button
+                        type="button"
+                        onClick={handleBack}
+                        className="w-10 h-10 rounded-full bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                        aria-label="Volver"
+                    >
+                        <ChevronLeft className="w-5 h-5" />
+                    </button>
+                </div>
+                <div className="flex-1 flex flex-col items-center justify-center px-6 text-center gap-4">
+                    <p className="text-base font-bold">
+                        {isOfflineState ? 'Sin conexión' : 'Publicación no encontrada'}
+                    </p>
+                    <p className="text-xs text-[var(--foreground-secondary)] max-w-xs">
+                        {isOfflineState
+                            ? 'Esta publicación se cargará automáticamente cuando recuperes la conexión.'
+                            : 'Puede que haya sido eliminada o ya no esté disponible.'}
+                    </p>
+                    {isOfflineState && (
+                        <button
+                            type="button"
+                            onClick={() => setRetryTick((t) => t + 1)}
+                            className="px-5 py-2.5 rounded-full bg-[var(--brand-pink,#FF66C4)] text-white text-xs font-bold shadow-md active:scale-95 transition-all cursor-pointer"
+                        >
+                            Reintentar
+                        </button>
+                    )}
+                </div>
+            </div>
+        );
+    }
 
     return (
         <motion.div

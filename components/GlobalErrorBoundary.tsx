@@ -33,6 +33,24 @@ export default class GlobalErrorBoundary extends Component<Props, State> {
     console.warn('[GlobalError] Runtime error caught:', error, errorInfo);
   }
 
+  public componentDidMount() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', this.handleOnlineRecover);
+    }
+  }
+
+  public componentWillUnmount() {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', this.handleOnlineRecover);
+    }
+  }
+
+  private handleOnlineRecover = () => {
+    if (this.state.hasError) {
+      this.setState({ hasError: false, error: null, isReloading: false });
+    }
+  };
+
   private handleReload = () => {
     this.setState({ isReloading: true });
     if (typeof window !== 'undefined') {
@@ -47,12 +65,11 @@ export default class GlobalErrorBoundary extends Component<Props, State> {
           style={{
             paddingTop: 'max(1rem, env(safe-area-inset-top, 0px))',
             paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom, 0px))',
-            colorScheme: 'light',
           }}
-          className="fixed inset-0 w-screen h-screen bg-white text-zinc-950 flex flex-col justify-between px-4 sm:px-6 z-[9999] overflow-hidden select-none"
+          className="fixed inset-0 w-screen h-screen bg-[var(--background)] text-[var(--foreground)] flex flex-col justify-between px-4 sm:px-6 z-[9999] overflow-hidden select-none"
         >
           {/* Header with official Klozet logo and Embedded Reload Action */}
-          <header className="w-full flex items-center justify-between py-2 border-b border-zinc-100 z-10">
+          <header className="w-full flex items-center justify-between py-2 border-b border-[var(--border)] z-10">
             <Image
               src="/landing/klozet-nombre-grande.png"
               alt="Klozet"
@@ -64,7 +81,7 @@ export default class GlobalErrorBoundary extends Component<Props, State> {
             <button
               type="button"
               onClick={this.handleReload}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-100 hover:bg-zinc-200 border border-zinc-200/90 text-xs font-bold text-zinc-800 transition-all active:scale-95 cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--surface-hover)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)] transition-all active:scale-95 cursor-pointer"
             >
               <RotateCw className={`w-3.5 h-3.5 text-[var(--brand-pink,#FF66C4)] ${this.state.isReloading ? 'animate-spin' : ''}`} />
               <span>Recargar</span>
@@ -76,14 +93,8 @@ export default class GlobalErrorBoundary extends Component<Props, State> {
             {[1, 2, 3, 4, 5, 6].map((idx) => (
               <div
                 key={idx}
-                className="w-full aspect-[3/4] rounded-2xl bg-zinc-100 border border-zinc-200/60 p-3 flex flex-col justify-between animate-pulse"
-              >
-                <div className="w-full h-[65%] rounded-xl bg-zinc-200/80" />
-                <div className="space-y-1.5 pt-2">
-                  <div className="w-3/4 h-3 rounded-md bg-zinc-200" />
-                  <div className="w-1/2 h-2.5 rounded-md bg-zinc-200/70" />
-                </div>
-              </div>
+                className="w-full aspect-[3/4] rounded-3xl bg-[var(--surface)] border border-[var(--border)] animate-pulse"
+              />
             ))}
           </div>
 
@@ -92,7 +103,7 @@ export default class GlobalErrorBoundary extends Component<Props, State> {
             aria-label="Navegación principal"
             className="w-full max-w-sm mx-auto z-10 select-none pb-[env(safe-area-inset-bottom)]"
           >
-            <div className="relative flex justify-between items-center h-[58px] px-2 rounded-full bg-white/95 border border-black/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.12)]">
+            <div className="relative flex justify-between items-center h-[58px] px-2 rounded-full apple-glass-bar">
               {/* Home */}
               <button
                 type="button"

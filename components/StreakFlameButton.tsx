@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { supabase } from '@/lib/supabase/client';
 import { useUser } from '@/store';
+import { useFocusRefetch } from '@/hooks/useFocusRefetch';
 import { haptics, triggerHaptic } from '@/lib/haptic';
 import {
   calculateStreakFromDates,
@@ -56,6 +57,25 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
   const loadStreak = useCallback(
     async (options?: { addedToday?: boolean; wasInactiveToday?: boolean }) => {
       if (!user?.id) return;
+      const cacheKey = `klozet_streak_cache_${user.id}`;
+      // Hydrate synchronously from localStorage so offline mode never resets streak to 0
+      try {
+        const raw = localStorage.getItem(cacheKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.streak === 'number') {
+            const todayKey = formatLocalDateKey(new Date());
+            const isSameDay = parsed.date === todayKey;
+            setStreak(parsed.streak);
+            setActiveToday(isSameDay ? Boolean(parsed.activeToday) : false);
+            setCanRecover(Boolean(parsed.canRecover));
+            setRecoverableStreak(typeof parsed.recoverableStreak === 'number' ? parsed.recoverableStreak : 0);
+          }
+        }
+      } catch {}
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
       try {
         const [{ data, error }, { data: prof }] = await Promise.all([
           (supabase as any)
@@ -137,6 +157,19 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
           daysSinceLastOutfit,
           date: todayKey,
         });
+        try {
+          localStorage.setItem(
+            cacheKey,
+            JSON.stringify({
+              streak: computed.streak,
+              activeToday: computed.activeToday,
+              canRecover: computed.canRecover,
+              recoverableStreak: computed.recoverableStreak,
+              date: todayKey,
+            })
+          );
+        } catch {}
+
         syncOfflineVaultSection('streak', {
           streak: computed.streak,
           activeToday: computed.activeToday,
@@ -215,6 +248,11 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
   );
 
   useEffect(() => {
+    loadStreak();
+  }, [loadStreak]);
+
+  // Auto-recover streak when network returns
+  useFocusRefetch(() => {
     loadStreak();
   }, [loadStreak]);
 

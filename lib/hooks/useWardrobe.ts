@@ -6,6 +6,7 @@
 import { useEffect, useCallback } from 'react';
 import { useWardrobeStore } from '@/store/wardrobeStore';
 import { useUser } from '@/store/userStore';
+import { useFocusRefetch } from '@/hooks/useFocusRefetch';
 import { supabase } from '@/lib/supabase/client';
 import { ClothingItem } from '@/types/clothing';
 
@@ -78,8 +79,9 @@ export function useWardrobe(): UseWardrobeReturn {
     
     // Subscribe to auth changes to clear or refresh
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: any, session: any) => {
-      // If user logs out, clear their items
+      // If user logs out while online, clear their items (ignore offline token refresh glitches)
       if (event === 'SIGNED_OUT') {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
         useWardrobeStore.setState({ items: [], loading: false, error: null, hasMore: true, page: 0 });
       } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.user) {
         if (isMounted) fetchItems(session.user.id);
@@ -90,6 +92,13 @@ export function useWardrobe(): UseWardrobeReturn {
       isMounted = false;
       subscription.unsubscribe();
     };
+  }, [user?.id, fetchItems]);
+
+  // Silent auto-recovery when network reconnects or app regains focus
+  useFocusRefetch(() => {
+    if (user?.id) {
+      fetchItems(user.id, false);
+    }
   }, [user?.id, fetchItems]); 
 
   return {

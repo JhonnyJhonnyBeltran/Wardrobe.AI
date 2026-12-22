@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, memo } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Heart, Bookmark } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import Avatar from '@/components/Avatar';
 import { useUiStore } from '@/store/uiStore';
@@ -131,6 +132,11 @@ function PostCard({
         e.stopPropagation();
         haptics.tap();
 
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            toast.error('Sin conexión. No se pudo guardar la publicación.');
+            return;
+        }
+
         const previousState = isSavedState;
         setIsSavedState(!previousState);
 
@@ -155,6 +161,8 @@ function PostCard({
             } catch (err) {
                 console.error(err);
                 setIsSavedState(previousState);
+                useUiStore.getState().hideSaveToast();
+                toast.error('Sin conexión. No se pudo guardar.');
             }
         } else {
             try {
@@ -164,6 +172,7 @@ function PostCard({
             } catch (err) {
                 console.error(err);
                 setIsSavedState(previousState);
+                toast.error('Sin conexión. No se pudo quitar de guardados.');
             }
         }
     };

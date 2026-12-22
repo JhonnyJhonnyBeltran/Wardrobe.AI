@@ -97,13 +97,36 @@ export default function PublicProfilePage() {
       return;
     }
     fetchProfileData();
+    const handleOnline = () => fetchProfileData();
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
   }, [profileId, currentUser]);
 
   const fetchProfileData = async () => {
     if (!profileId) return;
+    const cacheKey = `klozet_public_profile_${profileId}`;
+    let hydratedFromCache = false;
+    try {
+      const raw = sessionStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.profile) {
+          setProfile(parsed.profile);
+          if (parsed.profileStats) setProfileStats(parsed.profileStats);
+          if (Array.isArray(parsed.posts)) setPosts(parsed.posts);
+          setIsLoading(false);
+          hydratedFromCache = true;
+        }
+      }
+    } catch {}
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setIsLoading(false);
+      return;
+    }
 
     try {
-      setIsLoading(true);
+      if (!hydratedFromCache) setIsLoading(true);
 
       let profileQuery = supabase.from('profiles').select('*');
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -117,7 +140,10 @@ export default function PublicProfilePage() {
       const { data: profileData, error: profileError } = await profileQuery.single();
 
       if (profileError || !profileData) {
-        router.push('/404');
+        const isNotFound = profileError?.code === 'PGRST116' || (!profileError && !profileData);
+        if (isNotFound && (typeof navigator === 'undefined' || navigator.onLine)) {
+          router.push('/404');
+        }
         return;
       }
 
@@ -133,11 +159,12 @@ export default function PublicProfilePage() {
       const followersCount = await followService.getFollowersCount(targetId);
       const followingCount = await followService.getFollowingCount(targetId);
 
-      setProfileStats({
+      const nextStats = {
         posts: postCount || 0,
         followers: followersCount,
         following: followingCount
-      });
+      };
+      setProfileStats(nextStats);
 
       // 3. Fetch posts
       const { data: postsData } = await supabase
@@ -145,6 +172,17 @@ export default function PublicProfilePage() {
         .select('*')
         .eq('user_id', targetId)
         .order('created_at', { ascending: false });
+
+      try {
+        sessionStorage.setItem(
+          cacheKey,
+          JSON.stringify({
+            profile: profileData,
+            profileStats: nextStats,
+            posts: (postsData || []).slice(0, 30),
+          })
+        );
+      } catch {}
 
       setPosts(postsData || []);
 
@@ -367,7 +405,37 @@ export default function PublicProfilePage() {
     );
   }
 
-  if (!profile) return null;
+  if (!profile) {
+    return (
+      <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] flex flex-col">
+        <header className="sticky top-0 z-30 apple-glass-bar pt-safe">
+          <div className="flex items-center px-4 h-14 w-full md:max-w-[70%] mx-auto">
+            <button
+              type="button"
+              onClick={() => window.history.length > 2 ? router.back() : router.push('/feed')}
+              className="touch-target-44 -ml-2 text-[var(--foreground)] hover:bg-[var(--background-secondary)]/80 rounded-full transition-all active:scale-90"
+              aria-label="Volver"
+            >
+              <ArrowLeft className="w-6 h-6" />
+            </button>
+          </div>
+        </header>
+        <div className="flex-1 flex flex-col items-center justify-center px-6 text-center gap-4">
+          <p className="text-base font-bold">Sin conexión</p>
+          <p className="text-xs text-[var(--foreground-secondary)] max-w-xs">
+            Este perfil se cargará automáticamente cuando recuperes la conexión.
+          </p>
+          <button
+            type="button"
+            onClick={() => fetchProfileData()}
+            className="px-5 py-2.5 rounded-full bg-[var(--brand-pink,#FF66C4)] text-white text-xs font-bold shadow-md active:scale-95 transition-all cursor-pointer"
+          >
+            Reintentar
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[var(--background)] pb-24">

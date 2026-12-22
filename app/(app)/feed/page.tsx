@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 
 import { useUser } from '@/store/userStore';
+import { useFocusRefetch } from '@/hooks/useFocusRefetch';
 import { useModerationStore } from '@/store/moderationStore';
 import { useFeedStore } from '@/store/feedStore';
 import { getFollowing, getBlockedUserIds } from '@/lib/services/followService';
@@ -50,6 +51,14 @@ export default function FeedPage() {
           setHasMore(false);
           setLoading(false);
         }
+        return;
+      }
+
+      // If offline, preserve cached posts and avoid wiping state
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setLoadError(true);
+        setLoading(false);
+        setLoadingMore(false);
         return;
       }
 
@@ -310,16 +319,14 @@ export default function FeedPage() {
         setHasMore(postsData.length >= POSTS_PER_PAGE);
         pageRef.current = currentPage;
       } else {
-        if (!isLoadMore) {
+        if (!isLoadMore && (typeof navigator === 'undefined' || navigator.onLine) && posts.length === 0) {
           setPosts([]);
         }
         setHasMore(false);
       }
     } catch (error: any) {
       console.error('Error fetching posts:', error.message || error);
-      if (!isLoadMore) {
-        setPosts([]);
-      }
+      // Preserve cached posts on network/offline failure — never wipe the feed
       setHasMore(false);
       setLoadError(true);
     } finally {
@@ -327,6 +334,14 @@ export default function FeedPage() {
       setLoadingMore(false);
     }
   }, [user?.id, user?.preferredStyles, lastFetchedAt]);
+
+  // Silent auto-recovery when network returns or app regains focus
+  useFocusRefetch(() => {
+    if (user?.id) {
+      setLoadError(false);
+      fetchPosts(false, true);
+    }
+  }, [user?.id, fetchPosts]);
 
   // Initial Fetch - only fetch if data is stale or empty
   useEffect(() => {
@@ -386,8 +401,24 @@ export default function FeedPage() {
       {/* Feed Content with inline Pull-To-Refresh above posts */}
       <PullToRefresh onRefresh={() => fetchPosts(false, true)}>
         <div className="px-3 pt-3 md:px-6 md:pt-6">
-          {loading && posts.length === 0 ? (
-            <SkeletonFeed count={8} />
+          {(loading || loadError || (typeof navigator !== 'undefined' && !navigator.onLine)) && posts.length === 0 ? (
+            <div className="flex flex-col items-center w-full">
+              <SkeletonFeed count={8} />
+              {(loadError || (typeof navigator !== 'undefined' && !navigator.onLine)) && (
+                <div className="w-full flex justify-center py-6">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoadError(false);
+                      fetchPosts(false, true);
+                    }}
+                    className="px-5 py-2.5 rounded-full bg-[var(--brand-pink,#FF66C4)] text-white text-xs font-bold shadow-md active:scale-95 transition-all cursor-pointer"
+                  >
+                    Reintentar
+                  </button>
+                </div>
+              )}
+            </div>
           ) : posts.length === 0 ? (
             <EmptyState
               icon={PlusSquare}

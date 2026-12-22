@@ -715,17 +715,34 @@ export default function KloePage() {
   }, [messages, isTyping]);
 
 
-  // Fetch user wardrobe for drawer
+  // Fetch user wardrobe for drawer (hydrate from localStorage cache first for offline support)
   const fetchWardrobe = async () => {
     if (!user?.id) return;
-    setLoadingWardrobe(true);
+    let hydrated = false;
     try {
-      const { data } = await supabase
+      const raw = localStorage.getItem(`klozet_wardrobe_items_${user.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setWardrobeClothes(parsed);
+          hydrated = true;
+        }
+      }
+    } catch {}
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setLoadingWardrobe(false);
+      return;
+    }
+    if (!hydrated) setLoadingWardrobe(true);
+    try {
+      const { data, error } = await supabase
         .from('clothing_items')
         .select('*')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false });
-      setWardrobeClothes(data || []);
+      if (!error && data) {
+        setWardrobeClothes(data);
+      }
     } catch (err) {
       console.error('[Kloe] Error fetching wardrobe:', err);
     } finally {
@@ -733,12 +750,28 @@ export default function KloePage() {
     }
   };
 
-  // Fetch user's saved items for drawer
+  // Fetch user's saved items for drawer (hydrate from profile cache first for offline support)
   const fetchSavedPosts = async () => {
     if (!user?.id) return;
-    setLoadingSaved(true);
+    let hydrated = false;
     try {
-      const { data } = await supabase
+      const raw = localStorage.getItem('klozet_profile_cache');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const cachedSaved = parsed?.state?.savedPosts;
+        if (Array.isArray(cachedSaved) && cachedSaved.length > 0) {
+          setSavedPosts(cachedSaved);
+          hydrated = true;
+        }
+      }
+    } catch {}
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setLoadingSaved(false);
+      return;
+    }
+    if (!hydrated) setLoadingSaved(true);
+    try {
+      const { data, error } = await supabase
         .from('saves')
         .select(`
           id,
@@ -755,11 +788,12 @@ export default function KloePage() {
         .eq('user_id', user.id)
         .order('created_at', { ascending: false });
 
-      const mapped = (data || [])
-        .map((s: any) => s.posts)
-        .filter(Boolean);
-
-      setSavedPosts(mapped);
+      if (!error && data) {
+        const mapped = data
+          .map((s: any) => s.posts)
+          .filter(Boolean);
+        setSavedPosts(mapped);
+      }
     } catch (err) {
       console.error('[Kloe] Error fetching saved posts:', err);
     } finally {
@@ -959,6 +993,11 @@ export default function KloePage() {
       timestamp: new Date()
     };
 
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      toast.error('Sin conexión. Conéctate para hablar con Kloe.');
+      return;
+    }
+
     const updatedMessages = [...messages, userMsg];
     setMessages(updatedMessages);
     setInputMessage('');
@@ -1117,6 +1156,12 @@ export default function KloePage() {
 
     } catch (err: any) {
       console.error('[Kloe] Chat error:', err);
+      // Roll back the unsent user message and restore draft input/attachments
+      setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
+      setInputMessage((prev) => (prev ? prev : (userMsg.content || '')));
+      if (currentAttachedItems.length > 0) setAttachedItems(currentAttachedItems);
+      if (currentAttachedPost) setAttachedPost(currentAttachedPost);
+      if (currentAttachedImage) setAttachedImage(currentAttachedImage);
       toast.error('No se pudo conectar con Kloe. Revisa tu conexión.');
     } finally {
       setIsTyping(false);

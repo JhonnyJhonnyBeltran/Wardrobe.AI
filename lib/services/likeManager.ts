@@ -4,6 +4,7 @@ import { useFeedStore } from '@/store/feedStore';
 import { useSearchStore } from '@/store/searchStore';
 import { useTourStore } from '@/store/tourStore';
 import { supabase } from '@/lib/supabase/client';
+import { toast } from 'sonner';
 
 class LikeManager {
   private pendingLikes = new Map<string, boolean>();
@@ -26,6 +27,11 @@ class LikeManager {
     currentLiked: boolean,
     currentCount: number = 0
   ): { isLiked: boolean; likesCount: number } {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      toast.error('Sin conexión. Inténtalo de nuevo cuando tengas red.');
+      return { isLiked: currentLiked, likesCount: currentCount };
+    }
+
     const nextLiked = !currentLiked;
     const nextCount = Math.max(0, currentLiked ? currentCount - 1 : currentCount + 1);
 
@@ -49,12 +55,17 @@ class LikeManager {
     }
 
     // 2. Direct immediate execution with keepalive
-    this.executeLikeToggle(postId, nextLiked);
+    this.executeLikeToggle(postId, nextLiked, currentLiked, currentCount);
 
     return { isLiked: nextLiked, likesCount: nextCount };
   }
 
-  private async executeLikeToggle(postId: string, nextLiked: boolean): Promise<void> {
+  private async executeLikeToggle(
+    postId: string,
+    nextLiked: boolean,
+    previousLiked: boolean,
+    previousCount: number
+  ): Promise<void> {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const token = session?.access_token;
@@ -119,6 +130,12 @@ class LikeManager {
       }
     } catch (err) {
       console.error(`[LikeManager] Error persisting like for post ${postId}:`, err);
+      this.pendingLikes.delete(postId);
+      try {
+        useFeedStore.getState().updatePostLike(postId, previousLiked, previousCount);
+        useSearchStore.getState().updatePostLike(postId, previousLiked, previousCount);
+      } catch {}
+      toast.error('Sin conexión. No se pudo actualizar el like.');
     }
   }
 

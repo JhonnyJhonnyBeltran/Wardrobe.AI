@@ -44,7 +44,17 @@ export default function NotificationList({ compact = false, onClose }: Notificat
     const { user } = useUser();
     const language = useLanguageStore((state) => state.language);
     const uiCopy = getNotificationUiCopy(language);
-    const [fetchedNotifications, setFetchedNotifications] = useState<Notification[]>([]);
+    const [fetchedNotifications, setFetchedNotifications] = useState<Notification[]>(() => {
+        if (typeof window === 'undefined' || !user?.id) return [];
+        try {
+            const raw = localStorage.getItem(`klozet_notifications_cache_${user.id}`);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) return parsed;
+            }
+        } catch {}
+        return [];
+    });
     const [dismissedKeys, setDismissedKeys] = useState<Set<string>>(() => {
         if (typeof window === 'undefined') return new Set();
         try {
@@ -56,7 +66,7 @@ export default function NotificationList({ compact = false, onClose }: Notificat
     });
     const realtimeNotifications = useRealtimeStore(state => state.notifications);
     const removeRealtimeNotification = useRealtimeStore(state => state.removeNotification);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => fetchedNotifications.length === 0);
     const [loadingMore, setLoadingMore] = useState(false);
     const [hasMore, setHasMore] = useState(true);
     const [loadError, setLoadError] = useState(false);
@@ -184,13 +194,19 @@ export default function NotificationList({ compact = false, onClose }: Notificat
 
 
     const fetchNotifications = async (isLoadMore = false) => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            setLoading(false);
+            setLoadingMore(false);
+            if (fetchedNotifications.length === 0) setLoadError(true);
+            return;
+        }
         const currentPage = isLoadMore ? pageRef.current + 1 : 0;
         const from = currentPage * NOTIFS_PER_PAGE;
         const to = from + NOTIFS_PER_PAGE - 1;
 
         if (isLoadMore) {
             setLoadingMore(true);
-        } else {
+        } else if (fetchedNotifications.length === 0) {
             setLoading(true);
         }
         setLoadError(false);
@@ -415,6 +431,14 @@ export default function NotificationList({ compact = false, onClose }: Notificat
             } else {
                 const sortedNotifications = newFetched.sort((a, b) => b.timestamp - a.timestamp);
                 setFetchedNotifications(sortedNotifications);
+                if (user?.id) {
+                    try {
+                        localStorage.setItem(
+                            `klozet_notifications_cache_${user.id}`,
+                            JSON.stringify(sortedNotifications.slice(0, 50))
+                        );
+                    } catch {}
+                }
             }
 
             setHasMore(newFetched.length > 0);
@@ -443,6 +467,11 @@ export default function NotificationList({ compact = false, onClose }: Notificat
             scheduleSync();
         };
         window.addEventListener('klozet:new_notification', handleNewNotificationEvent);
+        const handleOnline = () => {
+            setLoadError(false);
+            fetchNotifications(false);
+        };
+        window.addEventListener('online', handleOnline);
 
         // 2. Direct Realtime Subscription for notifications, follows, likes & comments
         const channel = supabase
@@ -496,6 +525,7 @@ export default function NotificationList({ compact = false, onClose }: Notificat
         return () => {
             if (syncTimer) clearTimeout(syncTimer);
             window.removeEventListener('klozet:new_notification', handleNewNotificationEvent);
+            window.removeEventListener('online', handleOnline);
             window.removeEventListener('focus', handleFocus);
             supabase.removeChannel(channel);
         };

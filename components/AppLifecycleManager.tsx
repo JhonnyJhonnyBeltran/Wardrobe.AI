@@ -4,6 +4,11 @@ import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useUiStore } from '@/store/uiStore';
 import { useUser } from '@/store/userStore';
+import { useProfileStore } from '@/store/profileStore';
+import { useRealtimeStore } from '@/store/realtimeStore';
+import { supabase } from '@/lib/supabase/client';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
 import { resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
 import { forceUnlockBodyScroll } from '@/lib/hooks/useBodyScrollLock';
@@ -18,12 +23,14 @@ export default function AppLifecycleManager() {
     const pathname = usePathname();
     const router = useRouter();
     const triggerRefetch = useUiStore((state) => state.triggerRefetch);
+    const setIsOnline = useUiStore((state) => state.setIsOnline);
     const lastFocusTimestamp = useUiStore((state) => state.lastFocusTimestamp);
     const setLastFocusTimestamp = useUiStore((state) => state.setLastFocusTimestamp);
     const { refreshProfile, user } = useUser();
     
     // Safety ref to prevent double-firing in strict mode
     const isWakingRef = useRef(false);
+    const wasOfflineRef = useRef(typeof navigator !== 'undefined' ? !navigator.onLine : false);
 
     // Register Service Worker for silent offline caching + silent revalidation when connection returns
     useEffect(() => {
@@ -33,18 +40,52 @@ export default function AppLifecycleManager() {
             navigator.serviceWorker.register('/sw.js').catch(() => {});
         }
 
+        const handleOffline = () => {
+            wasOfflineRef.current = true;
+            setIsOnline(false);
+        };
+
         const handleOnline = () => {
+            wasOfflineRef.current = false;
+            setIsOnline(true);
+            try {
+                useProfileStore.getState().invalidate();
+            } catch {}
+            supabase.auth.getSession().catch(() => {});
             triggerRefetch();
-            if (user) {
+            if (user?.id) {
                 refreshProfile().catch(() => {});
+                try {
+                    useRealtimeStore.getState().checkActivity(user.id);
+                } catch {}
             }
         };
 
+        setIsOnline(navigator.onLine);
+        window.addEventListener('offline', handleOffline);
         window.addEventListener('online', handleOnline);
+
+        let capListener: { remove: () => Promise<void> } | null = null;
+        if (Capacitor.isNativePlatform()) {
+            CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+                if (isActive && navigator.onLine && wasOfflineRef.current) {
+                    handleOnline();
+                } else if (isActive && !navigator.onLine) {
+                    handleOffline();
+                }
+            }).then((handle) => {
+                capListener = handle;
+            }).catch(() => {});
+        }
+
         return () => {
+            window.removeEventListener('offline', handleOffline);
             window.removeEventListener('online', handleOnline);
+            if (capListener) {
+                capListener.remove().catch(() => {});
+            }
         };
-    }, [triggerRefetch, refreshProfile, user]);
+    }, [triggerRefetch, setIsOnline, refreshProfile, user]);
 
     // Global native deep link listener for OAuth return
     useEffect(() => {
@@ -84,15 +125,25 @@ export default function AppLifecycleManager() {
     useEffect(() => {
         const handleWakeUp = async () => {
             if (isWakingRef.current) return;
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                wasOfflineRef.current = true;
+                setIsOnline(false);
+                return;
+            }
             
-            // Modern apps only refetch if the user has been away for a meaningful time (e.g. 2 mins)
+            const recoveredFromOffline = wasOfflineRef.current;
             const now = Date.now();
             const timeSinceLastFocus = now - lastFocusTimestamp;
             
-            if (timeSinceLastFocus > 2 * 60 * 1000) {
+            if (recoveredFromOffline || timeSinceLastFocus > 2 * 60 * 1000) {
                 isWakingRef.current = true;
+                wasOfflineRef.current = false;
+                setIsOnline(true);
                 
                 try {
+                    if (recoveredFromOffline) {
+                        try { useProfileStore.getState().invalidate(); } catch {}
+                    }
                     // 1. Trigger Silent Data Revalidation across all subscribed components
                     triggerRefetch();
                     
@@ -123,6 +174,8 @@ export default function AppLifecycleManager() {
         };
 
         const onResourceError = (e: ErrorEvent) => {
+            // Never reload when offline — reloading drops WKWebView out of the live SPA
+            if (typeof navigator !== 'undefined' && !navigator.onLine) return;
             // Resource errors don't bubble, so we catch them in the capture phase
             const target = e.target as HTMLElement;
             if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
@@ -140,6 +193,8 @@ export default function AppLifecycleManager() {
         };
 
         const onUnhandledRejection = (e: PromiseRejectionEvent) => {
+            // Never reload when offline — reloading drops WKWebView out of the live SPA
+            if (typeof navigator !== 'undefined' && !navigator.onLine) return;
             const reason = (e.reason?.message || String(e.reason)).toLowerCase();
             if (reason.includes('chunkloaderror') || reason.includes('loading chunk') || reason.includes('failed to fetch dynamically imported module')) {
                 console.warn('[Lifecycle] Dynamic import chunk error detected. Reloading page...');

@@ -7,7 +7,10 @@ export type OfflineVaultSection =
   | 'feedPosts'
   | 'profile'
   | 'streak'
-  | 'calendarToday';
+  | 'calendarToday'
+  | 'calendarMonth'
+  | 'weather'
+  | 'trips';
 
 /**
  * Mirrors key app content (wardrobe garments, outfits, feed posts, profile, streak, today's look)

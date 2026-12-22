@@ -90,24 +90,36 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   // Fetch full user profile from DB (no arbitrary timeouts)
   const fetchUserProfile = useCallback(async (authUser: SupabaseUser) => {
+    // Never overwrite cached profile when offline
+    if (typeof navigator !== 'undefined' && !navigator.onLine && userIdRef.current === authUser.id) {
+      return;
+    }
     try {
       // 1. Try to fetch from 'profiles' (Social/New table)
-      const { data: profileResult } = await supabase
+      const { data: profileResult, error: profileError } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', authUser.id)
         .maybeSingle();
+
+      // If network/server error occurred while we already have a cached profile, keep cached state intact
+      if (profileError && userIdRef.current === authUser.id) {
+        return;
+      }
 
       let profile = profileResult as any;
 
       // 2. Try to fetch from 'users' (Legacy table) if needed
       let legacyProfile = null;
       if (!profile) {
-        const { data: lp } = await supabase
+        const { data: lp, error: lpError } = await supabase
           .from('users')
           .select('*')
           .eq('id', authUser.id)
           .maybeSingle();
+        if (lpError && userIdRef.current === authUser.id) {
+          return;
+        }
         legacyProfile = lp as any;
         
         // 2.5 Fallback by email for unlinked identities
@@ -120,6 +132,11 @@ export function UserProvider({ children }: { children: ReactNode }) {
             .maybeSingle();
           legacyProfile = emailLp as any;
         }
+      }
+
+      // If both queries came back empty while offline, never clobber cached profile
+      if (!profile && !legacyProfile && typeof navigator !== 'undefined' && !navigator.onLine) {
+        return;
       }
 
       // 3. Construct user object
@@ -360,6 +377,17 @@ export function UserProvider({ children }: { children: ReactNode }) {
       // NEVER wipe the user on INITIAL_SESSION if there is a cached profile in localStorage,
       // as Supabase in iOS WKWebView takes a moment to hydrate the session.
       if (event === 'SIGNED_OUT' || event === 'USER_DELETED') {
+        const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+        const isExplicitSignOut =
+          typeof sessionStorage !== 'undefined' &&
+          sessionStorage.getItem('klozet_explicit_signout') === '1';
+        if (event === 'SIGNED_OUT' && isOffline && !isExplicitSignOut) {
+          // Ignore transient GoTrue refresh failures triggered while offline
+          return;
+        }
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.removeItem('klozet_explicit_signout');
+        }
         userIdRef.current = null;
         setUser(null);
         setPreferences({});
@@ -429,9 +457,14 @@ export function UserProvider({ children }: { children: ReactNode }) {
   }, [preferences]);
 
   const refreshProfile = useCallback(async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      await fetchUserProfile(user);
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await fetchUserProfile(user);
+      }
+    } catch {
+      // Preserve cached profile on transient network errors
     }
   }, [fetchUserProfile]);
 

@@ -280,43 +280,147 @@
     .masonry .skel-card { margin-bottom: 12px; border-radius: 20px; }
     .masonry .skel-card.tall { aspect-ratio: 4 / 5; }
 
-    /* Calendar Mini View */
-    .cal-box {
+    /* Calendar View — 1:1 match with OutfitCalendar.tsx */
+    .cal-header-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 24px;
       padding: 16px;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     }
-    .cal-header {
-      font-size: 17px;
+    .cal-header-title {
+      font-size: 19px;
       font-weight: 700;
       text-transform: capitalize;
-      text-align: center;
-      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--fg);
+    }
+    .cal-nav-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      border: none;
+      background: transparent;
+      color: var(--fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.45;
+    }
+    .cal-city-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+    .cal-city-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fg);
+    }
+    .cal-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 12px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     }
     .cal-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 6px;
+      gap: 4px;
       text-align: center;
     }
-    .cal-dow { font-size: 11px; font-weight: 600; color: var(--fg-2); padding-bottom: 4px; }
+    .cal-dow {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--fg-3);
+      text-transform: uppercase;
+      padding-bottom: 8px;
+    }
     .cal-day {
-      aspect-ratio: 1;
-      border-radius: 12px;
+      min-height: 72px;
+      border-radius: 14px;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
+      padding: 6px 2px;
+      gap: 4px;
       font-size: 13px;
       font-weight: 600;
       background: var(--surface);
+      border: 1px solid transparent;
+      position: relative;
+      color: var(--fg);
     }
     .cal-day.today {
-      background: var(--pink);
-      color: #ffffff;
+      background: rgba(255, 102, 196, 0.12);
+      border-color: rgba(255, 102, 196, 0.45);
+      color: var(--pink);
     }
-    .cal-day.empty { background: transparent; }
+    .cal-day.has-outfit {
+      background: rgba(255, 102, 196, 0.08);
+      border-color: rgba(255, 102, 196, 0.28);
+    }
+    .cal-day.in-trip {
+      background: rgba(59, 130, 246, 0.14);
+      border-color: rgba(59, 130, 246, 0.35);
+    }
+    .cal-day.empty { background: transparent; border-color: transparent; }
+    .cal-outfit-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: var(--pink);
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .cal-temp {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--fg-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .cal-today-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+      max-width: 280px;
+      margin: 0 auto 18px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+    .cal-today-box {
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      background: var(--garment-bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 14px;
+    }
+    .cal-today-box img {
+      max-width: 78%;
+      max-height: 28%;
+      object-fit: contain;
+    }
 
     /* Search Bar */
     .search-bar {
@@ -554,6 +658,8 @@
             html += '<div class="garment-card">' +
               '<div class="garment-img-box"><img src="' + src + '" alt="' + esc(it.name) + '" />' + heartSvg + '</div>' +
               '</div>';
+          } else {
+            html += '<div class="garment-card"><div class="garment-img-box shimmer"></div></div>';
           }
         });
         html += skeletonGridHtml(items.length > 0 ? 4 : 6);
@@ -570,7 +676,9 @@
           if (imgs.length > 0) {
             html += '<div class="garment-card"><div class="outfit-collage">' +
               imgs.slice(0, 4).map(function (src) { return '<img src="' + src + '" alt="" />'; }).join('') +
-              '</div><div class="garment-meta">' + esc(o.name || 'Outfit') + '</div></div>';
+              '</div></div>';
+          } else {
+            html += '<div class="garment-card"><div class="outfit-collage shimmer"></div></div>';
           }
         });
         html += skeletonGridHtml(outfits.length > 0 ? 2 : 6);
@@ -581,29 +689,71 @@
       function renderClosetCalendar() {
         var container = document.getElementById('closet-calendar-panel');
         var now = new Date();
+        var year = now.getFullYear();
+        var month = now.getMonth();
         var months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-        var daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-        var firstDow = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
+        var daysInMonth = new Date(year, month + 1, 0).getDate();
+        var firstDow = new Date(year, month, 1).getDay();
         var offset = firstDow === 0 ? 6 : firstDow - 1;
         var today = now.getDate();
+
+        var calMonth = (vault.calendarMonth && vault.calendarMonth.year === year && vault.calendarMonth.month === month)
+          ? (vault.calendarMonth.days || {})
+          : {};
+        var weather = vault.weather || {};
+        var weatherDays = weather.days || {};
+        var trips = Array.isArray(vault.trips) ? vault.trips : [];
+
+        function pad2(n) { return n < 10 ? '0' + n : String(n); }
+        function isTripDate(dateStr) {
+          for (var t = 0; t < trips.length; t++) {
+            if (trips[t] && dateStr >= trips[t].startDate && dateStr <= trips[t].endDate) return true;
+          }
+          return false;
+        }
 
         var html = '';
         var ct = vault.calendarToday;
         if (ct && ct.hasOutfit) {
           var imgs = (ct.itemImages || []).map(resolveImg).filter(Boolean);
           if (imgs.length > 0) {
-            html += '<div class="section-title">Outfit de Hoy</div>' +
-              '<div class="garment-card" style="max-width:260px;margin:0 auto 18px;"><div class="outfit-collage">' +
+            html += '<div class="cal-today-card"><div class="cal-today-box">' +
               imgs.slice(0, 4).map(function (src) { return '<img src="' + src + '" alt="" />'; }).join('') +
-              '</div><div class="garment-meta">' + esc(ct.name || 'Look de hoy') + '</div></div>';
+              '</div></div>';
           }
         }
 
-        html += '<div class="cal-box"><div class="cal-header">' + months[now.getMonth()] + ' ' + now.getFullYear() + '</div><div class="cal-grid">';
+        html += '<div class="cal-header-card">' +
+          '<button type="button" class="cal-nav-btn" aria-label="Anterior"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>' +
+          '<div class="cal-header-title"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#ff66c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><span>' + months[month] + ' ' + year + '</span></div>' +
+          '<button type="button" class="cal-nav-btn" aria-label="Siguiente"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>' +
+          '</div>';
+
+        var todaySql = year + '-' + pad2(month + 1) + '-' + pad2(today);
+        var todayW = weatherDays[todaySql];
+        if (weather.city) {
+          html += '<div class="cal-city-wrap"><div class="cal-city-pill">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ff66c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>' +
+            '<span>' + esc(weather.city) + '</span>' +
+            (todayW && typeof todayW.temp === 'number' ? '<span style="opacity:.45">·</span><span>' + todayW.temp + '°</span>' : '') +
+            '</div></div>';
+        }
+
+        var shirtSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>';
+
+        html += '<div class="cal-box"><div class="cal-grid">';
         ['L', 'M', 'X', 'J', 'V', 'S', 'D'].forEach(function (d) { html += '<div class="cal-dow">' + d + '</div>'; });
         for (var e = 0; e < offset; e++) html += '<div class="cal-day empty"></div>';
         for (var day = 1; day <= daysInMonth; day++) {
-          html += '<div class="cal-day' + (day === today ? ' today' : '') + '">' + day + '</div>';
+          var dateStr = year + '-' + pad2(month + 1) + '-' + pad2(day);
+          var count = (calMonth[dateStr] && calMonth[dateStr].count) || (day === today && ct && ct.hasOutfit ? 1 : 0);
+          var inTrip = isTripDate(dateStr);
+          var wDay = weatherDays[dateStr];
+          var cls = 'cal-day' + (day === today ? ' today' : '') + (count > 0 ? ' has-outfit' : '') + (inTrip ? ' in-trip' : '');
+          html += '<div class="' + cls + '"><span>' + day + '</span>' +
+            (count > 0 ? '<span class="cal-outfit-dot">' + shirtSvg + (count > 1 ? count : '') + '</span>' : '') +
+            (wDay && typeof wDay.temp === 'number' ? '<span class="cal-temp">' + wDay.temp + '°</span>' : '') +
+            '</div>';
         }
         html += '</div></div>';
         container.innerHTML = html;
@@ -733,31 +883,31 @@
         }
       } catch (e) {}
 
-      // Silently reconnect to live app the exact instant coverage returns
+      // Silently reconnect to live app the exact instant coverage is verified reachable
       var navigating = false;
-      function reconnectSilently() {
-        if (navigating) return;
-        navigating = true;
-        var dest = currentMainTab === 'feed'
-          ? 'https://klozet.es/feed'
-          : currentMainTab === 'search'
-            ? 'https://klozet.es/search'
-            : currentMainTab === 'notifications'
-              ? 'https://klozet.es/notifications'
-              : currentMainTab === 'profile'
-                ? 'https://klozet.es/profile'
-                : 'https://klozet.es/closet';
-        window.location.replace(dest);
+      function buildLiveDest() {
+        if (currentMainTab === 'feed') return 'https://klozet.es/feed';
+        if (currentMainTab === 'search') return 'https://klozet.es/search';
+        if (currentMainTab === 'notifications') return 'https://klozet.es/notifications';
+        if (currentMainTab === 'profile') return 'https://klozet.es/profile';
+        if (currentClosetTab === 'calendar') return 'https://klozet.es/closet?tab=calendar';
+        if (currentClosetTab === 'outfits') return 'https://klozet.es/closet?tab=outfits';
+        return 'https://klozet.es/closet';
       }
 
-      window.addEventListener('online', reconnectSilently);
-      setInterval(function () {
-        if (navigator.onLine && !navigating) {
-          fetch('https://klozet.es/favicon.png', { mode: 'no-cors', cache: 'no-store' })
-            .then(reconnectSilently)
-            .catch(function () {});
-        }
-      }, 3000);
+      function probeAndReconnect() {
+        if (navigating || !navigator.onLine) return;
+        fetch('https://klozet.es/favicon.png', { mode: 'no-cors', cache: 'no-store' })
+          .then(function () {
+            if (navigating) return;
+            navigating = true;
+            window.location.replace(buildLiveDest());
+          })
+          .catch(function () {});
+      }
+
+      window.addEventListener('online', probeAndReconnect);
+      setInterval(probeAndReconnect, 3000);
     })();
   </script>
 </body>

@@ -25,6 +25,7 @@ import type { ClothingItem as ClothingItemType } from '@/types/clothing';
 import { useUser, useTheme } from '@/store';
 import { useUiStore } from '@/store/uiStore';
 import { useWardrobe } from '@/lib/hooks/useWardrobe';
+import { useFocusRefetch } from '@/hooks/useFocusRefetch';
 import { useBodyScrollLock } from '@/lib/hooks';
 import { useTranslation } from '@/lib/i18n';
 import { translateSpanishString } from '@/lib/i18n/autoTranslate';
@@ -211,7 +212,8 @@ export default function ClosetPage() {
   const [selectedCategories, setSelectedCategories] = useState<Set<string>>(new Set());
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [editingItem, setEditingItem] = useState<ClothingItemType | null>(null);
-  const { items, loading, loadingMore, hasMore, loadMore, addItem, updateItem, deleteItem, refresh } = useWardrobe();
+  const { items, loading, loadingMore, hasMore, error: itemsError, loadMore, addItem, updateItem, deleteItem, refresh } = useWardrobe();
+  const [outfitsError, setOutfitsError] = useState(false);
 
   // Offline / Slow Network Safety Net: After 5s of skeleton with 0 items, show inline Retry
   const [showRetrySkeleton, setShowRetrySkeleton] = useState(false);
@@ -467,7 +469,14 @@ export default function ClosetPage() {
           return prev;
         });
       }
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setOutfitsError(!hydratedFromCache);
+        setOutfitsLoading(!hydratedFromCache);
+        return;
+      }
     }
+    setOutfitsError(false);
 
     const currentPage = isLoadMore ? outfitsPageRef.current + 1 : 0;
     const from = currentPage * OUTFITS_PER_PAGE;
@@ -545,6 +554,7 @@ export default function ClosetPage() {
 
     } catch (err) {
       console.error('Error fetching outfits:', err);
+      if (mountedRef.current) setOutfitsError(true);
     } finally {
       if (mountedRef.current) {
         setOutfitsLoading(false);
@@ -582,6 +592,27 @@ export default function ClosetPage() {
     return () => observer.disconnect();
   }, [activeTab, hasMore, loadingMore, outfitsHasMore, outfitsLoadingMore, loadMore, loadMoreOutfits]);
 
+  // Hydrate cached outfits on mount regardless of activeTab so Calendar knows hasOutfits
+  useEffect(() => {
+    if (!user?.id) return;
+    try {
+      const cached = localStorage.getItem(`klozet_closet_outfits_${user.id}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setOutfits((prev) =>
+            prev.length > 0
+              ? prev
+              : parsed.map((o: any) => ({
+                  ...o,
+                  createdAt: o.createdAt ? new Date(o.createdAt) : new Date(),
+                }))
+          );
+        }
+      }
+    } catch {}
+  }, [user?.id]);
+
   // Fetch Outfits - fetch when user is available
   useEffect(() => {
     mountedRef.current = true;
@@ -590,6 +621,13 @@ export default function ClosetPage() {
     }
     return () => { mountedRef.current = false; };
   }, [user, activeTab, fetchOutfits]);
+
+  // Silent auto-recovery when connection returns
+  useFocusRefetch(() => {
+    if (user && (activeTab === 'outfits' || outfits.length === 0)) {
+      fetchOutfits(false);
+    }
+  }, [user, activeTab, outfits.length, fetchOutfits]);
 
   // Sync favorites from items
   useEffect(() => {
@@ -977,7 +1015,7 @@ export default function ClosetPage() {
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.2 }}
             >
-              {loading && items.length === 0 ? (
+              {(loading || Boolean(itemsError) || (typeof navigator !== 'undefined' && !navigator.onLine)) && items.length === 0 ? (
                 <div className="flex flex-col items-center w-full">
                   <SkeletonCloset count={viewMode === 'grid' ? 6 : 4} />
                   {showRetrySkeleton && (
@@ -1171,7 +1209,7 @@ export default function ClosetPage() {
               exit={{ opacity: 0, x: 20 }}
               transition={{ duration: 0.2 }}
             >
-              {outfitsLoading ? (
+              {(outfitsLoading || (outfits.length === 0 && (outfitsError || (typeof navigator !== 'undefined' && !navigator.onLine)))) ? (
                 <div className={`px-4 ${viewMode === 'grid'
                   ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4'
                   : 'space-y-4'

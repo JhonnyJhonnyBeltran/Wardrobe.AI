@@ -11,14 +11,11 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [readyToRedirect, setReadyToRedirect] = useState(false);
 
-  // Check on mount if there's a cached user in localStorage.
+  // Check synchronously on mount if there's a cached user in localStorage.
   // This is used to decide whether to apply a grace period before redirecting.
-  const hadCachedUser = useRef<boolean>(false);
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      hadCachedUser.current = !!localStorage.getItem('wardrobe_user_profile');
-    }
-  }, []);
+  const hadCachedUser = useRef<boolean>(
+    typeof window !== 'undefined' && !!localStorage.getItem('wardrobe_user_profile')
+  );
 
   useEffect(() => {
     // If we have a user, cancel any pending redirect and stay.
@@ -59,7 +56,11 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   }, [isLoading, user]);
 
   useEffect(() => {
-    if (readyToRedirect && !user) {
+    if (
+      readyToRedirect &&
+      !user &&
+      (typeof navigator === 'undefined' || navigator.onLine || !hadCachedUser.current)
+    ) {
       router.replace('/auth?mode=login');
     }
   }, [readyToRedirect, user, router]);
