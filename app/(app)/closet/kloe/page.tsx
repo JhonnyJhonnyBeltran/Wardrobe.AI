@@ -40,6 +40,7 @@ import KloeProModal from '@/components/KloeProModal';
 import AvatarCalibrationModal from '@/components/AvatarCalibrationModal';
 import CameraModal from '@/components/CameraModal';
 import KloeMascot from '@/components/KloeMascot';
+import { NavProfileIcon } from '@/components/NavIcons';
 import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 import { resolveImageUrl } from '@/lib/imageUtils';
 import { MAX_PER_DAY_FREE } from '@/lib/closy/rateLimiter';
@@ -1284,36 +1285,35 @@ export default function KloePage() {
       style={{ bottom: 'var(--kb-height, 0px)' }}
     >
       
-      {/* DESKTOP HEADER */}
-      <header className="hidden md:flex shrink-0 z-30 h-16 bg-[var(--background)]/85 backdrop-blur-xl border-b border-[var(--border-color)]/50 px-8 items-center justify-between">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.push('/closet')}
-            className="p-2 -ml-2 rounded-full text-[var(--foreground)] hover:text-[var(--brand-pink)] hover:bg-[var(--background-secondary)] transition-colors cursor-pointer"
-            title="Volver a Armario"
-            aria-label="Volver a Armario"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-        </div>
+      {/* DESKTOP HEADER — 3 Floating Apple Glass Pills */}
+      <header className="hidden md:flex shrink-0 z-30 relative px-6 py-3 items-center justify-between bg-transparent">
+        {/* Left Pill: Back */}
+        <button
+          onClick={() => router.push('/closet')}
+          className="w-12 h-12 rounded-full apple-glass-bar flex items-center justify-center text-[var(--foreground)] hover:text-[var(--brand-pink)] active:scale-95 transition-all cursor-pointer"
+          title="Volver a Armario"
+          aria-label="Volver a Armario"
+        >
+          <ArrowLeft className="w-6 h-6 stroke-[2.2]" />
+        </button>
 
-        {/* Center Animated Logo */}
-        <div className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center pointer-events-none">
+        {/* Center Pill: Kloe Logo */}
+        <div className="absolute left-1/2 -translate-x-1/2 h-12 px-6 rounded-full apple-glass-bar flex items-center justify-center pointer-events-none">
           <KloeAnimatedLogo />
         </div>
 
-        {/* Right Action Icons */}
-        <div className="flex items-center gap-1.5">
+        {/* Right Pill: History + Physical Profile */}
+        <div className="h-12 px-1.5 rounded-full apple-glass-bar flex items-center gap-1">
           <button
             onClick={() => {
               haptics.selection();
               setShowHistoryDrawer(true);
             }}
-            className="p-2.5 text-gray-900 dark:text-white hover:text-[var(--brand-pink)] dark:hover:text-[var(--brand-pink)] rounded-full hover:bg-[var(--background-secondary)] transition-colors relative cursor-pointer"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--foreground)] hover:text-[var(--brand-pink)] active:scale-95 transition-all relative cursor-pointer"
             title="Conversaciones guardadas"
             aria-label="Historial de conversaciones"
           >
-            <History className="w-5 h-5" />
+            <History className="w-[22px] h-[22px] stroke-[2]" />
             {conversations.length > 1 && (
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--brand-pink)]" />
             )}
@@ -1324,45 +1324,46 @@ export default function KloePage() {
               haptics.selection();
               setShowCalibrationModal(true);
             }}
-            className="p-2.5 text-gray-900 dark:text-white hover:text-[var(--brand-pink)] dark:hover:text-[var(--brand-pink)] rounded-full hover:bg-[var(--background-secondary)] transition-colors cursor-pointer"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--foreground)] hover:text-[var(--brand-pink)] active:scale-95 transition-all cursor-pointer"
             title="Dinos cómo eres (Perfil físico)"
             aria-label="Dinos cómo eres"
           >
-            <User className="w-5 h-5" />
+            <NavProfileIcon active={false} className="w-[25px] h-[25px]" />
           </button>
         </div>
       </header>
 
-      {/* MOBILE HEADER */}
-      <header className="shrink-0 z-30 min-h-14 apple-glass-bar px-4 flex items-center justify-between pt-safe md:hidden">
+      {/* MOBILE HEADER — 3 Floating Apple Glass Pills */}
+      <header className="shrink-0 z-30 relative px-4 pb-2 pt-[max(env(safe-area-inset-top,0px),10px)] flex items-center justify-between md:hidden bg-transparent">
+        {/* Left Pill: Back */}
         <button
           onClick={() => router.push('/closet')}
-          className="touch-target-44 flex items-center justify-center -ml-2 text-[var(--foreground)] hover:text-[var(--brand-pink)] transition-colors cursor-pointer"
+          className="w-11 h-11 rounded-full apple-glass-bar flex items-center justify-center text-[var(--foreground)] hover:text-[var(--brand-pink)] active:scale-95 transition-all cursor-pointer"
           aria-label="Volver a Armario"
           title="Volver a Armario"
         >
-          <ArrowLeft className="w-6 h-6" />
+          <ArrowLeft className="w-6 h-6 stroke-[2.2]" />
         </button>
 
-        {/* Center: Static Kloe Logo */}
-        <div className="flex-1 flex items-center justify-center pointer-events-none">
+        {/* Center Pill: Kloe Logo */}
+        <div className="absolute left-1/2 -translate-x-1/2 h-11 px-5 rounded-full apple-glass-bar flex items-center justify-center pointer-events-none">
           <KloeAnimatedLogo />
         </div>
 
-        {/* Right: Actions */}
-        <div className="flex items-center gap-0.5">
+        {/* Right Pill: History + Physical Profile */}
+        <div className="h-11 px-1.5 rounded-full apple-glass-bar flex items-center gap-0.5">
           <button
             onClick={() => {
               haptics.selection();
               setShowHistoryDrawer(true);
             }}
-            className="p-2 text-[var(--foreground)] hover:text-[var(--brand-pink)] rounded-full transition-colors relative cursor-pointer"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--foreground)] hover:text-[var(--brand-pink)] active:scale-95 transition-all relative cursor-pointer"
             title="Historial"
             aria-label="Historial de conversaciones"
           >
-            <History className="w-4 h-4" />
+            <History className="w-[22px] h-[22px] stroke-[2]" />
             {conversations.length > 1 && (
-              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[var(--brand-pink)]" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--brand-pink)]" />
             )}
           </button>
 
@@ -1371,11 +1372,11 @@ export default function KloePage() {
               haptics.selection();
               setShowCalibrationModal(true);
             }}
-            className="p-2 text-[var(--foreground)] hover:text-[var(--brand-pink)] rounded-full transition-colors cursor-pointer"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--foreground)] hover:text-[var(--brand-pink)] active:scale-95 transition-all cursor-pointer"
             title="Dinos cómo eres"
             aria-label="Dinos cómo eres"
           >
-            <User className="w-4 h-4" />
+            <NavProfileIcon active={false} className="w-[24px] h-[24px]" />
           </button>
         </div>
       </header>
