@@ -106,19 +106,42 @@ export default function AddItemModal({
         hasHanger?: boolean;
         autoStart?: boolean;
     } | null>(null);
-    const lastPromptedImageRef = React.useRef<string | null>(null);
+    const promptedEnhanceKeysRef = React.useRef<Set<string>>(new Set());
 
-    // Always arrange/iron every newly uploaded single garment automatically right after cutout + type detection
+    // Always arrange/iron every newly uploaded garment automatically (works in BOTH single & iOS batch mode)
     useEffect(() => {
+        if (!isOpen || isEditing) return;
+
+        if (isBatch) {
+            const activeItem = batchItems[currentBatchIndex];
+            if (
+                activeItem &&
+                !activeItem.isProcessing &&
+                activeItem.image &&
+                !activeItem.error &&
+                !enhanceTarget &&
+                !promptedEnhanceKeysRef.current.has(activeItem.id)
+            ) {
+                promptedEnhanceKeysRef.current.add(activeItem.id);
+                setEnhanceTarget({
+                    image: activeItem.image,
+                    batchIndex: currentBatchIndex,
+                    garmentType: activeItem.formData?.type,
+                    garmentName: activeItem.formData?.name,
+                    hasHanger: activeItem.enhancementCheck?.hasHanger,
+                    autoStart: true,
+                });
+            }
+            return;
+        }
+
         if (
-            isOpen &&
-            !isEditing &&
-            !isBatch &&
             !isProcessing &&
             processedImage &&
-            lastPromptedImageRef.current !== processedImage
+            !enhanceTarget &&
+            !promptedEnhanceKeysRef.current.has(processedImage)
         ) {
-            lastPromptedImageRef.current = processedImage;
+            promptedEnhanceKeysRef.current.add(processedImage);
             setEnhanceTarget({
                 image: processedImage,
                 garmentType: formData.type,
@@ -127,10 +150,23 @@ export default function AddItemModal({
                 autoStart: true,
             });
         }
-        if (!image && !isBatch) {
-            lastPromptedImageRef.current = null;
+        if (!image) {
+            promptedEnhanceKeysRef.current.clear();
         }
-    }, [isOpen, isEditing, isBatch, isProcessing, processedImage, image, formData.type, formData.name, enhancementCheck]);
+    }, [
+        isOpen,
+        isEditing,
+        isBatch,
+        batchItems,
+        currentBatchIndex,
+        isProcessing,
+        processedImage,
+        image,
+        enhanceTarget,
+        formData.type,
+        formData.name,
+        enhancementCheck,
+    ]);
 
     // Native hidden input for adding more photos
     const addMoreInputRef = React.useRef<HTMLInputElement>(null);
@@ -919,7 +955,10 @@ export default function AddItemModal({
                 onKeepOriginal={() => setEnhanceTarget(null)}
                 onAcceptEnhanced={(enhancedUrl) => {
                     if (enhanceTarget) {
-                        lastPromptedImageRef.current = enhancedUrl;
+                        promptedEnhanceKeysRef.current.add(enhancedUrl);
+                        if (typeof enhanceTarget.batchIndex === 'number' && batchItems[enhanceTarget.batchIndex]?.id) {
+                            promptedEnhanceKeysRef.current.add(batchItems[enhanceTarget.batchIndex].id);
+                        }
                         applyEnhancedImage(enhancedUrl, enhanceTarget.batchIndex);
                     }
                     setEnhanceTarget(null);
