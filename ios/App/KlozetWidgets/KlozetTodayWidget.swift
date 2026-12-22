@@ -68,8 +68,36 @@ struct KlozetTodayWidgetView: View {
         }
     }
 
+    private var isLongInactiveLost: Bool {
+        !snap.hasOutfitToday && (snap.streakLost ?? false) && (snap.daysSinceLastOutfit ?? 0) > 2
+    }
+
+    private var sadHolaPrompt: String {
+        let lang = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "es"
+        switch String(lang) {
+        case "en": return "Hello?"
+        case "fr": return "Coucou ?"
+        case "de": return "Hallo?"
+        case "it": return "Ciao?"
+        case "pt": return "Olá?"
+        default: return "Hola?"
+        }
+    }
+
+    private var sadRememberMePrompt: String {
+        let lang = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "es"
+        switch String(lang) {
+        case "en": return "Remember me?"
+        case "fr": return "Tu te souviens de moi ?"
+        case "de": return "Erinnerst du dich an mich?"
+        case "it": return "Ti ricordi di me?"
+        case "pt": return "Lembras-te de mim?"
+        default: return "Te acuerdas de mí?"
+        }
+    }
+
     /// Alternates continuously throughout the day (every hour) between
-    /// "Recupera tu racha" (soft white→pink style) and "No rompas la racha" (urgent red-orange style).
+    /// the two active empty/sad widget variants.
     private var shouldShowUrgentStreakVariant: Bool {
         let hour = Calendar.current.component(.hour, from: entry.date)
         return hour % 2 == 1
@@ -119,6 +147,12 @@ struct KlozetTodayWidgetView: View {
         Group {
             if snap.hasOutfitToday {
                 activeOutfitLayout
+            } else if isLongInactiveLost {
+                if shouldShowUrgentStreakVariant {
+                    sadRememberMeLayout
+                } else {
+                    sadHolaLayout
+                }
             } else if shouldShowUrgentStreakVariant {
                 urgentStreakLayout
             } else {
@@ -476,6 +510,197 @@ struct KlozetTodayWidgetView: View {
         .widgetBackground {
             gradient
         }
+    }
+
+    // MARK: - 4. SAD >2 DAYS VARIANT A ("Hola?" deep navy→black + crying Pink Kloe centered)
+    private var sadHolaLayout: some View {
+        let tearBlue = Color(red: 0.30, green: 0.67, blue: 1.0)
+        let navyGradient = LinearGradient(
+            gradient: Gradient(colors: [
+                Color(red: 0.01, green: 0.09, blue: 0.44),
+                Color(red: 0.01, green: 0.05, blue: 0.24),
+                Color(red: 0.005, green: 0.01, blue: 0.05)
+            ]),
+            startPoint: .top,
+            endPoint: .bottom
+        )
+
+        return GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+
+            ZStack(alignment: .topLeading) {
+                // Top-left Weather + White Temp + White City
+                weatherHeaderBlock(
+                    iconSize: 19,
+                    tempSize: 25,
+                    degreeSize: 17,
+                    citySize: 11,
+                    onVibrantBackground: true
+                )
+                .padding(.top, 9)
+                .padding(.leading, 10)
+
+                // Center bold white "Hola?"
+                Text(sadHolaPrompt)
+                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, h * 0.22)
+
+                // Bottom-center crying Pink Kloe with 2 blue teardrops
+                ZStack {
+                    Image("KloeMascotPink")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: w * 0.72, height: h * 0.72)
+
+                    // Left eye tear
+                    SweatDropShape()
+                        .fill(tearBlue)
+                        .frame(width: w * 0.06, height: h * 0.088)
+                        .offset(x: -w * 0.16, y: -h * 0.08)
+
+                    // Right eye tear
+                    SweatDropShape()
+                        .fill(tearBlue)
+                        .frame(width: w * 0.06, height: h * 0.088)
+                        .offset(x: w * 0.16, y: -h * 0.04)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .offset(y: h * 0.12)
+            }
+            .frame(width: w, height: h)
+            .clipped()
+        }
+        .widgetBackground {
+            navyGradient
+        }
+    }
+
+    // MARK: - 5. SAD >2 DAYS VARIANT B ("Te acuerdas de mí?" black→pink + crying Black Kloe + broken heart)
+    private var sadRememberMeLayout: some View {
+        let tearBlue = Color(red: 0.30, green: 0.67, blue: 1.0)
+        let darkPinkGradient = LinearGradient(
+            gradient: Gradient(colors: [
+                Color(red: 0.03, green: 0.03, blue: 0.04),
+                Color(red: 0.37, green: 0.27, blue: 0.35),
+                Color(red: 0.96, green: 0.65, blue: 0.92)
+            ]),
+            startPoint: .top,
+            endPoint: .bottom
+        )
+
+        return GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+
+            ZStack(alignment: .topLeading) {
+                // Bottom-left crying Black Kloe with 2 blue teardrops
+                ZStack {
+                    Image("KloeMascotBlack")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: w * 0.62, height: h * 0.70)
+                        .rotationEffect(.degrees(8))
+
+                    // Left eye tear
+                    SweatDropShape()
+                        .fill(tearBlue)
+                        .frame(width: w * 0.055, height: h * 0.082)
+                        .offset(x: -w * 0.14, y: -h * 0.06)
+
+                    // Right eye tear
+                    SweatDropShape()
+                        .fill(tearBlue)
+                        .frame(width: w * 0.055, height: h * 0.082)
+                        .offset(x: w * 0.10, y: -h * 0.01)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .offset(x: -w * 0.08, y: h * 0.12)
+
+                // Top-left Weather + White Temp + White City
+                weatherHeaderBlock(
+                    iconSize: 19,
+                    tempSize: 25,
+                    degreeSize: 17,
+                    citySize: 11,
+                    onVibrantBackground: true
+                )
+                .padding(.top, 9)
+                .padding(.leading, 10)
+
+                // Center bold white "Te acuerdas de mí?"
+                Text(sadRememberMePrompt)
+                    .font(.system(size: 12.5, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: w * 0.88)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, h * 0.28)
+
+                // Bottom-right Black Broken Heart
+                BrokenHeartShape()
+                    .fill(Color.black)
+                    .frame(width: w * 0.34, height: h * 0.28)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 14)
+                    .padding(.bottom, 22)
+            }
+            .frame(width: w, height: h)
+            .clipped()
+        }
+        .widgetBackground {
+            darkPinkGradient
+        }
+    }
+}
+
+/// Crisp broken heart vector shape for the "Te acuerdas de mí?" widget
+private struct BrokenHeartShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        var path = Path()
+
+        // Left half of heart with jagged crack
+        path.move(to: CGPoint(x: w * 0.47, y: h * 0.25))
+        path.addCurve(
+            to: CGPoint(x: w * 0.02, y: h * 0.36),
+            control1: CGPoint(x: w * 0.35, y: h * 0.02),
+            control2: CGPoint(x: w * 0.02, y: h * 0.06)
+        )
+        path.addCurve(
+            to: CGPoint(x: w * 0.48, y: h * 0.96),
+            control1: CGPoint(x: w * 0.02, y: h * 0.64),
+            control2: CGPoint(x: w * 0.30, y: h * 0.82)
+        )
+        path.addLine(to: CGPoint(x: w * 0.43, y: h * 0.68))
+        path.addLine(to: CGPoint(x: w * 0.51, y: h * 0.50))
+        path.addLine(to: CGPoint(x: w * 0.40, y: h * 0.36))
+        path.closeSubpath()
+
+        // Right half of heart with matching jagged crack
+        path.move(to: CGPoint(x: w * 0.54, y: h * 0.25))
+        path.addLine(to: CGPoint(x: w * 0.48, y: h * 0.36))
+        path.addLine(to: CGPoint(x: w * 0.58, y: h * 0.50))
+        path.addLine(to: CGPoint(x: w * 0.50, y: h * 0.68))
+        path.addLine(to: CGPoint(x: w * 0.53, y: h * 0.96))
+        path.addCurve(
+            to: CGPoint(x: w * 0.98, y: h * 0.36),
+            control1: CGPoint(x: w * 0.72, y: h * 0.82),
+            control2: CGPoint(x: w * 0.98, y: h * 0.64)
+        )
+        path.addCurve(
+            to: CGPoint(x: w * 0.54, y: h * 0.25),
+            control1: CGPoint(x: w * 0.98, y: h * 0.06),
+            control2: CGPoint(x: w * 0.65, y: h * 0.02)
+        )
+        path.closeSubpath()
+
+        return path
     }
 }
 

@@ -116,12 +116,25 @@ export default function StreakFlameButton({ onOpenCalendarToday }: StreakFlameBu
           !computed.activeToday &&
           (computed.canRecover || (dates.length > 0 && computed.streak === 0));
 
+        let daysSinceLastOutfit = 0;
+        if (!computed.activeToday && dates.length > 0) {
+          const pastDates = dates.filter((d: string) => d <= todayKey).sort();
+          const latestPast = pastDates[pastDates.length - 1];
+          if (latestPast) {
+            const diffMs =
+              new Date(`${todayKey}T00:00:00Z`).getTime() -
+              new Date(`${latestPast}T00:00:00Z`).getTime();
+            daysSinceLastOutfit = Math.max(0, Math.round(diffMs / 86400000));
+          }
+        }
+
         // Sync live streak to native iOS widget + server + Offline Vault
         syncNativeWidget({
           userId: user.id,
           streak: computed.streak,
           streakActiveToday: computed.activeToday,
           streakLost: isStreakLost,
+          daysSinceLastOutfit,
           date: todayKey,
         });
         syncOfflineVaultSection('streak', {

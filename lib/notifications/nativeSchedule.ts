@@ -9,6 +9,7 @@ import {
 
 const SCHEDULED_LANG_KEY = 'klozet_native_reminders_lang_v6';
 const STREAK_NOTIF_IDS = [2001, 2002, 2003, 2004, 2005, 2006];
+const TRIP_NOTIF_IDS = [3001, 3002];
 
 /**
  * Schedules recurring iOS system-level notifications into UNUserNotificationCenter
@@ -174,5 +175,62 @@ export async function scheduleStreakProtectionNotifications(
     }
   } catch (err) {
     console.warn('[NativeSchedule] Failed to schedule streak notifications:', err);
+  }
+}
+
+export interface TripNotificationInput {
+  id: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  missingDays: number;
+}
+
+/**
+ * Schedules a reminder if the user has an upcoming/active trip with unplanned outfit days.
+ */
+export async function scheduleTripPlanningNotifications(
+  tripsWithMissing: TripNotificationInput[]
+): Promise<void> {
+  if (typeof window === 'undefined') return;
+  if (!Capacitor.isNativePlatform()) return;
+
+  try {
+    const status = await LocalNotifications.checkPermissions();
+    if (status.display !== 'granted') return;
+
+    await LocalNotifications.cancel({
+      notifications: TRIP_NOTIF_IDS.map((id) => ({ id })),
+    }).catch(() => {});
+
+    const target = tripsWithMissing.find((t) => t.missingDays > 0);
+    if (!target) return;
+
+    const now = Date.now();
+    const title = `Tu viaje a ${target.destination}`;
+    const body =
+      target.missingDays === 1
+        ? `Te falta 1 día por planificar de tu viaje a ${target.destination}.`
+        : `Te faltan ${target.missingDays} días por planificar de tu viaje a ${target.destination}.`;
+
+    const candidates = [
+      { id: 3001, at: buildLocalDateAt(0, 18, 0) },
+      { id: 3002, at: buildLocalDateAt(1, 11, 0) },
+    ].filter((c) => c.at.getTime() > now + 60_000);
+
+    if (candidates.length > 0) {
+      await LocalNotifications.schedule({
+        notifications: candidates.map((c) => ({
+          id: c.id,
+          title,
+          body,
+          schedule: { at: c.at, allowWhileIdle: true },
+          extra: { url: '/closet?tab=calendar' },
+          sound: 'default',
+        })),
+      });
+    }
+  } catch (err) {
+    console.warn('[NativeSchedule] Failed to schedule trip notifications:', err);
   }
 }

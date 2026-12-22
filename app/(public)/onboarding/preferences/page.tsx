@@ -40,6 +40,17 @@ import { supabase } from '@/lib/supabase/client';
 import { showDatabaseError } from '@/lib/errorModal';
 import { requestSystemNotificationPermission } from '@/lib/notifications/desktopNotification';
 import { saveGpsSettings, requestDeviceGpsPermission } from '@/lib/location/locationSettings';
+import KlozetPaywallContent from '@/components/KlozetPaywallContent';
+import { toast } from 'sonner';
+import { haptics } from '@/lib/haptic';
+import {
+    DEFAULT_PLAN_PRICING,
+    isNativeCapacitor,
+    fetchRevenueCatOfferings,
+    purchaseRevenueCatPlan,
+    restoreKlozetPurchases,
+    type RevenueCatPlanPricing,
+} from '@/lib/revenuecat/client';
 import {
     BODY_TYPES_BY_GENDER,
     EYE_COLOR_OPTIONS,
@@ -201,9 +212,72 @@ function PreferencesContent() {
     const isEditModeQuery = searchParams?.get('mode') === 'edit';
     const isStylesOnlyMode = fromSource === 'settings' || searchParams?.get('step') === 'styles';
 
-    const { user, setUser, isLoading: isLoadingUser } = useUser();
+    const { user, setUser, isPremium, refreshProfile, isLoading: isLoadingUser } = useUser();
     const { checkUsernameAvailability } = useSocial();
     const { tr } = useTranslation();
+
+    // End-of-onboarding Klozet Pro paywall state
+    const [showOnboardingPaywall, setShowOnboardingPaywall] = useState(false);
+    const [paywallPlan, setPaywallPlan] = useState<'monthly' | 'yearly'>('yearly');
+    const [paywallPricing, setPaywallPricing] = useState<RevenueCatPlanPricing>(DEFAULT_PLAN_PRICING);
+    const [paywallLoading, setPaywallLoading] = useState(false);
+    const [paywallRestoring, setPaywallRestoring] = useState(false);
+
+    useEffect(() => {
+        if (!showOnboardingPaywall) return;
+        let mounted = true;
+        fetchRevenueCatOfferings(user?.id).then((livePricing) => {
+            if (mounted) setPaywallPricing(livePricing);
+        });
+        return () => {
+            mounted = false;
+        };
+    }, [showOnboardingPaywall, user?.id]);
+
+    const handlePaywallCheckout = async () => {
+        if (paywallLoading || paywallRestoring) return;
+        setPaywallLoading(true);
+        try {
+            haptics.tap();
+            const res = await purchaseRevenueCatPlan({
+                plan: paywallPlan,
+                appUserId: user?.id,
+                customerEmail: user?.email,
+            });
+            if (res.purchasedOrRestored) {
+                haptics.success();
+                await refreshProfile();
+                toast.success('¡Bienvenido a Klozet Pro!');
+                router.push('/closet');
+                return;
+            }
+            if (res.error) toast.error(res.error);
+        } catch (err: any) {
+            toast.error(err?.message || 'No se pudo iniciar la suscripción.');
+        } finally {
+            setPaywallLoading(false);
+        }
+    };
+
+    const handlePaywallRestore = async () => {
+        if (paywallRestoring || paywallLoading) return;
+        setPaywallRestoring(true);
+        try {
+            const restored = await restoreKlozetPurchases(user?.id);
+            if (restored) {
+                haptics.success();
+                await refreshProfile();
+                toast.success('¡Suscripción Klozet Pro restaurada!');
+                router.push('/closet');
+            } else {
+                toast.info('No encontramos suscripciones activas previas.');
+            }
+        } catch (err: any) {
+            toast.error(err?.message || 'Error al restaurar compras.');
+        } finally {
+            setPaywallRestoring(false);
+        }
+    };
 
     // Identity state (only shown if OAuth user without custom handle on first onboarding)
     const [fullName, setFullName] = useState('');
@@ -629,7 +703,12 @@ function PreferencesContent() {
             } else {
                 // Fire welcome email asynchronously upon successful registration & onboarding
                 fetch('/api/email/welcome', { method: 'POST' }).catch(() => {});
-                router.push('/closet');
+                if (!isPremium()) {
+                    setIsSaving(false);
+                    setShowOnboardingPaywall(true);
+                } else {
+                    router.push('/closet');
+                }
             }
         } catch (err: any) {
             console.error('Error saving onboarding preferences:', err);
@@ -648,6 +727,24 @@ function PreferencesContent() {
         return (
             <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
                 <LogoMark className="animate-pulse opacity-50 w-12 h-12" />
+            </div>
+        );
+    }
+
+    if (showOnboardingPaywall) {
+        return (
+            <div className="fixed inset-0 z-50 bg-[var(--background)]">
+                <KlozetPaywallContent
+                    selectedPlan={paywallPlan}
+                    onSelectPlan={setPaywallPlan}
+                    pricing={paywallPricing}
+                    loading={paywallLoading}
+                    restoring={paywallRestoring}
+                    isNative={isNativeCapacitor()}
+                    onStartCheckout={handlePaywallCheckout}
+                    onRestorePurchases={handlePaywallRestore}
+                    onDismiss={() => router.push('/closet')}
+                />
             </div>
         );
     }

@@ -4,6 +4,7 @@ import UserNotifications
 import ImageIO
 import AuthenticationServices
 import CryptoKit
+import CoreLocation
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
@@ -21,12 +22,15 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "clearOfflineCache", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "presentPhotoSourceSheet", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readLocalImages", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "signInWithApple", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "signInWithApple", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getNativeLocation", returnType: CAPPluginReturnPromise)
     ]
 
     private static let offlineQueue = DispatchQueue(label: "es.klozet.offlineVaultQueue", qos: .utility)
     private var pendingAppleSignInCall: CAPPluginCall?
     private var pendingAppleRawNonce: String?
+    private var locationManager: CLLocationManager?
+    private var pendingLocationCalls: [CAPPluginCall] = []
 
     private static var offlineVaultURL: URL? {
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
@@ -121,6 +125,7 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
             let streak: Int?
             let streakActiveToday: Bool?
             let streakLost: Bool?
+            let daysSinceLastOutfit: Int?
         }
 
         let existing: BridgeWidgetSnapshot? = {
@@ -137,6 +142,7 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         let incomingStreak = call.getInt("streak")
         let incomingStreakActiveToday = call.getBool("streakActiveToday")
         let incomingStreakLost = call.getBool("streakLost")
+        let incomingDaysSinceLastOutfit = call.getInt("daysSinceLastOutfit")
         let incomingLat = call.getDouble("lat")
         let incomingLon = call.getDouble("lon")
         let incomingHasOutfit = call.getBool("hasOutfit")
@@ -152,6 +158,7 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
         let resolvedStreak = incomingStreak ?? existing?.streak
         let resolvedStreakActiveToday = incomingStreakActiveToday ?? (incomingHasOutfit != nil ? hasOutfit : existing?.streakActiveToday)
         let resolvedStreakLost = incomingStreakLost ?? (hasOutfit ? false : existing?.streakLost)
+        let resolvedDaysSinceLastOutfit = hasOutfit ? 0 : (incomingDaysSinceLastOutfit ?? existing?.daysSinceLastOutfit)
 
         // Persist latest GPS/city in App Group so the 15-min background WidgetKit refresh queries exact location
         if let c = incomingCity, !c.isEmpty {
@@ -178,7 +185,8 @@ public class KlozetWidgetBridge: CAPPlugin, CAPBridgedPlugin {
             isDay: resolvedIsDay,
             streak: resolvedStreak,
             streakActiveToday: resolvedStreakActiveToday,
-            streakLost: resolvedStreakLost
+            streakLost: resolvedStreakLost,
+            daysSinceLastOutfit: resolvedDaysSinceLastOutfit
         )
 
         if let encoded = try? JSONEncoder().encode(snap) {
@@ -495,6 +503,108 @@ extension KlozetWidgetBridge: ASAuthorizationControllerDelegate, ASAuthorization
             return
         }
         call.reject(error.localizedDescription)
+    }
+
+    // MARK: - Native CoreLocation (uses real iOS "Allow While Using App" prompt once, never WKWebView repeat alerts)
+    @objc func getNativeLocation(_ call: CAPPluginCall) {
+        let shouldRequestPermission = call.getBool("requestPermission") ?? false
+
+        DispatchQueue.main.async {
+            if self.locationManager == nil {
+                let mgr = CLLocationManager()
+                mgr.desiredAccuracy = kCLLocationAccuracyKilometer
+                mgr.delegate = self
+                self.locationManager = mgr
+            }
+            guard let mgr = self.locationManager else {
+                call.resolve(["ok": false, "status": "unavailable"])
+                return
+            }
+
+            let status: CLAuthorizationStatus
+            if #available(iOS 14.0, *) {
+                status = mgr.authorizationStatus
+            } else {
+                status = CLLocationManager.authorizationStatus()
+            }
+
+            switch status {
+            case .authorizedWhenInUse, .authorizedAlways:
+                if let cached = mgr.location,
+                   abs(cached.timestamp.timeIntervalSinceNow) < 600 {
+                    call.resolve([
+                        "ok": true,
+                        "lat": cached.coordinate.latitude,
+                        "lon": cached.coordinate.longitude,
+                        "status": "granted"
+                    ])
+                    return
+                }
+                self.pendingLocationCalls.append(call)
+                mgr.requestLocation()
+
+            case .notDetermined:
+                if shouldRequestPermission {
+                    self.pendingLocationCalls.append(call)
+                    mgr.requestWhenInUseAuthorization()
+                } else {
+                    call.resolve(["ok": false, "status": "not_determined"])
+                }
+
+            case .denied, .restricted:
+                call.resolve(["ok": false, "status": "denied"])
+
+            @unknown default:
+                call.resolve(["ok": false, "status": "unknown"])
+            }
+        }
+    }
+}
+
+extension KlozetWidgetBridge: CLLocationManagerDelegate {
+    private func resolvePendingLocationCalls(with payload: [String: Any]) {
+        let calls = pendingLocationCalls
+        pendingLocationCalls.removeAll()
+        for call in calls {
+            call.resolve(payload)
+        }
+    }
+
+    public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard !pendingLocationCalls.isEmpty else { return }
+        let status: CLAuthorizationStatus
+        if #available(iOS 14.0, *) {
+            status = manager.authorizationStatus
+        } else {
+            status = CLLocationManager.authorizationStatus()
+        }
+        switch status {
+        case .authorizedWhenInUse, .authorizedAlways:
+            manager.requestLocation()
+        case .denied, .restricted:
+            resolvePendingLocationCalls(with: ["ok": false, "status": "denied"])
+        case .notDetermined:
+            break
+        @unknown default:
+            resolvePendingLocationCalls(with: ["ok": false, "status": "unknown"])
+        }
+    }
+
+    public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let loc = locations.last else {
+            resolvePendingLocationCalls(with: ["ok": false, "status": "no_location"])
+            return
+        }
+        resolvePendingLocationCalls(with: [
+            "ok": true,
+            "lat": loc.coordinate.latitude,
+            "lon": loc.coordinate.longitude,
+            "status": "granted"
+        ])
+    }
+
+    public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        resolvePendingLocationCalls(with: ["ok": false, "status": "error"])
     }
 }
 

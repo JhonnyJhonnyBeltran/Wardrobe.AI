@@ -15,6 +15,7 @@ export interface WidgetSnapshotSyncOptions {
   streak?: number | null;
   streakActiveToday?: boolean | null;
   streakLost?: boolean | null;
+  daysSinceLastOutfit?: number | null;
   date?: string | null;
 }
 
@@ -73,7 +74,8 @@ export async function syncNativeWidget(params?: string | WidgetSnapshotSyncOptio
           opts.city ||
           typeof opts.lat === 'number' ||
           typeof opts.streak === 'number' ||
-          typeof opts.streakLost === 'boolean'
+          typeof opts.streakLost === 'boolean' ||
+          typeof opts.daysSinceLastOutfit === 'number'
         ) {
           bridge.updateWidgetSnapshot({
             userId: effectiveUserId || '',
@@ -89,6 +91,7 @@ export async function syncNativeWidget(params?: string | WidgetSnapshotSyncOptio
             ...(typeof opts.streak === 'number' ? { streak: opts.streak } : {}),
             ...(typeof opts.streakActiveToday === 'boolean' ? { streakActiveToday: opts.streakActiveToday } : {}),
             ...(typeof opts.streakLost === 'boolean' ? { streakLost: opts.streakLost } : {}),
+            ...(typeof opts.daysSinceLastOutfit === 'number' ? { daysSinceLastOutfit: opts.daysSinceLastOutfit } : {}),
             date: opts.date || new Date().toISOString().split('T')[0],
           }).catch(() => null);
         } else {

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
-import { ChevronLeft, ChevronRight, CalendarDays, X, Plus, Trash2, Shirt, Search, Heart, Edit2, Sun, Cloud, CloudRain, CloudSnow, MapPin, ArrowLeftRight, Lock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, X, Plus, Trash2, Shirt, Search, Heart, Edit2, Sun, Cloud, CloudRain, CloudSnow, MapPin, ArrowLeftRight, Lock, Plane } from 'lucide-react';
 import Link from 'next/link';
 import type { DailyWeatherEntry, WeatherCondition } from '@/app/api/weather/route';
 import { supabase } from '@/lib/supabase/client';
@@ -17,8 +17,17 @@ import { useUiStore } from '@/store/uiStore';
 import { useTourStore } from '@/store/tourStore';
 import { syncNativeWidget, resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
 import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
-import { getGpsSettings } from '@/lib/location/locationSettings';
+import { getGpsSettings, getDeviceGpsCoords } from '@/lib/location/locationSettings';
 import { useTranslation } from '@/lib/i18n';
+import {
+  type UserTrip,
+  loadUserTrips,
+  saveUserTrips,
+  findTripForDate,
+  getTripDates,
+} from '@/lib/trips/userTrips';
+import TripPlannerModal from '@/components/TripPlannerModal';
+import { scheduleTripPlanningNotifications } from '@/lib/notifications/nativeSchedule';
 
 // Helper to format date as YYYY-MM-DD in exact local calendar timezone
 const formatDateToSQL = (date: Date) => {
@@ -94,6 +103,11 @@ export default function OutfitCalendar({
   const [userOutfits, setUserOutfits] = useState<Outfit[]>([]);
   const [outfitsLoading, setOutfitsLoading] = useState(false);
   const [outfitToSwap, setOutfitToSwap] = useState<string | null>(null);
+
+  // Trips state ("¿Planeas un viaje?")
+  const [userTrips, setUserTrips] = useState<UserTrip[]>([]);
+  const [tripModalMode, setTripModalMode] = useState<'create' | 'detail' | null>(null);
+  const [activeTripModal, setActiveTripModal] = useState<UserTrip | null>(null);
 
   // Derive calendar grid
   const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
@@ -445,7 +459,7 @@ export default function OutfitCalendar({
   }, [fetchWeatherUrl]);
 
   const requestDeviceLocationWeather = useCallback(
-    (interactive = false) => {
+    async (interactive = false) => {
       if (!interactive) {
         const gpsCfg = getGpsSettings();
         if (!gpsCfg.gpsEnabled || !gpsCfg.autoWeatherSync) {
@@ -453,40 +467,27 @@ export default function OutfitCalendar({
           return;
         }
       }
-      if (typeof navigator === 'undefined' || !navigator.geolocation) {
-        if (interactive) {
-          setWeatherError('Tu dispositivo no permite detectar la ubicación.');
-        } else {
-          fetchWeatherUrl('/api/weather?auto=1', undefined, 'auto');
-        }
-        return;
-      }
       if (interactive) {
         setWeatherLoading(true);
         setWeatherError(null);
       }
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const { latitude, longitude } = pos.coords;
-          const ok = await fetchWeatherUrl(
-            `/api/weather?lat=${latitude}&lon=${longitude}`,
-            interactive ? 'Tu ubicación' : undefined,
-            'auto',
-            { lat: latitude, lon: longitude }
-          );
-          if (ok && interactive) setShowCityModal(false);
-        },
-        () => {
-          if (interactive) {
-            setWeatherLoading(false);
-            setWeatherError('Permiso de ubicación denegado. Escribe tu ciudad manualmente.');
-          } else {
-            // Silent fallback to server IP city when GPS permission is denied or unavailable
-            fetchWeatherUrl('/api/weather?auto=1', undefined, 'auto');
-          }
-        },
-        { enableHighAccuracy: false, timeout: 8000, maximumAge: 10 * 60 * 1000 }
-      );
+      // Uses native iOS CoreLocation (never triggers WKWebView repeat alerts on app open)
+      const gps = await getDeviceGpsCoords({ requestPermission: interactive });
+      if (gps.ok && typeof gps.lat === 'number' && typeof gps.lon === 'number') {
+        const ok = await fetchWeatherUrl(
+          `/api/weather?lat=${gps.lat}&lon=${gps.lon}`,
+          interactive ? 'Tu ubicación' : undefined,
+          'auto',
+          { lat: gps.lat, lon: gps.lon }
+        );
+        if (ok && interactive) setShowCityModal(false);
+      } else if (interactive) {
+        setWeatherLoading(false);
+        setWeatherError('Permiso de ubicación denegado. Escribe tu ciudad manualmente.');
+      } else {
+        // Silent fallback to server IP city when GPS permission is not granted yet
+        fetchWeatherUrl('/api/weather?auto=1', undefined, 'auto');
+      }
     },
     [fetchWeatherUrl]
   );
@@ -495,8 +496,60 @@ export default function OutfitCalendar({
     requestDeviceLocationWeather(true);
   }, [requestDeviceLocationWeather]);
 
+  // Load user trips & schedule trip-planning reminders if any upcoming trip day lacks an outfit
+  useEffect(() => {
+    if (!user?.id) return;
+    let mounted = true;
+    loadUserTrips(user.id).then((loaded) => {
+      if (mounted) setUserTrips(loaded);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id]);
+
+  // Override location & weather automatically whenever today falls inside an active trip
+  const activeTodayTrip = useMemo(() => {
+    return findTripForDate(userTrips, formatDateToSQL(new Date()));
+  }, [userTrips]);
+
+  useEffect(() => {
+    if (!activeTodayTrip) return;
+    setWeatherCity(activeTodayTrip.destination);
+    if (typeof activeTodayTrip.lat === 'number' && typeof activeTodayTrip.lon === 'number') {
+      fetchWeatherUrl(
+        `/api/weather?lat=${activeTodayTrip.lat}&lon=${activeTodayTrip.lon}`,
+        activeTodayTrip.destination,
+        'auto',
+        { lat: activeTodayTrip.lat, lon: activeTodayTrip.lon }
+      );
+    } else {
+      fetchWeather(activeTodayTrip.destination, 'auto');
+    }
+  }, [activeTodayTrip, fetchWeather, fetchWeatherUrl]);
+
+  useEffect(() => {
+    if (userTrips.length === 0) return;
+    const todayKey = formatDateToSQL(new Date());
+    const upcomingWithMissing = userTrips
+      .filter((t) => t.endDate >= todayKey)
+      .map((t) => {
+        const dates = getTripDates(t);
+        const missingDays = dates.filter((d) => (calendarData[d]?.length || 0) === 0).length;
+        return {
+          id: t.id,
+          destination: t.destination,
+          startDate: t.startDate,
+          endDate: t.endDate,
+          missingDays,
+        };
+      });
+    scheduleTripPlanningNotifications(upcomingWithMissing);
+  }, [userTrips, calendarData]);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (activeTodayTrip) return;
     const todayKey = formatDateToSQL(new Date());
     try {
       const raw = localStorage.getItem(WEATHER_CACHE_KEY);
@@ -532,13 +585,19 @@ export default function OutfitCalendar({
 
   useEffect(() => {
     if (window.innerWidth < 768) {
-      const hasModalOpen = !!selectedOutfitDetail || !!selectedItemDetail || showPicker || !!selectedDate || showCityModal;
+      const hasModalOpen =
+        !!selectedOutfitDetail ||
+        !!selectedItemDetail ||
+        showPicker ||
+        !!selectedDate ||
+        showCityModal ||
+        !!tripModalMode;
       setTabBarHidden(hasModalOpen);
     }
     return () => {
       setTabBarHidden(false);
     };
-  }, [selectedOutfitDetail, selectedItemDetail, showPicker, selectedDate, showCityModal, setTabBarHidden]);
+  }, [selectedOutfitDetail, selectedItemDetail, showPicker, selectedDate, showCityModal, tripModalMode, setTabBarHidden]);
 
   const handleAssignOutfit = async (outfitId: string) => {
     if (!user || !selectedDate) return;
@@ -868,11 +927,24 @@ export default function OutfitCalendar({
               const dayOutfits = getDayOutfits(dayDate);
               const hasOutfits = dayOutfits.length > 0;
               const dayWeather = weatherDays[dayDateStr];
+              const dayTrip = findTripForDate(userTrips, dayDateStr);
+              const colIdx = (startOffset + i) % 7;
+              const isTripStart = Boolean(dayTrip && dayDateStr === dayTrip.startDate);
+              const isTripEnd = Boolean(dayTrip && dayDateStr === dayTrip.endDate);
+              const isTripRowStart = Boolean(dayTrip && (isTripStart || colIdx === 0));
+              const isTripRowEnd = Boolean(dayTrip && (isTripEnd || colIdx === 6));
               
               return (
                 <button
                   key={`day-${i}`}
-                  onClick={() => setSelectedDate(dayDate)}
+                  onClick={() => {
+                    if (dayTrip) {
+                      setActiveTripModal(dayTrip);
+                      setTripModalMode('detail');
+                    } else {
+                      setSelectedDate(dayDate);
+                    }
+                  }}
                   className={`relative w-full min-h-[72px] sm:min-h-[88px] lg:min-h-[94px] min-w-0 rounded-xl sm:rounded-2xl flex flex-col items-center justify-start gap-0.5 sm:gap-1 py-1.5 px-0.5 sm:p-2 transition-colors cursor-pointer ${
                     isToday 
                       ? 'bg-[var(--brand-pink)] text-white shadow-md' 
@@ -882,6 +954,24 @@ export default function OutfitCalendar({
                   <span className={`text-sm sm:text-base font-medium leading-none ${isToday ? 'font-bold' : ''}`}>
                     {i + 1}
                   </span>
+
+                  {/* Continuous Google Calendar-style blue trip pill */}
+                  {dayTrip && (
+                    <div
+                      className={`w-[calc(100%+6px)] sm:w-[calc(100%+12px)] h-4 sm:h-5 bg-sky-500 text-white flex items-center gap-1 px-1.5 z-20 shadow-xs ${
+                        isTripRowStart ? 'rounded-l-full' : ''
+                      } ${isTripRowEnd ? 'rounded-r-full' : ''}`}
+                    >
+                      {isTripRowStart && (
+                        <>
+                          <Plane className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
+                          <span className="text-[9px] sm:text-[10px] font-bold truncate leading-none">
+                            {dayTrip.destination}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  )}
 
                   {/* Weather Icon + Temperature below number */}
                   {dayWeather && (
@@ -914,6 +1004,22 @@ export default function OutfitCalendar({
               );
             })}
           </div>
+          {/* Plan a Trip Button below Calendar */}
+          <div className="mt-4">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.98 }}
+              onClick={() => {
+                setActiveTripModal(null);
+                setTripModalMode('create');
+              }}
+              className="w-full py-3 px-4 rounded-2xl bg-sky-500/12 hover:bg-sky-500/18 border border-sky-500/25 text-sky-600 dark:text-sky-400 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Plane className="w-4 h-4 shrink-0" />
+              <span>{tr('¿Planeas un viaje?')}</span>
+            </motion.button>
+          </div>
+
           {/* Mobile Button below Calendar (hidden until user has outfits) */}
           {hasOutfits && (
             <div className="mt-4 sm:hidden">
@@ -950,7 +1056,7 @@ export default function OutfitCalendar({
 
       {/* Day Details Modal */}
       <AnimatePresence>
-        {selectedDate && !showPicker && (
+        {selectedDate && !showPicker && !tripModalMode && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1113,7 +1219,7 @@ export default function OutfitCalendar({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[6000] bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+            className="fixed inset-0 z-[6100] bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
             onClick={() => { setShowPicker(false); setOutfitToSwap(null); }}
           >
             <motion.div
@@ -1321,6 +1427,44 @@ export default function OutfitCalendar({
             onDelete={() => {}}
         />
     )}
+
+    <TripPlannerModal
+      mode={tripModalMode}
+      trip={activeTripModal}
+      calendarData={calendarData}
+      weatherDays={weatherDays}
+      localeTag={localeTag}
+      onClose={() => {
+        setTripModalMode(null);
+        setActiveTripModal(null);
+      }}
+      onSaveTrip={async (newTrip) => {
+        if (!user?.id) return;
+        const nextTrips = [...userTrips, newTrip];
+        setUserTrips(nextTrips);
+        await saveUserTrips(user.id, nextTrips);
+        setActiveTripModal(newTrip);
+        setTripModalMode('detail');
+      }}
+      onDeleteTrip={async (tripId) => {
+        if (!user?.id) return;
+        const nextTrips = userTrips.filter((t) => t.id !== tripId);
+        setUserTrips(nextTrips);
+        await saveUserTrips(user.id, nextTrips);
+        setTripModalMode(null);
+        setActiveTripModal(null);
+      }}
+      onAddOutfitForDate={(dateStr) => {
+        setSelectedDate(new Date(`${dateStr}T12:00:00`));
+        loadUserOutfits();
+        setShowPicker(true);
+      }}
+      onRemoveAssignment={handleRemoveAssignment}
+      onSelectOutfitDetail={(outfit) => setSelectedOutfitDetail(outfit)}
+      onTripOutfitsGenerated={async () => {
+        await fetchCalendarData();
+      }}
+    />
     </div>
   );
 }

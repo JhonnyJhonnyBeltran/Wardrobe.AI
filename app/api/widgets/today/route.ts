@@ -38,6 +38,7 @@ interface WidgetTodayRecord {
   streak?: number | null;
   streakActiveToday?: boolean | null;
   streakLost?: boolean | null;
+  daysSinceLastOutfit?: number | null;
   updatedAt: string;
 }
 
@@ -184,6 +185,16 @@ export async function POST(req: NextRequest) {
             : typeof sameDayExisting.streakLost === 'boolean'
               ? sameDayExisting.streakLost
               : null,
+      daysSinceLastOutfit:
+        typeof body.daysSinceLastOutfit === 'number' && Number.isFinite(body.daysSinceLastOutfit)
+          ? Math.max(0, Math.floor(body.daysSinceLastOutfit))
+          : hasOutfitProvided && body.hasOutfit
+            ? 0
+            : typeof sameDayExisting.daysSinceLastOutfit === 'number'
+              ? sameDayExisting.daysSinceLastOutfit
+              : typeof existingWidget.daysSinceLastOutfit === 'number'
+                ? existingWidget.daysSinceLastOutfit
+                : null,
       updatedAt: nowIso,
     };
 
@@ -530,6 +541,8 @@ export async function GET(req: NextRequest) {
     let streakCount = 0;
     let streakActiveToday = Boolean(todayOutfit);
     let streakLost = false;
+    let daysSinceLastOutfit = todayOutfit ? 0 : 0;
+    let activeTripOverride: { destination: string; lat?: number; lon?: number } | null = null;
     try {
       const streakUserId = resolvedUserIdForStreak || targetUserId;
       if (streakUserId) {
@@ -558,6 +571,27 @@ export async function GET(req: NextRequest) {
           typeof (streakProf as any).notification_preferences === 'object'
             ? (streakProf as any).notification_preferences
             : {};
+
+        // Check if today falls inside a planned trip to override widget weather/location
+        const userTrips = Array.isArray(prefsObj.user_trips) ? prefsObj.user_trips : [];
+        const matchedTrip = userTrips.find(
+          (t: any) =>
+            t &&
+            typeof t.startDate === 'string' &&
+            typeof t.endDate === 'string' &&
+            todayDate >= t.startDate &&
+            todayDate <= t.endDate &&
+            typeof t.destination === 'string' &&
+            t.destination.trim().length > 0
+        );
+        if (matchedTrip) {
+          activeTripOverride = {
+            destination: matchedTrip.destination.trim(),
+            lat: typeof matchedTrip.lat === 'number' ? matchedTrip.lat : undefined,
+            lon: typeof matchedTrip.lon === 'number' ? matchedTrip.lon : undefined,
+          };
+        }
+
         const recoveredDates: string[] = Array.isArray(prefsObj.streak_recovered_dates)
           ? prefsObj.streak_recovered_dates
           : [];
@@ -569,10 +603,22 @@ export async function GET(req: NextRequest) {
           !todayOutfit &&
           !computed.activeToday &&
           (computed.canRecover || (rawDates.length > 0 && computed.streak === 0));
+
+        if (!todayOutfit) {
+          const pastDates = rawDates.filter((d) => d <= todayDate).sort();
+          const latestPast = pastDates[pastDates.length - 1];
+          if (latestPast) {
+            const diffMs =
+              new Date(`${todayDate}T00:00:00Z`).getTime() -
+              new Date(`${latestPast}T00:00:00Z`).getTime();
+            daysSinceLastOutfit = Math.max(0, Math.round(diffMs / 86400000));
+          }
+        }
       } else if (typeof savedLocationRecord?.streak === 'number') {
         streakCount = savedLocationRecord.streak;
         streakActiveToday = Boolean(todayOutfit) || Boolean(savedLocationRecord.streakActiveToday);
         streakLost = !todayOutfit && Boolean(savedLocationRecord.streakLost);
+        daysSinceLastOutfit = todayOutfit ? 0 : (savedLocationRecord.daysSinceLastOutfit ?? 0);
       }
       // Fallback if DB query was blocked by RLS without service key: honor synced profile streak
       if (streakCount === 0 && typeof savedLocationRecord?.streak === 'number' && savedLocationRecord.streak > 0) {
@@ -591,6 +637,45 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // If user is currently on a planned trip, override city & live weather to trip destination
+    if (activeTripOverride) {
+      try {
+        resolvedCityName = activeTripOverride.destination;
+        if (
+          typeof activeTripOverride.lat === 'number' &&
+          typeof activeTripOverride.lon === 'number'
+        ) {
+          const tripRes = await fetchOpenMeteoWithCurrent(
+            activeTripOverride.lat,
+            activeTripOverride.lon,
+            { live: true }
+          );
+          if (tripRes?.current) {
+            liveTemp = tripRes.current.temp;
+            liveCondition = tripRes.current.condition;
+            liveLabel = tripRes.current.label;
+            liveIsDay = tripRes.current.isDay;
+          }
+        } else {
+          const tripRes = await resolveWeatherByCityName(activeTripOverride.destination, {
+            live: true,
+          });
+          if (tripRes) {
+            resolvedCityName = tripRes.city || activeTripOverride.destination;
+            const fallbackEntry = tripRes.days?.[todayDate] || Object.values(tripRes.days || {})[0];
+            liveTemp = tripRes.current
+              ? tripRes.current.temp
+              : typeof fallbackEntry?.temp === 'number'
+                ? fallbackEntry.temp
+                : liveTemp;
+            liveCondition = tripRes.current?.condition || fallbackEntry?.condition || liveCondition;
+            liveLabel = tripRes.current?.label || fallbackEntry?.label || liveLabel;
+            liveIsDay = tripRes.current?.isDay ?? liveIsDay;
+          }
+        }
+      } catch {}
+    }
+
     return NextResponse.json(
       {
         isPremium: true,
@@ -607,6 +692,7 @@ export async function GET(req: NextRequest) {
         streak: streakCount,
         streakActiveToday,
         streakLost,
+        daysSinceLastOutfit,
         updatedAt: new Date().toISOString(),
       },
       {

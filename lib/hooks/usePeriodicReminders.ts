@@ -7,6 +7,7 @@ import { useNotificationSettingsStore } from '@/store/notificationSettingsStore'
 import { useLanguageStore } from '@/store/languageStore';
 import { sendSystemNotification } from '@/lib/notifications/desktopNotification';
 import { getScheduledRemindersForLanguage, type SupportedNotificationLang } from '@/lib/notifications/notificationCopy';
+import { getDeviceGpsCoords } from '@/lib/location/locationSettings';
 
 const DAILY_STORAGE_KEY_PREFIX = 'klozet_daily_scheduled_reminder_';
 const COORDS_CACHE_KEY = 'klozet_weather_coords_cache';
@@ -39,25 +40,15 @@ async function fetchLocalWeatherIfAvailable(): Promise<WeatherSnapshot | null> {
       }
     }
 
-    // If not cached, check if geolocation permission is already granted without prompting intrusively
-    if (!coords && 'permissions' in navigator && 'geolocation' in navigator) {
+    // If not cached, silently read native/cached coordinates without ever prompting the user
+    if (!coords) {
       try {
-        const perm = await navigator.permissions.query({ name: 'geolocation' as PermissionName });
-        if (perm.state === 'granted') {
-          coords = await new Promise<{ lat: number; lon: number } | null>((resolve) => {
-            navigator.geolocation.getCurrentPosition(
-              (pos) => {
-                const c = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-                localStorage.setItem(COORDS_CACHE_KEY, JSON.stringify(c));
-                resolve(c);
-              },
-              () => resolve(null),
-              { timeout: 3500, maximumAge: 6 * 60 * 60 * 1000 }
-            );
-          });
+        const res = await getDeviceGpsCoords({ requestPermission: false });
+        if (res.ok && typeof res.lat === 'number' && typeof res.lon === 'number') {
+          coords = { lat: res.lat, lon: res.lon };
         }
       } catch {
-        // Ignore permission query error
+        // Ignore
       }
     }
 
