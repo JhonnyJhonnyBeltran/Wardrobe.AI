@@ -97,77 +97,6 @@ export default function AddItemModal({
 
     const isBatch = batchItems.length > 0;
 
-    // Extra step: AI garment ironing / hanger removal modal
-    const [enhanceTarget, setEnhanceTarget] = React.useState<{
-        image: string;
-        batchIndex?: number;
-        garmentType?: string;
-        garmentName?: string;
-        hasHanger?: boolean;
-        autoStart?: boolean;
-    } | null>(null);
-    const promptedEnhanceKeysRef = React.useRef<Set<string>>(new Set());
-
-    // Always arrange/iron every newly uploaded garment automatically (works in BOTH single & iOS batch mode)
-    useEffect(() => {
-        if (!isOpen || isEditing) return;
-
-        if (isBatch) {
-            const activeItem = batchItems[currentBatchIndex];
-            if (
-                activeItem &&
-                !activeItem.isProcessing &&
-                activeItem.image &&
-                !activeItem.error &&
-                !enhanceTarget &&
-                !promptedEnhanceKeysRef.current.has(activeItem.id)
-            ) {
-                promptedEnhanceKeysRef.current.add(activeItem.id);
-                setEnhanceTarget({
-                    image: activeItem.image,
-                    batchIndex: currentBatchIndex,
-                    garmentType: activeItem.formData?.type,
-                    garmentName: activeItem.formData?.name,
-                    hasHanger: activeItem.enhancementCheck?.hasHanger,
-                    autoStart: true,
-                });
-            }
-            return;
-        }
-
-        if (
-            !isProcessing &&
-            processedImage &&
-            !enhanceTarget &&
-            !promptedEnhanceKeysRef.current.has(processedImage)
-        ) {
-            promptedEnhanceKeysRef.current.add(processedImage);
-            setEnhanceTarget({
-                image: processedImage,
-                garmentType: formData.type,
-                garmentName: formData.name,
-                hasHanger: enhancementCheck?.hasHanger,
-                autoStart: true,
-            });
-        }
-        if (!image) {
-            promptedEnhanceKeysRef.current.clear();
-        }
-    }, [
-        isOpen,
-        isEditing,
-        isBatch,
-        batchItems,
-        currentBatchIndex,
-        isProcessing,
-        processedImage,
-        image,
-        enhanceTarget,
-        formData.type,
-        formData.name,
-        enhancementCheck,
-    ]);
-
     // Native hidden input for adding more photos
     const addMoreInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -605,38 +534,16 @@ export default function AddItemModal({
 
                                 {/* ── Batch Carousel View (Multi-photo) ── */}
                                 {isBatch ? (
-                                    <div className="space-y-3">
-                                        <BatchCarousel
-                                            batchItems={batchItems}
-                                            currentIndex={currentBatchIndex}
-                                            onSelectIndex={setCurrentBatchIndex}
-                                            onUpdateFormData={updateBatchItemFormData}
-                                            onRemoveItem={removeBatchItem}
-                                            categories={categories}
-                                            brands={brands}
-                                            mode={mode}
-                                        />
-                                        {batchItems[currentBatchIndex] && !batchItems[currentBatchIndex].isProcessing && batchItems[currentBatchIndex].image && (
-                                            <div className="flex justify-center">
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setEnhanceTarget({
-                                                            image: batchItems[currentBatchIndex].image,
-                                                            batchIndex: currentBatchIndex,
-                                                            garmentType: batchItems[currentBatchIndex].formData?.type,
-                                                            garmentName: batchItems[currentBatchIndex].formData?.name,
-                                                            hasHanger: batchItems[currentBatchIndex].enhancementCheck?.hasHanger,
-                                                            autoStart: true,
-                                                        })
-                                                    }
-                                                    className="px-4 py-2 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer active:scale-95"
-                                                >
-                                                    Arreglar esta prenda
-                                                </button>
-                                            </div>
-                                        )}
-                                    </div>
+                                    <BatchCarousel
+                                        batchItems={batchItems}
+                                        currentIndex={currentBatchIndex}
+                                        onSelectIndex={setCurrentBatchIndex}
+                                        onUpdateFormData={updateBatchItemFormData}
+                                        onRemoveItem={removeBatchItem}
+                                        categories={categories}
+                                        brands={brands}
+                                        mode={mode}
+                                    />
                                 ) : (
                                     /* ── Single Item View ── */
                                     <div className="space-y-4">
@@ -652,26 +559,6 @@ export default function AddItemModal({
                                                 onRemoveImage={image ? removeSingleImage : undefined}
                                             />
                                         </div>
-
-                                        {image && !isProcessing && !isEditing && (
-                                            <div className="flex justify-center -mt-1">
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setEnhanceTarget({
-                                                            image,
-                                                            garmentType: formData.type,
-                                                            garmentName: formData.name,
-                                                            hasHanger: enhancementCheck?.hasHanger,
-                                                            autoStart: true,
-                                                        })
-                                                    }
-                                                    className="px-4 py-2 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer active:scale-95"
-                                                >
-                                                    Arreglar prenda
-                                                </button>
-                                            </div>
-                                        )}
 
                                         {/* Nombre de la prenda (auto-detected, always visible) */}
                                         <div>
@@ -944,27 +831,6 @@ export default function AddItemModal({
                     </div>
                 )}
             </AnimatePresence>
-
-            <GarmentEnhanceModal
-                isOpen={Boolean(enhanceTarget)}
-                originalImage={enhanceTarget?.image || null}
-                garmentType={enhanceTarget?.garmentType}
-                garmentName={enhanceTarget?.garmentName}
-                hasHanger={enhanceTarget?.hasHanger}
-                autoStart={enhanceTarget?.autoStart}
-                onKeepOriginal={() => setEnhanceTarget(null)}
-                onAcceptEnhanced={(enhancedUrl) => {
-                    if (enhanceTarget) {
-                        promptedEnhanceKeysRef.current.add(enhancedUrl);
-                        if (typeof enhanceTarget.batchIndex === 'number' && batchItems[enhanceTarget.batchIndex]?.id) {
-                            promptedEnhanceKeysRef.current.add(batchItems[enhanceTarget.batchIndex].id);
-                        }
-                        applyEnhancedImage(enhancedUrl, enhanceTarget.batchIndex);
-                    }
-                    setEnhanceTarget(null);
-                    toast.success('Prenda arreglada aplicada');
-                }}
-            />
 
             <AdvisorModal
                 key="advisor-modal"

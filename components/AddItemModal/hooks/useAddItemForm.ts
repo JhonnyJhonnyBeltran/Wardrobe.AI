@@ -86,6 +86,93 @@ function isGenericName(name: string | undefined | null): boolean {
     return t === '' || t === 'nueva prenda' || t === 'prenda de armario' || t.startsWith('prenda ');
 }
 
+function compactDataUrlOnWhite(src: string, maxDim = 768): Promise<string> {
+    return new Promise((resolve) => {
+        const img = new window.Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+            let w = img.naturalWidth || img.width || maxDim;
+            let h = img.naturalHeight || img.height || maxDim;
+            if (w > maxDim || h > maxDim) {
+                if (w >= h) {
+                    h = Math.max(1, Math.round((h * maxDim) / w));
+                    w = maxDim;
+                } else {
+                    w = Math.max(1, Math.round((w * maxDim) / h));
+                    h = maxDim;
+                }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                resolve(src);
+                return;
+            }
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.onerror = () => resolve(src);
+        img.src = src;
+    });
+}
+
+function base64DataUrlToBlob(dataUrl: string): Blob {
+    const parts = dataUrl.split(',');
+    const mimeMatch = parts[0]?.match(/:(.*?);/);
+    const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+    const bstr = atob(parts[1] || '');
+    const u8arr = new Uint8Array(bstr.length);
+    for (let i = 0; i < bstr.length; i++) u8arr[i] = bstr.charCodeAt(i);
+    return new Blob([u8arr], { type: mime });
+}
+
+/**
+ * Automatically arranges/irons garments or centers/cleans accessories via Gemini Image
+ * directly during upload (zero modals). Falls back silently to the clean cutout if unavailable.
+ */
+async function enhanceCutoutSilently(
+    cutoutUrl: string,
+    opts: { garmentType?: string; garmentName?: string; hasHanger?: boolean }
+): Promise<string> {
+    try {
+        const compactBase64 = await compactDataUrlOnWhite(cutoutUrl, 768);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 28000);
+        const res = await fetch('/api/enhance-garment', {
+            method: 'POST',
+            signal: controller.signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                imageBase64: compactBase64,
+                garmentType: opts.garmentType,
+                garmentName: opts.garmentName,
+                hasHanger: opts.hasHanger,
+            }),
+        });
+        clearTimeout(timer);
+        if (!res.ok) return cutoutUrl;
+        const data = await res.json().catch(() => null);
+        if (!data?.imageBase64) return cutoutUrl;
+
+        // Cut out pure #FFFFFF studio background so final garment stays transparent & normalized
+        const studioBlob = base64DataUrlToBlob(data.imageBase64);
+        const recut = await processClothingImage(studioBlob, {
+            normalize: true,
+            canvasWidth: 1000,
+            canvasHeight: 1250,
+            quality: 'fast',
+            transparentBackground: true,
+        });
+        return recut?.success && recut.imageUrl ? recut.imageUrl : cutoutUrl;
+    } catch {
+        return cutoutUrl;
+    }
+}
+
 function mapStageToProgress(stage: ProcessingStage, stagePct: number): number {
     const p = Math.max(0, Math.min(100, Number.isFinite(stagePct) ? stagePct : 0));
     switch (stage) {
@@ -503,9 +590,22 @@ export function useAddItemForm({
             }
 
             const cleanedBrand = sanitizeBrand(aiAnalysis?.brand);
+            let finalProcessedUrl: string | null =
+                processResult && processResult.success && processResult.imageUrl
+                    ? processResult.imageUrl
+                    : null;
+
+            if (finalProcessedUrl && !aiAnalysis?.isInappropriate) {
+                onItemProgress?.(92);
+                finalProcessedUrl = await enhanceCutoutSilently(finalProcessedUrl, {
+                    garmentType: detectedType,
+                    garmentName: detectedName,
+                    hasHanger: Boolean(aiAnalysis?.hasHanger),
+                });
+            }
 
             return {
-                processedImage: processResult && processResult.success && processResult.imageUrl ? processResult.imageUrl : null,
+                processedImage: finalProcessedUrl,
                 aiAnalysis: {
                     ...aiAnalysis,
                     name: detectedName,
@@ -836,8 +936,14 @@ export function useAddItemForm({
             return;
         }
 
-        const finalProcessedImage = processResult && processResult.success && processResult.imageUrl ? processResult.imageUrl : null;
+        let finalProcessedImage = processResult && processResult.success && processResult.imageUrl ? processResult.imageUrl : null;
         if (finalProcessedImage) {
+            setProcessingProgress(92);
+            finalProcessedImage = await enhanceCutoutSilently(finalProcessedImage, {
+                garmentType: aiAnalysis?.category,
+                garmentName: aiAnalysis?.name,
+                hasHanger: Boolean(aiAnalysis?.hasHanger),
+            });
             setProcessedImage(finalProcessedImage);
             setImage(finalProcessedImage);
         }

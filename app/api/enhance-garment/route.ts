@@ -99,6 +99,7 @@ STRICT FIDELITY (ZERO CHANGES TO THE ITEM):
       'gemini-2.5-flash-image',
     ];
 
+    let sawQuotaLimit = false;
     for (const model of models) {
       try {
         const controller = new AbortController();
@@ -149,11 +150,22 @@ STRICT FIDELITY (ZERO CHANGES TO THE ITEM):
             }
           }
         } else {
+          if (res.status === 429) sawQuotaLimit = true;
           console.warn(`[EnhanceGarment] Model ${model} returned ${res.status}`);
         }
       } catch (err) {
         console.warn(`[EnhanceGarment] Model ${model} failed:`, err);
       }
+    }
+
+    if (sawQuotaLimit) {
+      return NextResponse.json(
+        {
+          error: 'Activa la facturación (Pay-as-you-go) en Google AI Studio para generar imágenes con Gemini.',
+          code: 'GEMINI_IMAGE_BILLING_REQUIRED',
+        },
+        { status: 429 }
+      );
     }
 
     return NextResponse.json(
