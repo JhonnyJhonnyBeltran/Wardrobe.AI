@@ -34,6 +34,7 @@ import {
     CustomSelect,
     ImageUploader,
     BatchCarousel,
+    GarmentEnhanceModal,
 } from './components';
 import {
     SIZE_OPTIONS,
@@ -74,6 +75,7 @@ export default function AddItemModal({
         handleImageUpload,
         appendFiles,
         removeSingleImage,
+        applyEnhancedImage,
         handleColorSelect,
         handleColorPickerChange,
         buildPayload,
@@ -92,10 +94,32 @@ export default function AddItemModal({
     // Advisor modal state (kept here as it's UI-specific)
     const [showAdvisor, setShowAdvisor] = React.useState(false);
 
+    const isBatch = batchItems.length > 0;
+
+    // Extra step: AI garment ironing / enhancement modal
+    const [enhanceTarget, setEnhanceTarget] = React.useState<{ image: string; batchIndex?: number } | null>(null);
+    const lastPromptedImageRef = React.useRef<string | null>(null);
+
+    // Automatically offer the extra ironing step once a newly uploaded single garment finishes cutting out
+    useEffect(() => {
+        if (
+            isOpen &&
+            !isEditing &&
+            !isBatch &&
+            !isProcessing &&
+            processedImage &&
+            lastPromptedImageRef.current !== processedImage
+        ) {
+            lastPromptedImageRef.current = processedImage;
+            setEnhanceTarget({ image: processedImage });
+        }
+        if (!image && !isBatch) {
+            lastPromptedImageRef.current = null;
+        }
+    }, [isOpen, isEditing, isBatch, isProcessing, processedImage, image]);
+
     // Native hidden input for adding more photos
     const addMoreInputRef = React.useRef<HTMLInputElement>(null);
-
-    const isBatch = batchItems.length > 0;
 
 
     // ─── Background Upload Runner (never blocks the modal) ───────────────────
@@ -531,16 +555,34 @@ export default function AddItemModal({
 
                                 {/* ── Batch Carousel View (Multi-photo) ── */}
                                 {isBatch ? (
-                                    <BatchCarousel
-                                        batchItems={batchItems}
-                                        currentIndex={currentBatchIndex}
-                                        onSelectIndex={setCurrentBatchIndex}
-                                        onUpdateFormData={updateBatchItemFormData}
-                                        onRemoveItem={removeBatchItem}
-                                        categories={categories}
-                                        brands={brands}
-                                        mode={mode}
-                                    />
+                                    <div className="space-y-3">
+                                        <BatchCarousel
+                                            batchItems={batchItems}
+                                            currentIndex={currentBatchIndex}
+                                            onSelectIndex={setCurrentBatchIndex}
+                                            onUpdateFormData={updateBatchItemFormData}
+                                            onRemoveItem={removeBatchItem}
+                                            categories={categories}
+                                            brands={brands}
+                                            mode={mode}
+                                        />
+                                        {batchItems[currentBatchIndex] && !batchItems[currentBatchIndex].isProcessing && batchItems[currentBatchIndex].image && (
+                                            <div className="flex justify-center">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setEnhanceTarget({
+                                                            image: batchItems[currentBatchIndex].image,
+                                                            batchIndex: currentBatchIndex,
+                                                        })
+                                                    }
+                                                    className="px-4 py-2 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer active:scale-95"
+                                                >
+                                                    Planchar esta prenda
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
                                 ) : (
                                     /* ── Single Item View ── */
                                     <div className="space-y-4">
@@ -556,6 +598,18 @@ export default function AddItemModal({
                                                 onRemoveImage={image ? removeSingleImage : undefined}
                                             />
                                         </div>
+
+                                        {image && !isProcessing && !isEditing && (
+                                            <div className="flex justify-center -mt-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setEnhanceTarget({ image })}
+                                                    className="px-4 py-2 rounded-full bg-[var(--background-secondary)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-xs font-semibold text-[var(--foreground)] transition-colors cursor-pointer active:scale-95"
+                                                >
+                                                    Planchar prenda
+                                                </button>
+                                            </div>
+                                        )}
 
                                         {/* Nombre de la prenda (auto-detected, always visible) */}
                                         <div>
@@ -828,6 +882,20 @@ export default function AddItemModal({
                     </div>
                 )}
             </AnimatePresence>
+
+            <GarmentEnhanceModal
+                isOpen={Boolean(enhanceTarget)}
+                originalImage={enhanceTarget?.image || null}
+                onKeepOriginal={() => setEnhanceTarget(null)}
+                onAcceptEnhanced={(enhancedUrl) => {
+                    if (enhanceTarget) {
+                        lastPromptedImageRef.current = enhancedUrl;
+                        applyEnhancedImage(enhancedUrl, enhanceTarget.batchIndex);
+                    }
+                    setEnhanceTarget(null);
+                    toast.success('Prenda planchada aplicada');
+                }}
+            />
 
             <AdvisorModal
                 key="advisor-modal"

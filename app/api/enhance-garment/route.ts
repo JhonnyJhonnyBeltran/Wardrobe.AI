@@ -1,0 +1,140 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { checkIpRateLimit } from '@/lib/closy/rateLimiter';
+import { getGeminiApiKey } from '@/lib/ai/geminiClient';
+
+export const maxDuration = 60;
+
+export async function POST(request: NextRequest) {
+  try {
+    // 1. IP rate limit
+    const forwarded = request.headers.get('x-forwarded-for');
+    const clientIp = forwarded ? forwarded.split(',')[0].trim() : '127.0.0.1';
+    if (!checkIpRateLimit(clientIp)) {
+      return NextResponse.json(
+        { error: 'Demasiadas peticiones. Espera un momento.' },
+        { status: 429 }
+      );
+    }
+
+    // 2. Authenticate user
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Debes iniciar sesión para mejorar prendas.' },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const { imageBase64 } = body;
+
+    if (!imageBase64 || typeof imageBase64 !== 'string') {
+      return NextResponse.json({ error: 'Se requiere una imagen.' }, { status: 400 });
+    }
+
+    if (imageBase64.length > 5 * 1024 * 1024) {
+      return NextResponse.json({ error: 'La imagen supera el tamaño máximo permitido.' }, { status: 400 });
+    }
+
+    const apiKey = getGeminiApiKey();
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: 'Servicio de mejora no disponible en este momento.' },
+        { status: 503 }
+      );
+    }
+
+    const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+    const mimeMatch = imageBase64.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,/);
+    const rawMime = mimeMatch ? mimeMatch[1].toLowerCase() : 'image/jpeg';
+    const mimeType = rawMime.includes('png')
+      ? 'image/png'
+      : rawMime.includes('webp')
+        ? 'image/webp'
+        : 'image/jpeg';
+
+    const prompt = `Edit ONLY the presentation of this exact clothing garment so it looks freshly steamed, ironed, and neatly laid flat for a clean catalog photo.
+ABSOLUTE FIDELITY RULES (NON-NEGOTIABLE — DO NOT CHANGE ANYTHING ABOUT THE GARMENT):
+1. ZERO alterations to the garment itself: keep 100% identical every single graphic, drawing, illustration, text, print, pattern, logo, patch, and embroidery in the exact same position, size, and colors.
+2. Exact structural preservation: keep the EXACT same number, shape, and placement of pockets (e.g. if it has 3 pockets, output must have those exact 3 pockets), buttons, zippers, seams, stitching, collar, cuffs, sleeves, straps, hems, labels, and cut. Never add, remove, merge, or simplify any detail.
+3. Exact material & color fidelity: preserve the exact shade, wash, distressing, and fabric texture of the original photo.
+4. ONLY perform two edits: (a) smooth out wrinkles, creases, and folds so the fabric looks neatly steamed/ironed and laid flat (or upright if footwear/bag), and (b) place it centered on a pure, solid #FFFFFF white background with soft, even studio lighting and zero hangers, hands, or clutter.
+5. Output ONLY the edited garment image.`;
+
+    const models = [
+      'gemini-3.1-flash-image',
+      'gemini-3.1-flash-lite-image',
+      'gemini-2.5-flash-image',
+    ];
+
+    for (const model of models) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 35000);
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    inline_data: {
+                      mime_type: mimeType,
+                      data: cleanBase64,
+                    },
+                  },
+                  { text: prompt },
+                ],
+              },
+            ],
+            generationConfig: {
+              responseModalities: ['IMAGE'],
+              temperature: 0.1,
+            },
+          }),
+        });
+        clearTimeout(timeout);
+
+        if (res.ok) {
+          const data = await res.json();
+          const parts = data?.candidates?.[0]?.content?.parts || [];
+          for (const part of parts) {
+            const inline = part?.inlineData || part?.inline_data;
+            if (inline?.data) {
+              const outMime = inline.mimeType || inline.mime_type || 'image/png';
+              return NextResponse.json({
+                success: true,
+                imageBase64: `data:${outMime};base64,${inline.data}`,
+                model,
+              });
+            }
+          }
+        } else {
+          console.warn(`[EnhanceGarment] Model ${model} returned ${res.status}`);
+        }
+      } catch (err) {
+        console.warn(`[EnhanceGarment] Model ${model} failed:`, err);
+      }
+    }
+
+    return NextResponse.json(
+      { error: 'No se pudo mejorar la prenda. Inténtalo de nuevo.' },
+      { status: 502 }
+    );
+  } catch (error) {
+    console.error('[EnhanceGarment] Unexpected error:', error);
+    return NextResponse.json(
+      { error: 'Error al procesar la imagen.' },
+      { status: 500 }
+    );
+  }
+}

@@ -54,6 +54,7 @@ interface UseAddItemFormReturn {
     handleImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
     appendFiles: (files: FileList | File[]) => Promise<void>;
     removeSingleImage: () => void;
+    applyEnhancedImage: (enhancedUrl: string, batchIndex?: number) => void;
     handleManualProcess: () => Promise<void>;
     handleColorSelect: (colorOption: { name: string; hex: string }) => void;
     handleColorPickerChange: (hex: string) => void;
@@ -307,6 +308,41 @@ export function useAddItemForm({
         setFormData(DEFAULT_FORM_DATA);
         useUiStore.getState().clearPendingUploadItem();
     }, []);
+
+    // Apply AI-ironed/enhanced image to either single item or a specific batch slide
+    const applyEnhancedImage = useCallback((enhancedUrl: string, batchIndex?: number) => {
+        if (typeof batchIndex === 'number') {
+            setBatchItems((prev) => {
+                const updated = [...prev];
+                if (updated[batchIndex]) {
+                    updated[batchIndex] = {
+                        ...updated[batchIndex],
+                        image: enhancedUrl,
+                        processedImage: enhancedUrl,
+                    };
+                }
+                useUiStore.getState().setPendingUploadItem({
+                    batchItems: updated,
+                    formData: updated[0]?.formData || DEFAULT_FORM_DATA,
+                    image: updated[0]?.image || '',
+                    originalImage: updated[0]?.originalImage || '',
+                    name: updated[0]?.formData?.name || '',
+                });
+                return updated;
+            });
+            return;
+        }
+
+        setProcessedImage(enhancedUrl);
+        setImage(enhancedUrl);
+        useUiStore.getState().setPendingUploadItem({
+            formData,
+            image: enhancedUrl,
+            originalImage,
+            processedImage: enhancedUrl,
+            name: formData.name || 'Nueva prenda',
+        });
+    }, [formData, originalImage]);
 
     // Initialize form when modal opens
     useEffect(() => {
@@ -1163,6 +1199,7 @@ export function useAddItemForm({
         handleImageUpload,
         appendFiles,
         removeSingleImage,
+        applyEnhancedImage,
         handleManualProcess,
         handleColorSelect,
         handleColorPickerChange,
