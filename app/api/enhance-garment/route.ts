@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const { imageBase64, hasHanger, isWrinkled } = body;
+    const { imageBase64, hasHanger, garmentType, garmentName } = body;
 
     if (!imageBase64 || typeof imageBase64 !== 'string') {
       return NextResponse.json({ error: 'Se requiere una imagen.' }, { status: 400 });
@@ -55,21 +55,38 @@ export async function POST(request: NextRequest) {
         ? 'image/webp'
         : 'image/jpeg';
 
+    const categoryKey = typeof garmentType === 'string' ? garmentType.toLowerCase().trim() : '';
+    const garmentLabel = typeof garmentName === 'string' && garmentName.trim() ? garmentName.trim() : categoryKey || 'clothing garment';
+
+    const stagingByCategory: Record<string, string> = {
+      bottom: 'This garment is a pair of trousers/jeans. Lay them completely flat, straight, and symmetrical front-facing, with both legs neatly aligned, straight, and unbunched, flat level waistband, and all creases/wrinkles smoothed out.',
+      shorts: 'This garment is a pair of shorts. Lay them flat, straight, and symmetrical front-facing with neat leg openings, flat waistband, and smooth wrinkle-free fabric.',
+      top: 'This garment is a top/t-shirt. Lay it completely flat and symmetrical front-facing, straight collar, sleeves neatly angled downward at the sides, completely ironed and wrinkle-free.',
+      shirt: 'This garment is a shirt/blouse. Lay it completely flat and symmetrical front-facing, crisp aligned collar, straight hem, sleeves neatly arranged at the sides, freshly pressed and wrinkle-free.',
+      sweater: 'This garment is a sweater/knit. Lay it flat and symmetrical front-facing with neat ribbed cuffs/hem, aligned sleeves, and smooth unbunched knit.',
+      hoodie: 'This garment is a hoodie/sweatshirt. Lay it flat and symmetrical front-facing, hood neatly shaped behind the collar, sleeves aligned at the sides, completely smooth and wrinkle-free.',
+      jacket: 'This garment is a jacket/blazer. Lay it flat and symmetrical front-facing with structured shoulders, neat collar/lapels, sleeves smoothly angled at the sides, freshly steamed and wrinkle-free.',
+      outerwear: 'This garment is a coat/outerwear piece. Lay it flat and symmetrical front-facing with structured shoulders, neat collar/lapels, aligned sleeves, freshly steamed and wrinkle-free.',
+      skirt: 'This garment is a skirt. Lay it flat, straight, and symmetrical front-facing with level waistband, smooth natural drape, and zero wrinkles.',
+      dress: 'This garment is a dress/jumpsuit. Lay it flat, straight, and symmetrical front-facing with neat neckline/straps, smooth drape, and zero wrinkles.',
+      shoes: 'This item is footwear. Present it cleanly upright in studio e-commerce angle with neat laces/shape and zero clutter.',
+      bag: 'This item is a bag. Present it upright, structured, symmetrical, with straps/handles neatly arranged.',
+    };
+    const stagingGuide =
+      stagingByCategory[categoryKey] ||
+      'Lay the garment completely flat, straight, and symmetrical front-facing, freshly steamed, ironed, and completely wrinkle-free.';
+
     const hangerClause = hasHanger
       ? `MANDATORY HANGER REMOVAL: A clothes hanger is visible in this photo. COMPLETELY remove 100% of the hanger (hook, neck, shoulders, wooden/plastic/metal bar, trouser clips, and rack) and seamlessly reconstruct the natural garment collar, neckline, inner neck, shoulders, or waistband that was behind the hanger.`
-      : `HANGER REMOVAL: If any clothes hanger, hook, bar, or trouser clips are visible anywhere on or above the garment, COMPLETELY remove the hanger and cleanly reconstruct the natural collar, neckline, or waistband behind it.`;
+      : `HANGER REMOVAL: If any clothes hanger, hook, bar, or trouser clips are visible anywhere on or above the garment, COMPLETELY remove 100% of the hanger and cleanly reconstruct the natural collar, neckline, or waistband behind it.`;
 
-    const wrinkleClause = isWrinkled === false
-      ? `Keep the fabric smooth, clean, and neatly presented.`
-      : `Smooth out wrinkles, creases, and folds so the fabric looks freshly steamed, ironed, and neatly laid flat (or upright if footwear/bag).`;
-
-    const prompt = `Edit ONLY the presentation of this exact clothing garment for a clean studio catalog photo.
+    const prompt = `Edit ONLY the presentation of this exact ${garmentLabel} for a crisp studio catalog photo.
 ABSOLUTE FIDELITY RULES (NON-NEGOTIABLE — DO NOT CHANGE ANYTHING ABOUT THE GARMENT):
 1. ZERO alterations to the garment itself: keep 100% identical every single graphic, drawing, illustration, text, print, pattern, logo, patch, and embroidery in the exact same position, size, and colors.
 2. Exact structural preservation: keep the EXACT same number, shape, and placement of pockets (e.g. if it has 3 pockets, output must have those exact 3 pockets), buttons, zippers, seams, stitching, collar, cuffs, sleeves, straps, hems, labels, and cut. Never add, remove, merge, or simplify any detail.
 3. Exact material & color fidelity: preserve the exact shade, wash, distressing, and fabric texture of the original photo.
 4. ${hangerClause}
-5. ${wrinkleClause} Place the garment centered on a pure, solid #FFFFFF white background with soft, even studio lighting and zero hands, pins, hangers, or clutter.
+5. GARMENT STAGING: ${stagingGuide} Place it centered on a pure, solid #FFFFFF white background with soft, even studio lighting and zero hands, pins, hangers, or clutter.
 6. Output ONLY the edited garment image.`;
 
     const models = [

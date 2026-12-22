@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -10,8 +10,11 @@ import { CircularProgressRing } from './CircularProgressRing';
 interface GarmentEnhanceModalProps {
   isOpen: boolean;
   originalImage: string | null;
+  garmentType?: string;
+  garmentName?: string;
   hasHanger?: boolean;
   isWrinkled?: boolean;
+  autoStart?: boolean;
   onKeepOriginal: () => void;
   onAcceptEnhanced: (enhancedDataUrl: string) => void;
 }
@@ -29,48 +32,34 @@ function dataUrlToBlob(dataUrl: string): Blob {
 export function GarmentEnhanceModal({
   isOpen,
   originalImage,
+  garmentType,
+  garmentName,
   hasHanger = false,
   isWrinkled = true,
+  autoStart = false,
   onKeepOriginal,
   onAcceptEnhanced,
 }: GarmentEnhanceModalProps) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [enhancedImage, setEnhancedImage] = useState<string | null>(null);
+  const autoStartedForRef = useRef<string | null>(null);
 
-  const titleBefore =
-    hasHanger && isWrinkled
-      ? '¿Quitamos la percha y la planchamos?'
-      : hasHanger
-        ? '¿Quitamos la percha?'
-        : '¿Planchamos tu prenda?';
+  const titleBefore = isGenerating
+    ? 'Arreglando tu prenda...'
+    : hasHanger
+      ? '¿Quitamos la percha y la arreglamos?'
+      : '¿Arreglamos tu prenda?';
 
-  const subtitleBefore =
-    hasHanger && isWrinkled
-      ? 'Borramos la percha y alisamos arrugas sin cambiar nada de tu prenda.'
-      : hasHanger
-        ? 'Eliminamos la percha y dejamos tu prenda limpia, sin alterar ningún detalle.'
-        : 'Alisamos arrugas sin cambiar dibujos, bolsillos ni detalles de tu prenda.';
+  const subtitleBefore = isGenerating
+    ? 'La estamos dejando lisa y lista de catálogo sin cambiar ningún detalle.'
+    : 'Alisamos arrugas y quitamos la percha sin cambiar dibujos, bolsillos ni detalles.';
 
-  const ctaLabel =
-    hasHanger && isWrinkled
-      ? 'Sí, arreglar prenda'
-      : hasHanger
-        ? 'Sí, quitar percha'
-        : 'Sí, planchar prenda';
+  const ctaLabel = 'Sí, arreglar prenda';
+  const loadingLabel = 'Arreglando prenda...';
+  const resultLabel = 'Arreglada';
 
-  const loadingLabel = hasHanger ? 'Arreglando prenda...' : 'Planchando prenda...';
-  const resultLabel = hasHanger && !isWrinkled ? 'Sin percha' : 'Arreglada';
-
-  useEffect(() => {
-    if (!isOpen) {
-      setIsGenerating(false);
-      setProgress(0);
-      setEnhancedImage(null);
-    }
-  }, [isOpen, originalImage]);
-
-  const handleGenerate = async () => {
+  const handleGenerate = useCallback(async () => {
     if (!originalImage || isGenerating) return;
     setIsGenerating(true);
     setProgress(12);
@@ -84,14 +73,20 @@ export function GarmentEnhanceModal({
       const res = await fetch('/api/enhance-garment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: originalImage, hasHanger, isWrinkled }),
+        body: JSON.stringify({
+          imageBase64: originalImage,
+          garmentType,
+          garmentName,
+          hasHanger,
+          isWrinkled,
+        }),
       });
 
       clearInterval(tick);
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error || 'No se pudo planchar la prenda.');
+        throw new Error(err?.error || 'No se pudo arreglar la prenda.');
       }
 
       const data = await res.json();
@@ -133,7 +128,21 @@ export function GarmentEnhanceModal({
     } finally {
       setIsGenerating(false);
     }
-  };
+  }, [originalImage, isGenerating, garmentType, garmentName, hasHanger, isWrinkled]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsGenerating(false);
+      setProgress(0);
+      setEnhancedImage(null);
+      autoStartedForRef.current = null;
+      return;
+    }
+    if (autoStart && originalImage && autoStartedForRef.current !== originalImage) {
+      autoStartedForRef.current = originalImage;
+      handleGenerate();
+    }
+  }, [isOpen, originalImage, autoStart, handleGenerate]);
 
   return (
     <AnimatePresence>
