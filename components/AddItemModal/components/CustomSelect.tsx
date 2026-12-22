@@ -12,6 +12,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useDropdownScrollLock } from '@/lib/hooks';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, Check, Search } from 'lucide-react';
@@ -57,8 +58,10 @@ export function CustomSelect({ label, value, onChange, options }: CustomSelectPr
     const [canScrollUp, setCanScrollUp] = useState(false);
     const [canScrollDown, setCanScrollDown] = useState(false);
     const [openUpward, setOpenUpward] = useState(false);
+    const [panelStyle, setPanelStyle] = useState<React.CSSProperties>({});
 
     const dropdownRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
 
@@ -88,7 +91,7 @@ export function CustomSelect({ label, value, onChange, options }: CustomSelectPr
         }
     }, [isOpen, updateScrollIndicators]);
 
-    // ── Open direction ─────────────────────────────────────────────────────
+    // ── Open direction & fixed portal position ──────────────────────────────
 
     const calculateOpenDirection = useCallback(() => {
         if (!buttonRef.current) return;
@@ -96,14 +99,46 @@ export function CustomSelect({ label, value, onChange, options }: CustomSelectPr
         const DROPDOWN_HEIGHT = 280;
         const spaceBelow = window.innerHeight - rect.bottom;
         const spaceAbove = rect.top;
-        setOpenUpward(spaceBelow < DROPDOWN_HEIGHT && spaceAbove > DROPDOWN_HEIGHT);
+        const upward = spaceBelow < DROPDOWN_HEIGHT && spaceAbove > spaceBelow;
+        setOpenUpward(upward);
+        setPanelStyle(
+            upward
+                ? {
+                      position: 'fixed',
+                      left: rect.left,
+                      width: rect.width,
+                      bottom: window.innerHeight - rect.top + 6,
+                  }
+                : {
+                      position: 'fixed',
+                      left: rect.left,
+                      width: rect.width,
+                      top: rect.bottom + 6,
+                  }
+        );
     }, []);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const onReposition = () => calculateOpenDirection();
+        window.addEventListener('resize', onReposition);
+        window.addEventListener('scroll', onReposition, true);
+        return () => {
+            window.removeEventListener('resize', onReposition);
+            window.removeEventListener('scroll', onReposition, true);
+        };
+    }, [isOpen, calculateOpenDirection]);
 
     // ── Outside click ──────────────────────────────────────────────────────
 
     useEffect(() => {
         const close = (e: MouseEvent | TouchEvent) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+            const target = e.target as Node;
+            if (
+                dropdownRef.current &&
+                !dropdownRef.current.contains(target) &&
+                (!panelRef.current || !panelRef.current.contains(target))
+            ) {
                 setIsOpen(false);
             }
         };
@@ -154,22 +189,21 @@ export function CustomSelect({ label, value, onChange, options }: CustomSelectPr
                 </motion.span>
             </button>
 
-            {/* Dropdown panel */}
-            <AnimatePresence>
-                {isOpen && (
-                    <motion.div
-                        key="custom-select-panel"
-                        variants={dropdownVariants(openUpward)}
-                        initial="hidden"
-                        animate="visible"
-                        exit="exit"
-                        style={{
-                            originY: openUpward ? 1 : 0,
-                            width: dropdownRef.current?.offsetWidth,
-                        }}
-                        className={`absolute z-[200] w-full rounded-2xl bg-[var(--background)] border border-[var(--border-color)] shadow-xl overflow-hidden will-change-transform flex flex-col ${openUpward ? 'bottom-full mb-1' : 'top-full mt-1'
-                            }`}
-                    >
+            {/* Dropdown panel portaled above AddItemModal */}
+            {typeof document !== 'undefined' &&
+                createPortal(
+                    <AnimatePresence>
+                        {isOpen && (
+                            <motion.div
+                                ref={panelRef}
+                                key="custom-select-panel"
+                                variants={dropdownVariants(openUpward)}
+                                initial="hidden"
+                                animate="visible"
+                                exit="exit"
+                                style={{ ...panelStyle, originY: openUpward ? 1 : 0 }}
+                                className="z-[10050] rounded-2xl bg-[var(--background)] border border-[var(--border-color)] shadow-2xl overflow-hidden will-change-transform flex flex-col"
+                            >
                         {/* Search Input Container */}
                         <div className="p-2 border-b border-[var(--border-color)] bg-[var(--background)]">
                             <div className="relative">
@@ -242,7 +276,9 @@ export function CustomSelect({ label, value, onChange, options }: CustomSelectPr
                         </AnimatePresence>
                     </motion.div>
                 )}
-            </AnimatePresence>
+            </AnimatePresence>,
+            document.body
+            )}
         </div>
     );
 }
