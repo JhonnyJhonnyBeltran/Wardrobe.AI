@@ -217,6 +217,8 @@ function PreferencesContent() {
     const { tr } = useTranslation();
 
     // End-of-onboarding Klozet Pro paywall state
+    const [showPersonalizingScreen, setShowPersonalizingScreen] = useState(false);
+    const [personalizingProgress, setPersonalizingProgress] = useState(0);
     const [showOnboardingPaywall, setShowOnboardingPaywall] = useState(false);
     const [paywallPlan, setPaywallPlan] = useState<'monthly' | 'yearly'>('yearly');
     const [paywallPricing, setPaywallPricing] = useState<RevenueCatPlanPricing>(DEFAULT_PLAN_PRICING);
@@ -705,7 +707,16 @@ function PreferencesContent() {
                 fetch('/api/email/welcome', { method: 'POST' }).catch(() => {});
                 if (!isPremium()) {
                     setIsSaving(false);
-                    setShowOnboardingPaywall(true);
+                    setShowPersonalizingScreen(true);
+                    setPersonalizingProgress(12);
+                    const t1 = setTimeout(() => setPersonalizingProgress(54), 650);
+                    const t2 = setTimeout(() => setPersonalizingProgress(88), 1450);
+                    const t3 = setTimeout(() => setPersonalizingProgress(100), 2100);
+                    const t4 = setTimeout(() => {
+                        setShowPersonalizingScreen(false);
+                        setShowOnboardingPaywall(true);
+                    }, 2450);
+                    void t1; void t2; void t3; void t4;
                 } else {
                     router.push('/closet');
                 }
@@ -731,6 +742,74 @@ function PreferencesContent() {
         );
     }
 
+    if (showPersonalizingScreen) {
+        const stepsList = [
+            { label: 'Calibrando tu silueta y proporciones', done: personalizingProgress >= 45 },
+            { label: 'Ajustando tu paleta de colorimetría', done: personalizingProgress >= 75 },
+            {
+                label: selectedStyles.length > 0
+                    ? `Preparando tus ${selectedStyles.length} estilos favoritos`
+                    : 'Preparando tu armario con Kloe',
+                done: personalizingProgress >= 95,
+            },
+        ];
+
+        return (
+            <div className="fixed inset-0 z-50 bg-[#FBFBFD] dark:bg-zinc-950 text-[var(--foreground)] flex flex-col items-center justify-center px-6">
+                <div className="w-full max-w-sm flex flex-col items-center text-center">
+                    <motion.img
+                        src="/kloe-blink-open.png"
+                        alt="Kloe"
+                        animate={{ y: [0, -6, 0] }}
+                        transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+                        className="w-20 h-20 object-contain mb-6 select-none"
+                    />
+                    <h2 className="font-display text-2xl font-bold tracking-tight mb-2">
+                        Personalizando tu armario
+                    </h2>
+                    <p className="text-xs font-medium text-[var(--foreground-secondary)] mb-6">
+                        Kloe está configurando recomendaciones para ti
+                    </p>
+
+                    <div className="w-full h-2 rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden mb-6">
+                        <motion.div
+                            className="h-full rounded-full bg-[var(--brand-pink,#FF66C4)]"
+                            initial={{ width: '8%' }}
+                            animate={{ width: `${personalizingProgress}%` }}
+                            transition={{ duration: 0.55, ease: [0.32, 0.72, 0, 1] }}
+                        />
+                    </div>
+
+                    <div className="w-full space-y-3 text-left">
+                        {stepsList.map((item) => (
+                            <div
+                                key={item.label}
+                                className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white dark:bg-zinc-900 border border-[var(--border-color)]"
+                            >
+                                <div
+                                    className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                                        item.done
+                                            ? 'bg-[var(--brand-pink,#FF66C4)] text-white'
+                                            : 'border-2 border-zinc-300 dark:border-zinc-700'
+                                    }`}
+                                >
+                                    {item.done && <Check className="w-3 h-3 stroke-[3]" />}
+                                </div>
+                                <span
+                                    className={`text-xs font-semibold transition-colors ${
+                                        item.done ? 'text-[var(--foreground)]' : 'text-[var(--foreground-secondary)]'
+                                    }`}
+                                >
+                                    {item.label}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
     if (showOnboardingPaywall) {
         return (
             <div className="fixed inset-0 z-50 bg-[var(--background)]">
@@ -744,6 +823,8 @@ function PreferencesContent() {
                     onStartCheckout={handlePaywallCheckout}
                     onRestorePurchases={handlePaywallRestore}
                     onDismiss={() => router.push('/closet')}
+                    onboardingMode={true}
+                    trialDays={3}
                 />
             </div>
         );

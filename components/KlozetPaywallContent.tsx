@@ -3,11 +3,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
+  Bell,
   Check,
   ChevronDown,
   ChevronRight,
+  Crown,
   LayoutGrid,
   Loader2,
+  LockOpen,
   MessageCircle,
   Bookmark,
   Ban,
@@ -133,6 +136,8 @@ interface KlozetPaywallContentProps {
   onRestorePurchases: () => void;
   onDismiss: () => void;
   onOpenWidgetsPage?: () => void;
+  onboardingMode?: boolean;
+  trialDays?: number;
 }
 
 /**
@@ -153,16 +158,28 @@ export default function KlozetPaywallContent({
   onRestorePurchases,
   onDismiss,
   onOpenWidgetsPage,
+  onboardingMode = false,
+  trialDays = 3,
 }: KlozetPaywallContentProps) {
   const [widgetVariant, setWidgetVariant] = useState<'wide' | 'square'>('wide');
   const [showAllIncluded, setShowAllIncluded] = useState(false);
   const [isDark, setIsDark] = useState(false);
   const [remainingMs, setRemainingMs] = useState<number>(WINDOW_MS);
+  const [showCloseButton, setShowCloseButton] = useState(!onboardingMode);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
   const featuresEndRef = useRef<HTMLDivElement>(null);
 
   const campaign = getPaywallCampaign();
+
+  useEffect(() => {
+    if (!onboardingMode) {
+      setShowCloseButton(true);
+      return;
+    }
+    const timer = setTimeout(() => setShowCloseButton(true), 2500);
+    return () => clearTimeout(timer);
+  }, [onboardingMode]);
 
   useEffect(() => {
     const checkDark = () => {
@@ -219,14 +236,21 @@ export default function KlozetPaywallContent({
       {/* Pinned Top Bar: circular X left + Restore right */}
       <header className="shrink-0 z-30 apple-glass-bar border-b border-[var(--border-color)]/60 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-2.5 px-4 md:rounded-t-[36px]">
         <div className="max-w-md md:max-w-lg mx-auto flex items-center justify-between">
-          <button
-            type="button"
-            onClick={onDismiss}
-            className="w-10 h-10 rounded-full bg-[var(--card-bg)]/90 border border-[var(--border-color)] hover:border-[var(--brand-pink)]/45 flex items-center justify-center text-[var(--foreground)] transition-all active:scale-95 cursor-pointer"
-            aria-label="Cerrar"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="w-10 h-10 flex items-center justify-center">
+            {showCloseButton && (
+              <motion.button
+                type="button"
+                initial={onboardingMode ? { opacity: 0, scale: 0.85 } : false}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.25 }}
+                onClick={onDismiss}
+                className="w-10 h-10 rounded-full bg-[var(--card-bg)]/90 border border-[var(--border-color)] hover:border-[var(--brand-pink)]/45 flex items-center justify-center text-[var(--foreground)] transition-all active:scale-95 cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X className="w-5 h-5" />
+              </motion.button>
+            )}
+          </div>
 
           <span className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--brand-pink)]">
             Klozet Pro
@@ -262,18 +286,66 @@ export default function KlozetPaywallContent({
 
             <div className="text-left min-w-0">
               <span className="inline-block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--brand-pink)] mb-0.5">
-                {campaign.badge}
+                {selectedPlan === 'yearly' ? `${trialDays} días gratis` : campaign.badge}
               </span>
-              <h2 className="font-display text-[32px] sm:text-[38px] font-bold tracking-tight leading-[0.95] text-[var(--foreground)]">
-                {campaign.title}
+              <h2 className="font-display text-[30px] sm:text-[36px] font-bold tracking-tight leading-[0.98] text-[var(--foreground)]">
+                {onboardingMode ? 'Prueba Klozet Pro' : campaign.title}
               </h2>
               <p className="text-xs sm:text-sm font-semibold text-[var(--foreground-secondary)] mt-1">
-                {campaign.subtitle}
+                {selectedPlan === 'yearly'
+                  ? `0 € hoy · Luego ${pricing.yearlyPrice}/año (${pricing.yearlyMonthlyPrice})`
+                  : campaign.subtitle}
               </p>
             </div>
           </div>
 
-          {/* Countdown timer */}
+          {/* Transparent 3-step Free Trial Timeline (reduces Day-0 cancellations & complies with Apple 3.1.2) */}
+          {selectedPlan === 'yearly' && (
+            <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--card-bg)]/92 backdrop-blur-md p-4 mb-4">
+              <div className="space-y-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-full bg-[var(--brand-pink)]/15 text-[var(--brand-pink)] flex items-center justify-center shrink-0">
+                    <LockOpen className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[var(--foreground)]">Hoy · 0 €</p>
+                    <p className="text-[11px] text-[var(--foreground-secondary)] leading-snug">
+                      Desbloquea Kloe Pro, widgets en tu iPhone y feed sin anuncios.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-full bg-[var(--brand-pink)]/15 text-[var(--brand-pink)] flex items-center justify-center shrink-0">
+                    <Bell className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[var(--foreground)]">
+                      Día {Math.max(1, trialDays - 1)} · Recordatorio
+                    </p>
+                    <p className="text-[11px] text-[var(--foreground-secondary)] leading-snug">
+                      Te avisamos antes de que termine tu prueba gratuita.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center shrink-0">
+                    <Crown className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[var(--foreground)]">
+                      Día {trialDays} · Empieza tu plan
+                    </p>
+                    <p className="text-[11px] text-[var(--foreground-secondary)] leading-snug">
+                      Se activa por {pricing.yearlyPrice}/año. Cancela antes en Ajustes sin coste.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Countdown timer (shown outside onboarding or on monthly) */}
+          {!onboardingMode && (
           <div className="flex flex-col items-center mb-5">
             <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--foreground-tertiary)] mb-1.5">
               Termina en
@@ -296,6 +368,7 @@ export default function KlozetPaywallContent({
               ))}
             </div>
           </div>
+          )}
 
           {/* Stacked Offer Plan Selector Cards (previous crossed-out price + discounted price on both plans) */}
           <div className="space-y-3 mb-4 pt-2">
@@ -331,7 +404,7 @@ export default function KlozetPaywallContent({
                     <span className="text-xs font-medium text-[var(--foreground-secondary)]">/año</span>
                   </div>
                   <p className="text-[11px] font-semibold text-[var(--brand-pink)] mt-0.5">
-                    {pricing.yearlyMonthlyPrice} · Todo incluido
+                    {trialDays} días gratis · {pricing.yearlyMonthlyPrice} tras la prueba
                   </p>
                 </div>
 
@@ -545,6 +618,8 @@ export default function KlozetPaywallContent({
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>Conectando...</span>
               </>
+            ) : selectedPlan === 'yearly' ? (
+              <span>Probar {trialDays} días gratis</span>
             ) : (
               <span className="flex items-center justify-center gap-2 flex-wrap">
                 <span>Continuar</span>
@@ -562,8 +637,9 @@ export default function KlozetPaywallContent({
           <div className="flex items-center justify-center gap-1.5 mt-2.5 text-[11px] text-[var(--foreground-secondary)] text-center font-medium">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
             <span>
-              Renovable automáticamente · Cancela cuando quieras ·{' '}
-              {isNative ? 'Apple & RevenueCat' : 'Stripe · Apple Pay · Google Pay'}
+              {selectedPlan === 'yearly'
+                ? `0 € hoy · Luego ${pricing.yearlyPrice}/año (${pricing.yearlyMonthlyPrice}) · Cancela cuando quieras`
+                : `Renovable automáticamente · Cancela cuando quieras · ${isNative ? 'Apple & RevenueCat' : 'Stripe · Apple Pay · Google Pay'}`}
             </span>
           </div>
         </div>
