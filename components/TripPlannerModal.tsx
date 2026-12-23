@@ -229,40 +229,64 @@ export default function TripPlannerModal({
                         value={destination}
                         onChange={(e) => setDestination(e.target.value)}
                         placeholder="Ej. París, Tokio, Londres..."
-                        className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)] text-sm text-[var(--foreground)] focus:outline-none focus:border-sky-500"
+                        className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)] text-base sm:text-sm text-[var(--foreground)] focus:outline-none focus:border-sky-500"
                         required
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
+                  <div className="grid grid-cols-2 gap-3 w-full">
+                    <div className="min-w-0">
                       <label className="block text-xs font-bold text-[var(--foreground)] mb-1.5">
                         Ida
                       </label>
-                      <input
-                        type="date"
-                        value={startDate}
-                        onChange={(e) => {
-                          setStartDate(e.target.value);
-                          if (endDate < e.target.value) setEndDate(e.target.value);
-                        }}
-                        className="w-full px-3.5 py-3 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)] text-sm text-[var(--foreground)] focus:outline-none focus:border-sky-500"
-                        required
-                      />
+                      <div className="relative w-full h-[46px] px-3.5 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)] focus-within:border-sky-500 flex items-center justify-between gap-2 overflow-hidden">
+                        <span className="text-sm font-medium text-[var(--foreground)] truncate">
+                          {startDate
+                            ? new Date(`${startDate}T12:00:00`).toLocaleDateString(localeTag, {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })
+                            : 'Elegir fecha'}
+                        </span>
+                        <CalendarDays className="w-4 h-4 text-[var(--foreground-secondary)] shrink-0 pointer-events-none" />
+                        <input
+                          type="date"
+                          value={startDate}
+                          onChange={(e) => {
+                            setStartDate(e.target.value);
+                            if (endDate < e.target.value) setEndDate(e.target.value);
+                          }}
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          required
+                        />
+                      </div>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-xs font-bold text-[var(--foreground)] mb-1.5">
                         Vuelta
                       </label>
-                      <input
-                        type="date"
-                        value={endDate}
-                        min={startDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        className="w-full px-3.5 py-3 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)] text-sm text-[var(--foreground)] focus:outline-none focus:border-sky-500"
-                        required
-                      />
+                      <div className="relative w-full h-[46px] px-3.5 rounded-2xl bg-[var(--background-secondary)] border border-[var(--border-color)] focus-within:border-sky-500 flex items-center justify-between gap-2 overflow-hidden">
+                        <span className="text-sm font-medium text-[var(--foreground)] truncate">
+                          {endDate
+                            ? new Date(`${endDate}T12:00:00`).toLocaleDateString(localeTag, {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })
+                            : 'Elegir fecha'}
+                        </span>
+                        <CalendarDays className="w-4 h-4 text-[var(--foreground-secondary)] shrink-0 pointer-events-none" />
+                        <input
+                          type="date"
+                          value={endDate}
+                          min={startDate}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          required
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
