@@ -1,25 +1,18 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
-  Bell,
   Check,
-  ChevronDown,
-  ChevronRight,
-  Crown,
-  LayoutGrid,
   Loader2,
-  LockOpen,
   MessageCircle,
   Bookmark,
   Ban,
+  Minus,
   ShieldCheck,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
 import KloeMascot from '@/components/KloeMascot';
-import IosWidgetPreview from '@/components/IosWidgetPreview';
 import { MAX_PER_DAY_FREE, MAX_PER_DAY_PREMIUM } from '@/lib/closy/rateLimiter';
 import type { RevenueCatPlanPricing } from '@/lib/revenuecat/client';
 
@@ -34,18 +27,13 @@ const FLOATING_GARMENTS = [
 
 export const PAYWALL_FEATURES = [
   {
-    icon: LayoutGrid,
-    title: 'Widgets personalizados en tu iPhone',
-    desc: 'Lleva tu outfit de hoy con temperatura y ciudad en formato cuadrado o alargado.',
-  },
-  {
     icon: MessageCircle,
     title: `Hasta ${MAX_PER_DAY_PREMIUM} conversaciones diarias con Kloe`,
     desc: `El máximo diario completo disponible (en lugar de las ${MAX_PER_DAY_FREE} gratuitas).`,
   },
   {
     icon: Bookmark,
-    title: 'Pásale a Kloe prendas y posts guardados',
+    title: 'Pásale a Kloe prendas y looks guardados',
     desc: 'Adjunta cualquier prenda o look guardado para recibir asesoría al instante.',
   },
   {
@@ -55,44 +43,43 @@ export const PAYWALL_FEATURES = [
   },
 ];
 
-const DEADLINE_KEY = 'klozet_black_friday_deadline_v1';
-const WINDOW_MS = (2 * 86400 + 14 * 3600 + 38 * 60 + 19) * 1000;
-
-function getPaywallCampaign(): { title: string; badge: string; subtitle: string } {
-  const now = new Date();
-  const month = now.getMonth(); // 0-indexed (10 = Nov, 11 = Dec)
-  const day = now.getDate();
-  const isBlackFridayWindow = month === 10 || (month === 11 && day <= 6);
-
-  if (isBlackFridayWindow) {
-    return {
-      title: 'Black Friday',
-      badge: 'Oferta Black Friday',
-      subtitle: 'Hasta un 40% de descuento activo',
-    };
-  }
-
-  return {
-    title: 'Klozet Pro',
-    badge: 'Plan anual · -40%',
-    subtitle: 'Ahorra hasta un 40% con el plan anual',
-  };
+interface ComparisonRow {
+  label: string;
+  free: boolean | string;
+  pro: boolean | string;
+  highlight?: boolean;
 }
 
-function formatParts(ms: number) {
-  const safe = Math.max(0, ms);
-  const totalSec = Math.floor(safe / 1000);
-  const days = Math.floor(totalSec / 86400);
-  const hours = Math.floor((totalSec % 86400) / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  return [
-    { val: String(days).padStart(2, '0'), label: 'días' },
-    { val: String(hours).padStart(2, '0'), label: 'hrs' },
-    { val: String(mins).padStart(2, '0'), label: 'min' },
-    { val: String(secs).padStart(2, '0'), label: 'seg' },
-  ];
-}
+const COMPARISON_ROWS: ComparisonRow[] = [
+  {
+    label: 'Armario digital y outfits ilimitados',
+    free: true,
+    pro: true,
+  },
+  {
+    label: 'Calendario, racha y widgets',
+    free: true,
+    pro: true,
+  },
+  {
+    label: 'Conversaciones diarias con Kloe',
+    free: `${MAX_PER_DAY_FREE}/día`,
+    pro: `${MAX_PER_DAY_PREMIUM}/día`,
+    highlight: true,
+  },
+  {
+    label: 'Pásale prendas y looks guardados a Kloe',
+    free: false,
+    pro: true,
+    highlight: true,
+  },
+  {
+    label: 'Feed limpio sin anuncios',
+    free: false,
+    pro: true,
+    highlight: true,
+  },
+];
 
 export function PaywallFloatingGarments({ className = '' }: { className?: string }) {
   const prefersReducedMotion = useReducedMotion();
@@ -118,7 +105,7 @@ export function PaywallFloatingGarments({ className = '' }: { className?: string
             ease: 'easeInOut',
             delay: idx * 0.35,
           }}
-          className={`absolute object-contain opacity-30 dark:opacity-25 blur-[4px] ${item.cls}`}
+          className={`absolute object-contain opacity-25 dark:opacity-20 blur-[4px] ${item.cls}`}
         />
       ))}
     </div>
@@ -141,11 +128,11 @@ interface KlozetPaywallContentProps {
 }
 
 /**
- * Full-screen scrollable Klozet Pro Paywall UI:
- * - Pinned top glass header (close + restore)
- * - Smooth vertical scroll viewport (Hero + Countdown + Discounted Plan Cards + Widgets + All Benefits)
- * - Permanent 30%–40% promo framing (Black Friday in Nov/early Dec, Oferta especial year-round) with previous crossed-out price
- * - Pinned bottom glass CTA dock so primary CTA & legal notice are never clipped or hidden
+ * Clean Klozet Pro Paywall (shared across Onboarding, KloeProModal & /premium):
+ * - Small floating X fixed top-left (no bulky top header bar)
+ * - Clean borderless card-style Free vs Pro comparison table
+ * - Annual (3-day free trial) & Monthly plan cards
+ * - Pinned bottom glass CTA dock + Restore Purchases link
  */
 export default function KlozetPaywallContent({
   selectedPlan,
@@ -157,20 +144,10 @@ export default function KlozetPaywallContent({
   onStartCheckout,
   onRestorePurchases,
   onDismiss,
-  onOpenWidgetsPage,
   onboardingMode = false,
   trialDays = 3,
 }: KlozetPaywallContentProps) {
-  const [widgetVariant, setWidgetVariant] = useState<'wide' | 'square'>('wide');
-  const [showAllIncluded, setShowAllIncluded] = useState(false);
-  const [isDark, setIsDark] = useState(false);
-  const [remainingMs, setRemainingMs] = useState<number>(WINDOW_MS);
   const [showCloseButton, setShowCloseButton] = useState(!onboardingMode);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const detailsRef = useRef<HTMLDivElement>(null);
-  const featuresEndRef = useRef<HTMLDivElement>(null);
-
-  const campaign = getPaywallCampaign();
 
   useEffect(() => {
     if (!onboardingMode) {
@@ -181,210 +158,144 @@ export default function KlozetPaywallContent({
     return () => clearTimeout(timer);
   }, [onboardingMode]);
 
-  useEffect(() => {
-    const checkDark = () => {
-      setIsDark(document.documentElement.classList.contains('dark'));
-    };
-    checkDark();
-    const observer = new MutationObserver(checkDark);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    let target = Date.now() + WINDOW_MS;
-    try {
-      const saved = Number(localStorage.getItem(DEADLINE_KEY));
-      if (Number.isFinite(saved) && saved > Date.now() + 3600_000) {
-        target = saved;
-      } else {
-        localStorage.setItem(DEADLINE_KEY, String(target));
-      }
-    } catch {}
-
-    const tick = () => setRemainingMs(Math.max(0, target - Date.now()));
-    tick();
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const timerParts = formatParts(remainingMs);
-
-  const handleScrollToDetails = () => {
-    detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  const handleToggleAllIncluded = () => {
-    setShowAllIncluded((prev) => {
-      const next = !prev;
-      if (next) {
-        setTimeout(() => {
-          featuresEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-        }, 220);
-      }
-      return next;
-    });
-  };
-
   const activePrice = selectedPlan === 'yearly' ? pricing.yearlyPrice : pricing.monthlyPrice;
   const activeOriginalPrice =
     selectedPlan === 'yearly' ? pricing.yearlyOriginalPrice : pricing.monthlyOriginalPrice;
   const activePeriod = selectedPlan === 'yearly' ? '/año' : '/mes';
 
+  const renderCell = (val: boolean | string, isPro: boolean) => {
+    if (typeof val === 'string') {
+      return (
+        <span
+          className={`text-xs font-bold tabular-nums ${
+            isPro ? 'text-[var(--brand-pink)]' : 'text-[var(--foreground-secondary)]'
+          }`}
+        >
+          {val}
+        </span>
+      );
+    }
+    if (val) {
+      return (
+        <span
+          className={`inline-flex items-center justify-center w-5 h-5 rounded-full ${
+            isPro
+              ? 'bg-[var(--brand-pink)]/15 text-[var(--brand-pink)]'
+              : 'bg-[var(--background-secondary)] text-[var(--foreground-secondary)]'
+          }`}
+        >
+          <Check className="w-3 h-3 stroke-[3]" />
+        </span>
+      );
+    }
+    return <Minus className="w-3.5 h-3.5 text-[var(--foreground-tertiary)]/60 mx-auto" />;
+  };
+
   return (
     <div className="relative z-10 flex flex-col h-full max-h-[100dvh] md:max-h-[92vh] w-full overflow-hidden">
-      {/* Pinned Top Bar: circular X left + Restore right */}
-      <header className="shrink-0 z-30 apple-glass-bar border-b border-[var(--border-color)]/60 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-2.5 px-4 md:rounded-t-[36px]">
-        <div className="max-w-md md:max-w-lg mx-auto flex items-center justify-between">
-          <div className="w-10 h-10 flex items-center justify-center">
-            {showCloseButton && (
-              <motion.button
-                type="button"
-                initial={onboardingMode ? { opacity: 0, scale: 0.85 } : false}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.25 }}
-                onClick={onDismiss}
-                className="w-10 h-10 rounded-full bg-[var(--card-bg)]/90 border border-[var(--border-color)] hover:border-[var(--brand-pink)]/45 flex items-center justify-center text-[var(--foreground)] transition-all active:scale-95 cursor-pointer"
-                aria-label="Cerrar"
-              >
-                <X className="w-5 h-5" />
-              </motion.button>
-            )}
-          </div>
+      {/* Small Fixed Close Button Top-Left Only (no top header bar) */}
+      {showCloseButton && (
+        <motion.button
+          type="button"
+          initial={onboardingMode ? { opacity: 0, scale: 0.85 } : false}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.22 }}
+          onClick={onDismiss}
+          style={{ top: 'max(0.75rem, env(safe-area-inset-top, 0px))' }}
+          className="fixed md:absolute left-4 z-40 w-8 h-8 rounded-full bg-[var(--card-bg)]/90 backdrop-blur-md border border-[var(--border-color)] hover:border-[var(--brand-pink)]/45 flex items-center justify-center text-[var(--foreground)] transition-all active:scale-95 cursor-pointer shadow-xs"
+          aria-label="Cerrar"
+        >
+          <X className="w-4 h-4" />
+        </motion.button>
+      )}
 
-          <span className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--brand-pink)]">
-            Klozet Pro
-          </span>
-
-          <button
-            type="button"
-            onClick={onRestorePurchases}
-            disabled={restoring || loading}
-            className="h-10 px-3.5 rounded-full text-xs font-semibold text-[var(--foreground-secondary)] hover:text-[var(--brand-pink)] hover:bg-[var(--card-bg)]/80 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {restoring ? 'Restaurando...' : 'Restaurar'}
-          </button>
-        </div>
-      </header>
-
-      {/* Full-Screen Scrollable Body */}
+      {/* Scrollable Body */}
       <div
-        ref={scrollContainerRef}
         className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain scroll-smooth"
-        style={{ WebkitOverflowScrolling: 'touch' }}
+        style={{
+          WebkitOverflowScrolling: 'touch',
+          paddingTop: 'max(3.25rem, calc(env(safe-area-inset-top, 0px) + 2.75rem))',
+        }}
       >
-        <div className="max-w-md md:max-w-lg mx-auto w-full px-4 sm:px-6 pt-4 pb-8">
-          {/* Hero: Bare Kloe K (NO circle / NO box) beside big bold Black Friday / Promo title */}
-          <div className="flex items-center justify-center gap-3.5 sm:gap-4 pt-1 pb-4">
+        <div className="max-w-md md:max-w-lg mx-auto w-full px-4 sm:px-6 pb-6">
+          {/* Compact Brand Hero */}
+          <div className="flex flex-col items-center text-center mb-5">
             <KloeMascot
               mood="excited"
-              size="xl"
+              size="lg"
               variant="pink"
               interactive
-              className="-rotate-3 shrink-0"
+              className="-rotate-3 mb-2"
             />
-
-            <div className="text-left min-w-0">
-              <span className="inline-block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--brand-pink)] mb-0.5">
-                {selectedPlan === 'yearly' ? `${trialDays} días gratis` : campaign.badge}
-              </span>
-              <h2 className="font-display text-[30px] sm:text-[36px] font-bold tracking-tight leading-[0.98] text-[var(--foreground)]">
-                {onboardingMode ? 'Prueba Klozet Pro' : campaign.title}
-              </h2>
-              <p className="text-xs sm:text-sm font-semibold text-[var(--foreground-secondary)] mt-1">
-                {selectedPlan === 'yearly'
-                  ? `0 € hoy · Luego ${pricing.yearlyPrice}/año (${pricing.yearlyMonthlyPrice})`
-                  : campaign.subtitle}
-              </p>
-            </div>
+            <h2 className="font-display text-[28px] sm:text-[32px] font-bold tracking-tight leading-tight text-[var(--foreground)]">
+              Klozet Pro
+            </h2>
+            <p className="text-xs sm:text-sm font-medium text-[var(--foreground-secondary)] mt-1">
+              Saca todo el partido a Kloe y a tu armario
+            </p>
           </div>
 
-          {/* Transparent 3-step Free Trial Timeline (reduces Day-0 cancellations & complies with Apple 3.1.2) */}
-          {selectedPlan === 'yearly' && (
-            <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--card-bg)]/92 backdrop-blur-md p-4 mb-4">
-              <div className="space-y-3">
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-full bg-[var(--brand-pink)]/15 text-[var(--brand-pink)] flex items-center justify-center shrink-0">
-                    <LockOpen className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-[var(--foreground)]">Hoy · 0 €</p>
-                    <p className="text-[11px] text-[var(--foreground-secondary)] leading-snug">
-                      Desbloquea Kloe Pro, widgets en tu iPhone y feed sin anuncios.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-full bg-[var(--brand-pink)]/15 text-[var(--brand-pink)] flex items-center justify-center shrink-0">
-                    <Bell className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-[var(--foreground)]">
-                      Día {Math.max(1, trialDays - 1)} · Recordatorio
-                    </p>
-                    <p className="text-[11px] text-[var(--foreground-secondary)] leading-snug">
-                      Te avisamos antes de que termine tu prueba gratuita.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center shrink-0">
-                    <Crown className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-[var(--foreground)]">
-                      Día {trialDays} · Empieza tu plan
-                    </p>
-                    <p className="text-[11px] text-[var(--foreground-secondary)] leading-snug">
-                      Se activa por {pricing.yearlyPrice}/año. Cancela antes en Ajustes sin coste.
-                    </p>
-                  </div>
-                </div>
-              </div>
+          {/* Clean Borderless Card-Style Comparison Table: Klozet Free vs Klozet Pro */}
+          <div className="rounded-3xl bg-[var(--card-bg)]/95 border border-[var(--border-color)] p-4 sm:p-5 mb-5 shadow-xs">
+            {/* Table Column Headers */}
+            <div className="grid grid-cols-[1fr_56px_56px] items-center gap-2 pb-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--foreground-tertiary)]">
+                Qué incluye
+              </span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--foreground-secondary)] text-center">
+                Gratis
+              </span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-pink)] text-center">
+                Pro
+              </span>
             </div>
-          )}
 
-          {/* Countdown timer (shown outside onboarding or on monthly) */}
-          {!onboardingMode && (
-          <div className="flex flex-col items-center mb-5">
-            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--foreground-tertiary)] mb-1.5">
-              Termina en
-            </span>
-            <div className="flex items-center gap-1.5 sm:gap-2 font-display tabular-nums">
-              {timerParts.map((part, idx) => (
-                <React.Fragment key={part.label}>
-                  <div className="flex flex-col items-center min-w-[38px]">
-                    <span className="text-xl sm:text-2xl font-bold text-[var(--foreground)] leading-none">
-                      {part.val}
-                    </span>
-                    <span className="text-[9px] font-medium text-[var(--foreground-tertiary)] mt-0.5 uppercase tracking-wider">
-                      {part.label}
-                    </span>
+            {/* Clean Rows — zero cell grid lines */}
+            <div className="space-y-3">
+              {COMPARISON_ROWS.map((row) => (
+                <div
+                  key={row.label}
+                  className="grid grid-cols-[1fr_56px_56px] items-center gap-2 py-0.5"
+                >
+                  <span
+                    className={`text-xs sm:text-[13px] leading-snug ${
+                      row.highlight
+                        ? 'font-semibold text-[var(--foreground)]'
+                        : 'font-medium text-[var(--foreground-secondary)]'
+                    }`}
+                  >
+                    {row.label}
+                  </span>
+                  <div className="flex items-center justify-center">
+                    {renderCell(row.free, false)}
                   </div>
-                  {idx < timerParts.length - 1 && (
-                    <span className="text-lg font-bold text-[var(--brand-pink)] -mt-3">:</span>
-                  )}
-                </React.Fragment>
+                  <div className="flex items-center justify-center">
+                    {renderCell(row.pro, true)}
+                  </div>
+                </div>
               ))}
             </div>
           </div>
-          )}
 
-          {/* Stacked Offer Plan Selector Cards (previous crossed-out price + discounted price on both plans) */}
-          <div className="space-y-3 mb-4 pt-2">
-            {/* Yearly Offer Card */}
+          {/* Plan Selector Cards: Annual (3 days free) + Monthly */}
+          <div className="space-y-3 pt-1">
+            {/* Yearly Card */}
             <div
               onClick={() => onSelectPlan('yearly')}
               role="button"
               tabIndex={0}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelectPlan('yearly'); } }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectPlan('yearly');
+                }
+              }}
               className={`relative rounded-2xl border-2 px-4 py-4 pt-5 cursor-pointer transition-all backdrop-blur-md active:scale-[0.99] ${
                 selectedPlan === 'yearly'
-                  ? 'border-[var(--brand-pink)] bg-[var(--card-bg)]/95 shadow-[0_10px_28px_-10px_rgba(255,102,196,0.3)]'
+                  ? 'border-[var(--brand-pink)] bg-[var(--card-bg)]/95 shadow-[0_10px_28px_-10px_rgba(255,102,196,0.28)]'
                   : 'border-[var(--border-color)] bg-[var(--card-bg)]/85 hover:border-[var(--brand-pink)]/45'
               }`}
             >
-              {/* Floating top pill overlapping card border */}
               <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-3.5 py-0.5 rounded-full kz-pink-surface border border-white/25 text-white text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">
                 Más popular
               </span>
@@ -410,7 +321,7 @@ export default function KlozetPaywallContent({
 
                 <div className="flex items-center gap-2.5 shrink-0">
                   <span className="px-3 py-1.5 rounded-full kz-pink-surface border border-white/25 text-white text-xs font-bold whitespace-nowrap">
-                    Ahorra {pricing.yearlyDiscountPercent}%
+                    -{pricing.yearlyDiscountPercent}%
                   </span>
                   <div
                     className={`w-4.5 h-4.5 rounded-full border-2 flex items-center justify-center ${
@@ -425,15 +336,20 @@ export default function KlozetPaywallContent({
               </div>
             </div>
 
-            {/* Monthly Card (with previous crossed-out price + 30% discount badge) */}
+            {/* Monthly Card */}
             <div
               onClick={() => onSelectPlan('monthly')}
               role="button"
               tabIndex={0}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelectPlan('monthly'); } }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectPlan('monthly');
+                }
+              }}
               className={`rounded-2xl border-2 px-4 py-3.5 cursor-pointer transition-all flex items-center justify-between gap-3 backdrop-blur-md active:scale-[0.99] ${
                 selectedPlan === 'monthly'
-                  ? 'border-[var(--brand-pink)] bg-[var(--card-bg)]/95 shadow-[0_8px_24px_-10px_rgba(255,102,196,0.25)]'
+                  ? 'border-[var(--brand-pink)] bg-[var(--card-bg)]/95 shadow-[0_8px_24px_-10px_rgba(255,102,196,0.22)]'
                   : 'border-[var(--border-color)] bg-[var(--card-bg)]/85 hover:border-[var(--brand-pink)]/45'
               }`}
             >
@@ -471,147 +387,17 @@ export default function KlozetPaywallContent({
               </div>
             </div>
           </div>
-
-          {/* Scroll cue to discover Widgets & Full Breakdown below */}
-          <div className="flex justify-center mb-4">
-            <button
-              type="button"
-              onClick={handleScrollToDetails}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-semibold text-[var(--foreground-secondary)] hover:text-[var(--brand-pink)] bg-[var(--card-bg)]/70 border border-[var(--border-color)] transition-colors cursor-pointer"
-            >
-              <span>Desliza para ver widgets y ventajas</span>
-              <ChevronDown className="w-3.5 h-3.5 text-[var(--brand-pink)]" />
-            </button>
-          </div>
-
-          {/* Live iOS Home Screen Widgets Showcase */}
-          <div
-            ref={detailsRef}
-            className="rounded-2xl border border-[var(--border-color)] bg-[var(--card-bg)]/88 backdrop-blur-md p-3.5 sm:p-4 mb-3.5"
-          >
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="text-xs font-bold text-[var(--foreground)]">
-                Widgets de iOS incluidos
-              </span>
-              <div className="inline-flex rounded-full p-0.5 bg-[var(--background-secondary)] border border-[var(--border-color)] shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setWidgetVariant('wide')}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                    widgetVariant === 'wide'
-                      ? 'kz-pink-surface text-white border border-white/25'
-                      : 'text-[var(--foreground-secondary)] hover:text-[var(--foreground)]'
-                  }`}
-                >
-                  Alargado
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWidgetVariant('square')}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                    widgetVariant === 'square'
-                      ? 'kz-pink-surface text-white border border-white/25'
-                      : 'text-[var(--foreground-secondary)] hover:text-[var(--foreground)]'
-                  }`}
-                >
-                  Cuadrado
-                </button>
-              </div>
-            </div>
-
-            <div className="flex justify-center overflow-hidden py-0.5">
-              <IosWidgetPreview
-                size={widgetVariant}
-                city="Sevilla"
-                temp={21}
-                outfit={null}
-                appearance={isDark ? 'dark' : 'light'}
-                interactiveHref="/widgets"
-              />
-            </div>
-
-            <div className="mt-3 flex justify-end">
-              {onOpenWidgetsPage ? (
-                <button
-                  type="button"
-                  onClick={onOpenWidgetsPage}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--brand-pink)] hover:underline cursor-pointer"
-                >
-                  <span>Personalizar widgets</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              ) : (
-                <Link
-                  href="/widgets"
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--brand-pink)] hover:underline"
-                >
-                  <span>Personalizar widgets</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
-              )}
-            </div>
-          </div>
-
-          {/* Collapsible "Ver todo lo que incluye" section */}
-          <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--card-bg)]/88 backdrop-blur-md overflow-hidden mb-3">
-            <button
-              type="button"
-              onClick={handleToggleAllIncluded}
-              className="w-full px-4 py-3.5 flex items-center justify-between text-xs font-bold text-[var(--foreground)] hover:bg-[var(--background-secondary)]/50 transition-colors cursor-pointer"
-              aria-expanded={showAllIncluded}
-            >
-              <span>Ver todo lo que incluye</span>
-              <ChevronDown
-                className={`w-4 h-4 text-[var(--brand-pink)] transition-transform duration-200 ${
-                  showAllIncluded ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-
-            <AnimatePresence initial={false}>
-              {showAllIncluded && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.22 }}
-                  className="overflow-hidden border-t border-[var(--border-color)]/60"
-                >
-                  <div className="px-4 py-3.5 space-y-3.5">
-                    {PAYWALL_FEATURES.map((feat) => {
-                      const Icon = feat.icon;
-                      return (
-                        <div key={feat.title} className="flex items-start gap-3 text-left">
-                          <Icon className="w-4 h-4 text-[var(--brand-pink)] shrink-0 mt-0.5" strokeWidth={2.2} />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-[var(--foreground)] leading-snug">
-                              {feat.title}
-                            </p>
-                            <p className="text-[11px] text-[var(--foreground-secondary)] leading-snug mt-0.5">
-                              {feat.desc}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          <div ref={featuresEndRef} className="h-2" />
         </div>
       </div>
 
-      {/* Pinned Bottom Checkout Dock: CTA + Auto-renew notice always unclipped and legible */}
+      {/* Pinned Bottom Checkout Dock */}
       <footer className="shrink-0 z-30 apple-glass-bar border-t border-[var(--border-color)]/70 px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] md:pb-4 md:rounded-b-[36px]">
         <div className="max-w-md md:max-w-lg mx-auto">
           <button
             type="button"
             onClick={onStartCheckout}
             disabled={loading || restoring}
-            className="w-full h-12 px-5 rounded-full kz-pink-surface border border-white/25 text-white font-bold text-sm hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 transition-all disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full h-12 px-5 rounded-full kz-pink-surface border border-white/25 text-white font-bold text-sm hover:scale-[1.01] active:scale-[0.98] flex items-center justify-center gap-2 transition-all disabled:opacity-65 disabled:cursor-not-allowed cursor-pointer"
           >
             {loading ? (
               <>
@@ -634,13 +420,23 @@ export default function KlozetPaywallContent({
             )}
           </button>
 
-          <div className="flex items-center justify-center gap-1.5 mt-2.5 text-[11px] text-[var(--foreground-secondary)] text-center font-medium">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-            <span>
-              {selectedPlan === 'yearly'
-                ? `0 € hoy · Luego ${pricing.yearlyPrice}/año (${pricing.yearlyMonthlyPrice}) · Cancela cuando quieras`
-                : `Renovable automáticamente · Cancela cuando quieras · ${isNative ? 'Apple & RevenueCat' : 'Stripe · Apple Pay · Google Pay'}`}
-            </span>
+          <div className="flex flex-col items-center gap-1 mt-2.5 text-[11px] text-[var(--foreground-secondary)] text-center font-medium">
+            <div className="flex items-center justify-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <span>
+                {selectedPlan === 'yearly'
+                  ? `Luego ${pricing.yearlyPrice}/año (${pricing.yearlyMonthlyPrice}) · Cancela cuando quieras`
+                  : `Renovable automáticamente · Cancela cuando quieras`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onRestorePurchases}
+              disabled={restoring || loading}
+              className="text-[11px] font-semibold text-[var(--foreground-tertiary)] hover:text-[var(--brand-pink)] transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {restoring ? 'Restaurando compras...' : 'Restaurar compras'}
+            </button>
           </div>
         </div>
       </footer>

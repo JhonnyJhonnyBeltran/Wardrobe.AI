@@ -540,10 +540,17 @@ export async function purchaseRevenueCatPlan(params: {
     } catch {}
 
     console.error('[RevenueCat] purchaseRevenueCatPlan error:', err);
+    const rawMsg = String(err?.underlyingErrorMessage || err?.message || '');
+    const isConfigIssue =
+      rawMsg.toLowerCase().includes('issue with your configuration') ||
+      rawMsg.toLowerCase().includes('none of the products registered') ||
+      String(err?.code) === '23';
     return {
       purchasedOrRestored: false,
       cancelled: false,
-      error: err?.underlyingErrorMessage || err?.message || 'No se pudo iniciar la compra con RevenueCat.',
+      error: isConfigIssue
+        ? 'Las suscripciones de App Store se están activando. Inténtalo de nuevo en unos minutos.'
+        : rawMsg || 'No se pudo iniciar la compra con RevenueCat.',
     };
   }
 }
