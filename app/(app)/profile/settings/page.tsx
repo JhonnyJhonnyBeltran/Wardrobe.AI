@@ -247,12 +247,25 @@ export default function SettingsPage() {
     const handleLogout = async () => {
         if (typeof window !== 'undefined') {
             try {
+                // Preserve cookie consent so web users are not re-prompted after sign-out
+                const cookieConsent = localStorage.getItem('klozet_cookie_consent_v1');
                 localStorage.clear();
                 sessionStorage.clear();
+                if (cookieConsent) {
+                    localStorage.setItem('klozet_cookie_consent_v1', cookieConsent);
+                }
+                sessionStorage.setItem('klozet_explicit_signout', '1');
             } catch {}
         }
-        setUser(null);
-        await signOut().catch(() => {});
+        try {
+            await Promise.race([
+                Promise.allSettled([
+                    clearNativeOfflineVault(),
+                    signOut(),
+                ]),
+                new Promise((resolve) => setTimeout(resolve, 400)),
+            ]);
+        } catch {}
         window.location.replace('/auth?mode=login');
     };
 

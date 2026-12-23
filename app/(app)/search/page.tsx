@@ -978,28 +978,26 @@ export default function SearchPage() {
             {/* NO RESULTS OR OFFLINE STATE */}
             {!loading && userResults.length === 0 && results.length === 0 && (query || postsLoadError) && (
               postsLoadError || (typeof navigator !== 'undefined' && !navigator.onLine) ? (
-                <div className="py-8 px-4 flex flex-col items-center text-center max-w-md mx-auto">
-                  <div className="grid grid-cols-2 gap-3 w-full mb-5">
-                    {[1, 2, 3, 4].map((i) => (
-                      <div key={i} className="w-full aspect-[3/4] rounded-2xl bg-[var(--surface)] border border-[var(--border)] animate-pulse" />
-                    ))}
+                <div className="flex flex-col items-center w-full">
+                  <SkeletonSearch count={10} />
+                  <div className="w-full flex justify-center py-6">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPostsLoadError(false);
+                        setUsersLoadError(false);
+                        if (debouncedQuery.trim()) {
+                          searchUsers(debouncedQuery, false);
+                          searchPosts(debouncedQuery, false);
+                        } else {
+                          searchPosts('', false);
+                        }
+                      }}
+                      className="px-5 py-2.5 rounded-full bg-[var(--brand-pink,#FF66C4)] text-white text-xs font-bold shadow-md active:scale-95 transition-all cursor-pointer"
+                    >
+                      Reintentar
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPostsLoadError(false);
-                      setUsersLoadError(false);
-                      if (debouncedQuery.trim()) {
-                        searchUsers(debouncedQuery, false);
-                        searchPosts(debouncedQuery, false);
-                      } else {
-                        searchPosts('', false);
-                      }
-                    }}
-                    className="px-5 py-2.5 rounded-full bg-[var(--brand-pink,#FF66C4)] text-white text-xs font-bold shadow-md active:scale-95 transition-all cursor-pointer"
-                  >
-                    Reintentar
-                  </button>
                 </div>
               ) : (
               <div className="py-8 px-4 flex flex-col items-center text-center max-w-md mx-auto">

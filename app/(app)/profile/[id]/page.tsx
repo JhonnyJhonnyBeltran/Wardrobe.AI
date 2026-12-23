@@ -358,7 +358,7 @@ export default function PublicProfilePage() {
   };
 
   if (isLoading) {
-    return <SkeletonProfile />;
+    return <SkeletonProfile variant="public" />;
   }
 
   if (blockStatus.isBlocked) {

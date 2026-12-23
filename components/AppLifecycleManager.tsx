@@ -90,9 +90,33 @@ export default function AppLifecycleManager() {
     // Global native deep link listener for OAuth return
     useEffect(() => {
         initNativeOAuthListener(
-            () => {
-                refreshProfile();
-                router.push('/closet');
+            async () => {
+                try {
+                    const { data: { session } } = await supabase.auth.getSession();
+                    const uid = session?.user?.id;
+                    if (uid) {
+                        const { data: profile } = await (supabase as any)
+                            .from('profiles')
+                            .select('style_completed, username')
+                            .eq('id', uid)
+                            .maybeSingle();
+
+                        const hasValidUsername = Boolean(
+                            profile?.username && !String(profile.username).startsWith('user_')
+                        );
+                        await refreshProfile().catch(() => {});
+
+                        if (!profile?.style_completed || !hasValidUsername) {
+                            router.replace('/onboarding/preferences');
+                            return;
+                        }
+                    } else {
+                        await refreshProfile().catch(() => {});
+                    }
+                } catch {
+                    await refreshProfile().catch(() => {});
+                }
+                router.replace('/closet');
             },
             (err) => {
                 console.warn('[Lifecycle] OAuth callback error:', err);

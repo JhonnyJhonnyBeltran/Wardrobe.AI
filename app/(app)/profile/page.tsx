@@ -234,13 +234,7 @@ export default function ProfilePage() {
     openFolderModal(postId);
   };
 
-  if (!user) return (
-    <div className="flex h-screen bg-[var(--background)]">
-      <main className="flex-1 w-full max-w-[600px] mx-auto bg-[var(--background)] min-h-screen relative border-x border-[var(--border-color)] pb-20 md:pb-0">
-        <SkeletonProfile />
-      </main>
-    </div>
-  );
+  if (!user) return <SkeletonProfile />;
 
   return (
     <div className="min-h-screen bg-[var(--background)] pb-24">

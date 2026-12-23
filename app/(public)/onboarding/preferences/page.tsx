@@ -670,6 +670,19 @@ function PreferencesContent() {
 
             if (typeof window !== 'undefined' && user.id) {
                 localStorage.setItem(`wardrobe_physical_profile_${user.id}`, JSON.stringify(physicalProfilePayload));
+                // Record privacy/cookies consent during onboarding so users are never prompted inside the app
+                if (!localStorage.getItem('klozet_cookie_consent_v1')) {
+                    localStorage.setItem(
+                        'klozet_cookie_consent_v1',
+                        JSON.stringify({
+                            technical: true,
+                            preferences: true,
+                            analytics: true,
+                            advertising: false,
+                            timestamp: new Date().toISOString(),
+                        })
+                    );
+                }
             }
 
             setUser({

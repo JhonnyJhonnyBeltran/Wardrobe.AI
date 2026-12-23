@@ -394,7 +394,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
         useModerationStore.getState().resetModeration();
         if (typeof window !== 'undefined') localStorage.removeItem('wardrobe_user_profile');
         clearNativeOfflineVault().catch(() => {});
-        router.refresh();
+        // On explicit sign-out, caller redirects straight to /auth?mode=login without flashing /closet
+        if (!isExplicitSignOut) {
+          router.refresh();
+        }
       } else if (event === 'INITIAL_SESSION' && !session) {
         if (!hadCachedUserRef.current) {
           userIdRef.current = null;

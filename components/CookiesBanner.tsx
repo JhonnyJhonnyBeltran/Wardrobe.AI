@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Cookie, Settings2, ShieldCheck, Check, X } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/lib/supabase/client';
 
 interface CookiePreferences {
@@ -17,6 +19,7 @@ interface CookiePreferences {
 const STORAGE_KEY = 'klozet_cookie_consent_v1';
 
 export default function CookiesBanner() {
+    const pathname = usePathname();
     const [mounted, setMounted] = useState(false);
     const [showBanner, setShowBanner] = useState(false);
     const [showModal, setShowModal] = useState(false);
@@ -31,18 +34,26 @@ export default function CookiesBanner() {
 
     useEffect(() => {
         setMounted(true);
+        // Never show cookies banner on native mobile app or mobile viewports,
+        // and on desktop web ONLY show it on the public landing page ('/')
+        if (typeof window === 'undefined') return;
+        const isNativeApp = Capacitor.isNativePlatform();
+        const isMobileViewport = window.innerWidth < 768;
+        const isLandingPage = pathname === '/';
+        if (isNativeApp || isMobileViewport || !isLandingPage) {
+            setShowBanner(false);
+            return;
+        }
         try {
             const consent = localStorage.getItem(STORAGE_KEY);
             if (!consent) {
-                // Short delay so it doesn't pop aggressively on first frame
                 const timer = setTimeout(() => setShowBanner(true), 600);
                 return () => clearTimeout(timer);
             }
         } catch {
-            // LocalStorage might be restricted
             setShowBanner(false);
         }
-    }, []);
+    }, [pathname]);
 
     const saveConsent = async (prefs: { technical: boolean; preferences: boolean; analytics: boolean; advertising: boolean }) => {
         const payload: CookiePreferences = {

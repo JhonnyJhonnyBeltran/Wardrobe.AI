@@ -65,6 +65,18 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     }
   }, [readyToRedirect, user, router]);
 
+  // Enforce onboarding if a newly created or previously deleted account signs in with incomplete onboarding
+  useEffect(() => {
+    if (
+      user &&
+      !isLoading &&
+      user.styleCompleted === false &&
+      (typeof navigator === 'undefined' || navigator.onLine)
+    ) {
+      router.replace('/onboarding/preferences');
+    }
+  }, [user, isLoading, router]);
+
   // CRITICAL: If there's a cached user in localStorage, render children immediately
   // without waiting for isLoading — the Supabase listener will update silently in background.
   // This eliminates the "stuck on loading" issue during SPA navigation.

@@ -1053,19 +1053,6 @@ export default function OutfitCalendar({
               const isTripRowStart = Boolean(dayTrip && (isTripStart || colIdx === 0));
               const isTripRowEnd = Boolean(dayTrip && (isTripEnd || colIdx === 6));
               
-              const tripBlockClasses = dayTrip
-                ? [
-                    'bg-sky-500/14 dark:bg-sky-500/20 border-y-2 border-sky-500/65 text-[var(--foreground)]',
-                    isTripRowStart
-                      ? 'rounded-l-2xl border-l-2 ml-0'
-                      : 'rounded-l-none border-l-0 -ml-[4px] sm:-ml-[8px] pl-[4px] sm:pl-[8px]',
-                    isTripRowEnd
-                      ? 'rounded-r-2xl border-r-2 mr-0'
-                      : 'rounded-r-none border-r-0 -mr-[4px] sm:-mr-[8px] pr-[4px] sm:pr-[8px]',
-                    !isTripRowStart && !isTripRowEnd ? 'rounded-none' : '',
-                  ].join(' ')
-                : '';
-
               return (
                 <button
                   key={`day-${i}`}
@@ -1078,9 +1065,9 @@ export default function OutfitCalendar({
                       setSelectedDate(dayDate);
                     }
                   }}
-                  className={`relative w-full min-h-[78px] sm:min-h-[92px] lg:min-h-[98px] min-w-0 flex flex-col items-center justify-start gap-0.5 sm:gap-1 py-1.5 px-0.5 sm:p-2 transition-colors cursor-pointer ${
+                  className={`relative w-full min-h-[82px] sm:min-h-[96px] lg:min-h-[102px] min-w-0 flex flex-col items-center justify-start gap-0.5 sm:gap-1 py-2 px-0.5 sm:p-2 transition-colors cursor-pointer ${
                     dayTrip
-                      ? tripBlockClasses
+                      ? 'text-[var(--foreground)] pt-3 sm:pt-3.5'
                       : `rounded-xl sm:rounded-2xl ${
                           isToday
                             ? 'bg-[var(--brand-pink)] text-white shadow-md'
@@ -1088,8 +1075,34 @@ export default function OutfitCalendar({
                         } ${hasOutfits && !isToday ? 'border-2 border-[var(--brand-pink)]/30' : 'border border-transparent'}`
                   }`}
                 >
+                  {/* Seamless full-height continuous trip block bridging grid gaps with zero seam */}
+                  {dayTrip && (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-y-0 bg-sky-500/15 dark:bg-sky-500/22 border-y-2 border-sky-500/70 ${
+                        isTripRowStart
+                          ? 'left-0 rounded-l-2xl border-l-2'
+                          : '-left-[3px] sm:-left-[5px] border-l-0'
+                      } ${
+                        isTripRowEnd
+                          ? 'right-0 rounded-r-2xl border-r-2'
+                          : '-right-[3px] sm:-right-[5px] border-r-0'
+                      }`}
+                    />
+                  )}
+
+                  {/* Full unclipped destination pill spanning across top of unified blue block */}
+                  {dayTrip && isTripRowStart && (
+                    <span className="pointer-events-none absolute -top-2.5 left-1.5 z-30 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500 text-white shadow-xs whitespace-nowrap">
+                      <Plane className="w-2.5 h-2.5 shrink-0" />
+                      <span className="text-[10px] sm:text-[11px] font-bold leading-none">
+                        {dayTrip.destination}
+                      </span>
+                    </span>
+                  )}
+
                   <span
-                    className={`text-sm sm:text-base font-medium leading-none flex items-center justify-center ${
+                    className={`relative z-10 text-sm sm:text-base font-medium leading-none flex items-center justify-center ${
                       dayTrip && isToday
                         ? 'w-6 h-6 rounded-full bg-[var(--brand-pink)] text-white font-bold shadow-xs'
                         : isToday
@@ -1100,25 +1113,15 @@ export default function OutfitCalendar({
                     {i + 1}
                   </span>
 
-                  {/* Compact destination label inside unified full-height trip block */}
-                  {dayTrip && isTripRowStart && (
-                    <div className="inline-flex items-center gap-0.5 max-w-full px-1.5 py-0.5 rounded-full bg-sky-500 text-white z-20">
-                      <Plane className="w-2.5 h-2.5 shrink-0" />
-                      <span className="text-[9px] sm:text-[10px] font-bold truncate leading-none">
-                        {dayTrip.destination}
-                      </span>
-                    </div>
-                  )}
-
                   {/* Weather Icon + Temperature below number */}
                   {dayWeather && (
-                    <div className="flex items-center justify-center gap-0.5 sm:gap-1 leading-none mt-0.5 max-w-full">
+                    <div className="relative z-10 flex items-center justify-center gap-0.5 sm:gap-1 leading-none mt-0.5 max-w-full">
                       <WeatherIcon
                         condition={dayWeather.condition}
                         className="w-4 h-4 sm:w-5 sm:h-5 shrink-0"
-                        onPink={isToday}
+                        onPink={isToday && !dayTrip}
                       />
-                      <span className={`text-[10px] sm:text-xs font-medium tabular-nums ${isToday ? 'text-white/95' : 'text-[var(--foreground-secondary)]'}`}>
+                      <span className={`text-[10px] sm:text-xs font-medium tabular-nums ${isToday && !dayTrip ? 'text-white/95' : 'text-[var(--foreground-secondary)]'}`}>
                         {dayWeather.temp}°
                       </span>
                     </div>
@@ -1126,12 +1129,12 @@ export default function OutfitCalendar({
                   
                   {/* Outfit Indicator */}
                   {hasOutfits && (
-                    <div className="relative flex items-center justify-center mt-0.5">
-                      <div className={`rounded-full shadow-sm p-1 sm:p-1.5 z-10 ${isToday ? 'bg-white text-[var(--brand-pink)]' : 'bg-[var(--brand-pink)] text-white'}`}>
-                         <Shirt className={`w-3 h-3 sm:w-4 sm:h-4 ${isToday ? 'fill-current' : ''}`} />
+                    <div className="relative z-10 flex items-center justify-center mt-0.5">
+                      <div className={`rounded-full shadow-sm p-1 sm:p-1.5 z-10 ${isToday && !dayTrip ? 'bg-white text-[var(--brand-pink)]' : 'bg-[var(--brand-pink)] text-white'}`}>
+                         <Shirt className={`w-3 h-3 sm:w-4 sm:h-4 ${isToday && !dayTrip ? 'fill-current' : ''}`} />
                       </div>
                       {dayOutfits.length > 1 && (
-                        <div className={`absolute -top-1.5 -right-1.5 sm:-top-2 sm:-right-2 w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[9px] sm:text-[11px] font-bold z-20 shadow-sm border border-white dark:border-[#111] ${isToday ? 'bg-black text-white dark:bg-white dark:text-black' : 'bg-[var(--foreground)] text-[var(--background)]'}`}>
+                        <div className={`absolute -top-1.5 -right-1.5 sm:-top-2 sm:-right-2 w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[9px] sm:text-[11px] font-bold z-20 shadow-sm border border-white dark:border-[#111] ${isToday && !dayTrip ? 'bg-black text-white dark:bg-white dark:text-black' : 'bg-[var(--foreground)] text-[var(--background)]'}`}>
                           {dayOutfits.length}
                         </div>
                       )}

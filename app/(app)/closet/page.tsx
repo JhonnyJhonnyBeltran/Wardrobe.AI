@@ -1016,7 +1016,7 @@ export default function ClosetPage() {
             >
               {(loading || Boolean(itemsError) || (typeof navigator !== 'undefined' && !navigator.onLine)) && items.length === 0 ? (
                 <div className="flex flex-col items-center w-full">
-                  <SkeletonCloset count={viewMode === 'grid' ? 6 : 4} />
+                  <SkeletonCloset count={viewMode === 'grid' ? 10 : 5} viewMode={viewMode} />
                   {showRetrySkeleton && (
                     <div className="w-full flex justify-center py-6 animate-in fade-in zoom-in-95 duration-200">
                       <button
@@ -1211,10 +1211,20 @@ export default function ClosetPage() {
               {(outfitsLoading || (outfits.length === 0 && (outfitsError || (typeof navigator !== 'undefined' && !navigator.onLine)))) ? (
                 <div className={`px-4 ${viewMode === 'grid'
                   ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4'
-                  : 'space-y-4'
+                  : 'space-y-3'
                   }`}>
-                  {[...Array(6)].map((_, i) => (
-                    <SkeletonCard key={i} height={220} withContext />
+                  {[...Array(viewMode === 'grid' ? 10 : 5)].map((_, i) => (
+                    viewMode === 'grid' ? (
+                      <div key={i} className="w-full aspect-[4/5] rounded-[20px] kz-surface-card skeleton-wave" />
+                    ) : (
+                      <div key={i} className="flex items-center gap-4 kz-surface-card p-3 rounded-[20px]">
+                        <div className="w-16 h-16 rounded-[14px] skeleton-wave shrink-0" />
+                        <div className="flex-1 space-y-2">
+                          <div className="h-4 w-36 rounded-md skeleton-wave" />
+                          <div className="h-3 w-24 rounded-md skeleton-wave opacity-65" />
+                        </div>
+                      </div>
+                    )
                   ))}
                 </div>
               ) : (!outfits || outfits.length === 0 || (filteredContent as Outfit[]).length === 0) ? (

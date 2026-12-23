@@ -902,7 +902,7 @@ export default function PostDetailPage() {
                     <button
                         type="button"
                         onClick={handleBack}
-                        className="w-10 h-10 rounded-full bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                        className="w-10 h-10 rounded-full bg-[var(--background-secondary)] border border-[var(--border-color)] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
                         aria-label="Volver"
                     >
                         <ChevronLeft className="w-5 h-5" />
