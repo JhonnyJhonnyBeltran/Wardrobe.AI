@@ -530,21 +530,19 @@ struct KlozetTodayProvider: TimelineProvider {
             let image = snapshot.hasOutfitToday ? (liveImage ?? KlozetWidgetSnapshot.loadCachedImage()) : nil
             let now = Date()
 
-            // Schedule 30-minute entries for the next 6 hours so empty/sad widget
-            // variants alternate automatically all day even between network refreshes.
+            // Schedule 30-minute entries for the next 6 hours so both active outfit
+            // (white/dark ↔ pink) and empty/sad variants alternate automatically all day.
             var entries: [KlozetTodayEntry] = [
                 KlozetTodayEntry(date: now, snapshot: snapshot, outfitImage: image)
             ]
-            if !snapshot.hasOutfitToday {
-                let cal = Calendar.current
-                let currentMin = cal.component(.minute, from: now)
-                let minutesToNextHalfHour = currentMin < 30 ? (30 - currentMin) : (60 - currentMin)
-                if let firstBoundary = cal.date(byAdding: .minute, value: minutesToNextHalfHour, to: now) {
-                    let cleanBoundary = cal.date(bySetting: .second, value: 0, of: firstBoundary) ?? firstBoundary
-                    for offset in 0..<12 {
-                        if let entryDate = cal.date(byAdding: .minute, value: offset * 30, to: cleanBoundary) {
-                            entries.append(KlozetTodayEntry(date: entryDate, snapshot: snapshot, outfitImage: image))
-                        }
+            let cal = Calendar.current
+            let currentMin = cal.component(.minute, from: now)
+            let minutesToNextHalfHour = currentMin < 30 ? (30 - currentMin) : (60 - currentMin)
+            if let firstBoundary = cal.date(byAdding: .minute, value: minutesToNextHalfHour, to: now) {
+                let cleanBoundary = cal.date(bySetting: .second, value: 0, of: firstBoundary) ?? firstBoundary
+                for offset in 0..<12 {
+                    if let entryDate = cal.date(byAdding: .minute, value: offset * 30, to: cleanBoundary) {
+                        entries.append(KlozetTodayEntry(date: entryDate, snapshot: snapshot, outfitImage: image))
                     }
                 }
             }

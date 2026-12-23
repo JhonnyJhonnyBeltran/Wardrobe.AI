@@ -147,7 +147,7 @@ struct KlozetTodayWidgetView: View {
 
         Group {
             if snap.hasOutfitToday {
-                activeOutfitLayout
+                activeOutfitView(pinkVariant: shouldShowUrgentStreakVariant)
             } else if isLongInactiveLost {
                 if shouldShowUrgentStreakVariant {
                     sadRememberMeLayout
@@ -201,16 +201,19 @@ struct KlozetTodayWidgetView: View {
         tempSize: CGFloat,
         degreeSize: CGFloat,
         citySize: CGFloat,
-        onVibrantBackground: Bool = false
+        onVibrantBackground: Bool = false,
+        allWhite: Bool = false
     ) -> some View {
         let sym = weatherSymbolData
-        let primaryIconColor: Color = onVibrantBackground && sym.name.contains("sun")
-            ? Color(red: 1.0, green: 0.88, blue: 0.28)
-            : (onVibrantBackground && sym.name.contains("cloud") ? .white : sym.primary)
+        let primaryIconColor: Color = allWhite
+            ? .white
+            : (onVibrantBackground && sym.name.contains("sun")
+                ? Color(red: 1.0, green: 0.88, blue: 0.28)
+                : (onVibrantBackground && sym.name.contains("cloud") ? .white : sym.primary))
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 4) {
                 Group {
-                    if let secondary = sym.secondary {
+                    if !allWhite, let secondary = sym.secondary {
                         Image(systemName: sym.name)
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(primaryIconColor, onVibrantBackground ? Color(red: 1.0, green: 0.88, blue: 0.28) : secondary)
@@ -234,14 +237,14 @@ struct KlozetTodayWidgetView: View {
                         .lineLimit(1)
                         .padding(.top, 1)
                 }
-                .foregroundStyle(onVibrantBackground ? Color.white : Color.primary)
+                .foregroundStyle((onVibrantBackground || allWhite) ? Color.white : Color.primary)
                 .fixedSize(horizontal: true, vertical: false)
             }
             .fixedSize(horizontal: true, vertical: false)
 
             Text(snap.city)
                 .font(.system(size: citySize, weight: .regular, design: .rounded))
-                .foregroundStyle(onVibrantBackground ? Color.white.opacity(0.92) : Color.primary.opacity(0.82))
+                .foregroundStyle((onVibrantBackground || allWhite) ? Color.white.opacity(0.95) : Color.primary.opacity(0.82))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .padding(.leading, iconSize * 0.75)
@@ -251,17 +254,25 @@ struct KlozetTodayWidgetView: View {
 
     /// Exact PNG Flame silhouette + side-by-side plain streak number (zero "d")
     @ViewBuilder
-    private func flameWithNumberRow(flameW: CGFloat, flameH: CGFloat, numberSize: CGFloat, spacing: CGFloat) -> some View {
+    private func flameWithNumberRow(
+        flameW: CGFloat,
+        flameH: CGFloat,
+        numberSize: CGFloat,
+        spacing: CGFloat,
+        overrideColor: Color? = nil
+    ) -> some View {
         let style = streakStyle
+        let effectiveColor = overrideColor ?? style.color
+        let effectiveGlow = overrideColor == nil && style.hasGlow
         HStack(alignment: .center, spacing: spacing) {
             ZStack {
-                if style.hasGlow {
+                if effectiveGlow {
                     Image("StreakFlame")
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
                         .frame(width: flameW * 1.1, height: flameH * 1.1)
-                        .foregroundStyle(style.color.opacity(0.45))
+                        .foregroundStyle(effectiveColor.opacity(0.45))
                         .blur(radius: 5)
                 }
 
@@ -270,14 +281,14 @@ struct KlozetTodayWidgetView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: flameW, height: flameH)
-                    .foregroundStyle(style.color)
-                    .shadow(color: style.hasGlow ? style.color.opacity(0.55) : .clear, radius: style.hasGlow ? 5 : 0)
+                    .foregroundStyle(effectiveColor)
+                    .shadow(color: effectiveGlow ? effectiveColor.opacity(0.55) : .clear, radius: effectiveGlow ? 5 : 0)
             }
 
             Text("\(streakDays)")
                 .font(.system(size: numberSize, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(style.color)
+                .foregroundStyle(effectiveColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
@@ -368,16 +379,17 @@ struct KlozetTodayWidgetView: View {
         }
     }
 
-    // MARK: - 2. ACTIVE STATE (Outfit assigned today — matches Mockup 2)
-    private var activeOutfitLayout: some View {
+    // MARK: - 2. ACTIVE STATE (Outfit assigned today — rotates between classic white/dark and Klozet Pink + all-white)
+    @ViewBuilder
+    private func activeOutfitView(pinkVariant: Bool) -> some View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
             let resolvedImage: UIImage? = entry.outfitImage ?? KlozetWidgetSnapshot.loadCachedImage()
-            let mascotAssetName = colorScheme == .dark ? "KloeMascotWhite" : "KloeMascotBlack"
+            let mascotAssetName = (pinkVariant || colorScheme == .dark) ? "KloeMascotWhite" : "KloeMascotBlack"
 
             ZStack(alignment: .topLeading) {
-                // Bottom-left giant peeking Monochrome K mascot (Black in light mode, White in dark mode)
+                // Bottom-left giant peeking K mascot (White on pink/dark, Black on light)
                 Image(mascotAssetName)
                     .resizable()
                     .scaledToFit()
@@ -386,15 +398,22 @@ struct KlozetTodayWidgetView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .offset(x: -w * 0.08, y: h * 0.21)
 
-                // Left column: Top-left Weather + City, then Colored Flame + Streak Number
+                // Left column: Top-left Weather + City, then Flame + Streak Number
                 VStack(alignment: .leading, spacing: 5) {
-                    weatherHeaderBlock(iconSize: 17, tempSize: 22, degreeSize: 15, citySize: 10.5)
+                    weatherHeaderBlock(
+                        iconSize: 17,
+                        tempSize: 22,
+                        degreeSize: 15,
+                        citySize: 10.5,
+                        allWhite: pinkVariant
+                    )
 
                     flameWithNumberRow(
                         flameW: 25,
                         flameH: 30,
                         numberSize: 26,
-                        spacing: 3
+                        spacing: 3,
+                        overrideColor: pinkVariant ? .white : nil
                     )
                     .padding(.leading, 4)
 
@@ -413,7 +432,7 @@ struct KlozetTodayWidgetView: View {
                     } else {
                         Image(systemName: "tshirt.fill")
                             .font(.system(size: 32))
-                            .foregroundStyle(klozetPink)
+                            .foregroundStyle(pinkVariant ? Color.white : klozetPink)
                     }
                 }
                 .frame(width: w * 0.42, height: h - 26, alignment: .center)
@@ -423,7 +442,7 @@ struct KlozetTodayWidgetView: View {
             .frame(width: w, height: h)
             .clipped()
         }
-        .widgetBackground(Color(.systemBackground))
+        .widgetBackground(pinkVariant ? klozetPink : Color(.systemBackground))
     }
 
     // MARK: - 3. URGENT STREAK STATE ("No rompas la racha" red-orange gradient + sweating black Kloe)
