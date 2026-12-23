@@ -1053,6 +1053,19 @@ export default function OutfitCalendar({
               const isTripRowStart = Boolean(dayTrip && (isTripStart || colIdx === 0));
               const isTripRowEnd = Boolean(dayTrip && (isTripEnd || colIdx === 6));
               
+              const tripBlockClasses = dayTrip
+                ? [
+                    'bg-sky-500/14 dark:bg-sky-500/20 border-y-2 border-sky-500/65 text-[var(--foreground)]',
+                    isTripRowStart
+                      ? 'rounded-l-2xl border-l-2 ml-0'
+                      : 'rounded-l-none border-l-0 -ml-[4px] sm:-ml-[8px] pl-[4px] sm:pl-[8px]',
+                    isTripRowEnd
+                      ? 'rounded-r-2xl border-r-2 mr-0'
+                      : 'rounded-r-none border-r-0 -mr-[4px] sm:-mr-[8px] pr-[4px] sm:pr-[8px]',
+                    !isTripRowStart && !isTripRowEnd ? 'rounded-none' : '',
+                  ].join(' ')
+                : '';
+
               return (
                 <button
                   key={`day-${i}`}
@@ -1065,31 +1078,35 @@ export default function OutfitCalendar({
                       setSelectedDate(dayDate);
                     }
                   }}
-                  className={`relative w-full min-h-[72px] sm:min-h-[88px] lg:min-h-[94px] min-w-0 rounded-xl sm:rounded-2xl flex flex-col items-center justify-start gap-0.5 sm:gap-1 py-1.5 px-0.5 sm:p-2 transition-colors cursor-pointer ${
-                    isToday 
-                      ? 'bg-[var(--brand-pink)] text-white shadow-md' 
-                      : 'hover:bg-[var(--background-secondary)] text-[var(--foreground)]'
-                  } ${hasOutfits && !isToday ? 'border-2 border-[var(--brand-pink)]/30' : 'border border-transparent'}`}
+                  className={`relative w-full min-h-[78px] sm:min-h-[92px] lg:min-h-[98px] min-w-0 flex flex-col items-center justify-start gap-0.5 sm:gap-1 py-1.5 px-0.5 sm:p-2 transition-colors cursor-pointer ${
+                    dayTrip
+                      ? tripBlockClasses
+                      : `rounded-xl sm:rounded-2xl ${
+                          isToday
+                            ? 'bg-[var(--brand-pink)] text-white shadow-md'
+                            : 'hover:bg-[var(--background-secondary)] text-[var(--foreground)]'
+                        } ${hasOutfits && !isToday ? 'border-2 border-[var(--brand-pink)]/30' : 'border border-transparent'}`
+                  }`}
                 >
-                  <span className={`text-sm sm:text-base font-medium leading-none ${isToday ? 'font-bold' : ''}`}>
+                  <span
+                    className={`text-sm sm:text-base font-medium leading-none flex items-center justify-center ${
+                      dayTrip && isToday
+                        ? 'w-6 h-6 rounded-full bg-[var(--brand-pink)] text-white font-bold shadow-xs'
+                        : isToday
+                          ? 'font-bold'
+                          : ''
+                    }`}
+                  >
                     {i + 1}
                   </span>
 
-                  {/* Continuous Google Calendar-style blue trip pill */}
-                  {dayTrip && (
-                    <div
-                      className={`w-[calc(100%+6px)] sm:w-[calc(100%+12px)] h-4 sm:h-5 bg-sky-500 text-white flex items-center gap-1 px-1.5 z-20 shadow-xs ${
-                        isTripRowStart ? 'rounded-l-full' : ''
-                      } ${isTripRowEnd ? 'rounded-r-full' : ''}`}
-                    >
-                      {isTripRowStart && (
-                        <>
-                          <Plane className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
-                          <span className="text-[9px] sm:text-[10px] font-bold truncate leading-none">
-                            {dayTrip.destination}
-                          </span>
-                        </>
-                      )}
+                  {/* Compact destination label inside unified full-height trip block */}
+                  {dayTrip && isTripRowStart && (
+                    <div className="inline-flex items-center gap-0.5 max-w-full px-1.5 py-0.5 rounded-full bg-sky-500 text-white z-20">
+                      <Plane className="w-2.5 h-2.5 shrink-0" />
+                      <span className="text-[9px] sm:text-[10px] font-bold truncate leading-none">
+                        {dayTrip.destination}
+                      </span>
                     </div>
                   )}
 
@@ -1636,9 +1653,54 @@ export default function OutfitCalendar({
       }}
       onDeleteTrip={async (tripId) => {
         if (!user?.id) return;
+        const targetTrip = userTrips.find((t) => t.id === tripId);
+        const tripDatesToClear = targetTrip ? getTripDates(targetTrip) : [];
+
         const nextTrips = userTrips.filter((t) => t.id !== tripId);
         setUserTrips(nextTrips);
         await saveUserTrips(user.id, nextTrips);
+        syncOfflineVaultSection('trips', nextTrips);
+
+        // Also remove scheduled outfits on the cancelled trip's dates so no orphaned trip outfits remain
+        if (tripDatesToClear.length > 0) {
+          try {
+            await (supabase as any)
+              .from('calendar_outfits')
+              .delete()
+              .eq('user_id', user.id)
+              .in('date', tripDatesToClear);
+          } catch (err) {
+            console.warn('[OutfitCalendar] Error clearing cancelled trip outfits:', err);
+          }
+
+          setCalendarData((prev) => {
+            const updated = { ...prev };
+            for (const d of tripDatesToClear) {
+              delete updated[d];
+            }
+            try {
+              const monthCacheKey = `klozet_calendar_month_${user.id}_${currentDate.getFullYear()}_${currentDate.getMonth()}`;
+              localStorage.setItem(monthCacheKey, JSON.stringify(updated));
+            } catch {}
+            return updated;
+          });
+
+          const todayKeyNow = formatDateToSQL(new Date());
+          if (tripDatesToClear.includes(todayKeyNow)) {
+            syncNativeWidget({
+              userId: user.id,
+              hasOutfit: false,
+              outfitId: null,
+              outfitName: null,
+              outfitImageUrl: null,
+              outfitItems: null,
+              streakActiveToday: false,
+              date: todayKeyNow,
+            });
+            window.dispatchEvent(new CustomEvent('klozet:streak_updated', { detail: { addedToday: false } }));
+          }
+        }
+
         setTripModalMode(null);
         setActiveTripModal(null);
       }}

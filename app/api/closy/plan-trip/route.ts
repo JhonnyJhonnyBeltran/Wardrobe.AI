@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getGeminiApiKey } from '@/lib/ai/geminiClient';
 import { checkIpRateLimit } from '@/lib/closy/rateLimiter';
+import { resolveWeatherByCityName } from '@/lib/weather/forecast';
 
 export const maxDuration = 60;
 
@@ -80,31 +81,75 @@ export async function POST(req: NextRequest) {
       .map((w: any) => `- id:"${w.id}" | ${w.category} | ${w.name || 'Prenda'} | ${w.color || ''} | ${w.season || ''}`)
       .join('\n');
 
+    // 1. ALWAYS fetch real destination forecast FIRST so outfits strictly match destination temperature & weather
+    const dayWeatherMap: Record<string, { temp: number; condition: string }> = {};
+    let resolvedWeatherLines: string[] = [];
+    try {
+      const forecast = await resolveWeatherByCityName(destination);
+      if (forecast?.days) {
+        for (const d of dates) {
+          const entry = forecast.days[d];
+          if (entry && typeof entry.temp === 'number') {
+            dayWeatherMap[d] = { temp: entry.temp, condition: entry.condition || 'cloudy' };
+            resolvedWeatherLines.push(`${d}: ${entry.temp}°C (${entry.condition})`);
+          }
+        }
+        // If trip dates are beyond 16-day forecast window, use average known temp of destination as seasonal reference
+        if (resolvedWeatherLines.length === 0) {
+          const vals = Object.values(forecast.days).filter((v: any) => typeof v?.temp === 'number');
+          if (vals.length > 0) {
+            const avgTemp = Math.round(vals.reduce((acc: number, v: any) => acc + v.temp, 0) / vals.length);
+            resolvedWeatherLines.push(`Temperatura típica actual en ${destination}: ~${avgTemp}°C`);
+            for (const d of dates) {
+              dayWeatherMap[d] = { temp: avgTemp, condition: 'cloudy' };
+            }
+          }
+        }
+      }
+    } catch (wErr) {
+      console.warn('[PlanTrip] Could not fetch destination forecast:', wErr);
+    }
+
+    const effectiveWeatherSummary =
+      resolvedWeatherLines.length > 0
+        ? resolvedWeatherLines.join(' | ')
+        : weatherSummary;
+
+    const minTripTemp = Object.values(dayWeatherMap).reduce(
+      (min, w) => Math.min(min, w.temp),
+      Infinity
+    );
+    const hasColdDays = Number.isFinite(minTripTemp) && minTripTemp <= 15;
+
     const apiKey = getGeminiApiKey();
     let plannedDays: PlannedDayOutfit[] = [];
 
     if (apiKey) {
-      const prompt = `Eres Kloe, estilista personal de Klozet. Crea 1 outfit 100% COMPLETO y ponible para CADA día de un viaje a "${destination}".
+      const prompt = `Eres Kloe, estilista personal de Klozet. Crea 1 outfit 100% COMPLETO, COHERENTE CON EL CLIMA y ponible para CADA día de un viaje a "${destination}".
 Fechas del viaje: ${dates.join(', ')}.
-${weatherSummary ? `Clima previsto: ${weatherSummary}.` : ''}
+CLIMA REAL DEL DESTINO (PRIORIDAD #1 PARA HACER LA MALETA): ${effectiveWeatherSummary || 'Templado'}.
 Regla de maleta: ${
         reusePieces
           ? 'SÍ REUTILIZAR PRENDAS (maleta cápsula inteligente): reutiliza SIEMPRE el calzado (1-2 pares máximo) y capas clave (abrigos/chaquetas/pantalones) cambiando las partes de arriba para una maleta ligera.'
-          : 'REUTILIZA SOBRE TODO EL CALZADO (1-2 pares) para que la maleta sea práctica, variando las demás prendas siempre que el armario tenga suficientes piezas.'
+          : 'REUTILIZA SOBRE TODO EL CALZADO (1-2 pares) y abrigos/chaquetas para que la maleta sea práctica, variando las demás prendas siempre que el armario tenga suficientes piezas.'
       }
 
 Armario real del usuario (USA ÚNICAMENTE ESTOS IDs EXACTOS):
 ${catalogStr}
 
-REGLAS INVIOLABLES DE OUTFIT COMPLETO:
+REGLAS INVIOLABLES DE CLIMA Y OUTFIT COMPLETO:
+- PRIORIDAD #1 TEMPERATURA:
+  * Si un día hace <= 14°C (FRÍO, ej. 5–12°C): OBLIGATORIO incluir capa de abrigo (sudadera/hoodie/jersey/sweater Y/O abrigo/chaqueta/outerwear/jacket si existen en el armario) ADEMÁS de camiseta/base + pantalón largo + calzado cerrado. PROHIBIDO mandar solo camiseta y pantalón con frío.
+  * Si un día hace 15–20°C (FRESCO): incluye prenda base + sobrecamisa/chaqueta/sudadera ligera si hay en el armario.
+  * Si hay lluvia ("rain"/"storm"): prioriza calzado cerrado y chaqueta/abrigo.
 - Cada outfit DEBE incluir: parte superior base (camiseta/camisa/top/body/jersey/sudadera) + parte inferior (pantalón/vaqueros/shorts/falda) + calzado, O BIEN vestido/mono + calzado.
 - PROHIBIDO poner un abrigo/chaqueta ("jacket"/"outerwear") SIN una prenda superior base debajo (camiseta/top/body/camisa/jersey).
-- Para mujer se puede usar falda o pantalón + top/body + capa superior opcional + calzado, o vestido + calzado.
+- Para mujer se puede usar falda o pantalón + top/body + capa superior según temperatura + calzado, o vestido + abrigo/chaqueta + calzado.
 - Pon nombres cortos y naturales en español (ej: "Paseo por ${destination}", "Tarde en ${destination}", "Cena en ${destination}").
 - Devuelve SOLO un JSON válido con esta estructura exacta:
 {
   "days": [
-    { "date": "YYYY-MM-DD", "name": "Nombre del look", "itemIds": ["id1", "id2", "id3"] }
+    { "date": "YYYY-MM-DD", "name": "Nombre del look", "itemIds": ["id1", "id2", "id3", "id4"] }
   ]
 }`;
 
@@ -160,18 +205,52 @@ REGLAS INVIOLABLES DE OUTFIT COMPLETO:
       }
     }
 
-    // Deterministic fallback if AI returned fewer days than requested
+    // Deterministic fallback & cold-weather layering guard
     const byId = new Map(wardrobe.map((w: any) => [w.id, w]));
+    const isWarmLayer = (w: any) => {
+      const txt = `${w?.category || ''} ${w?.name || ''}`.toLowerCase();
+      return (
+        ['outerwear', 'jacket', 'sweater', 'hoodie'].includes((w?.category || '').toLowerCase()) ||
+        /sudadera|hoodie|jersey|sweater|abrigo|chaqueta|cazadora|coat|jacket|parka|plumifero|trench|cardigan|blazer/.test(txt)
+      );
+    };
+    const warmLayers = wardrobe.filter(isWarmLayer);
     const tops = wardrobe.filter((w: any) => ['top', 'shirt', 'sweater', 'hoodie'].includes(w.category));
     const bottoms = wardrobe.filter((w: any) => ['bottom', 'shorts', 'skirt'].includes(w.category));
+    const longBottoms = wardrobe.filter((w: any) => w.category === 'bottom');
     const shoes = wardrobe.filter((w: any) => w.category === 'shoes');
+
+    // Enforce warm layer on any cold day (<= 14°C) even if AI forgot one
+    if (warmLayers.length > 0) {
+      for (let i = 0; i < plannedDays.length; i++) {
+        const dp = plannedDays[i];
+        const dayTemp = dayWeatherMap[dp.date]?.temp;
+        const isColdDay = typeof dayTemp === 'number' ? dayTemp <= 14 : hasColdDays;
+        if (isColdDay) {
+          const alreadyHasWarm = dp.itemIds.some((id) => isWarmLayer(byId.get(id)));
+          if (!alreadyHasWarm) {
+            const warmPick = warmLayers[(reusePieces ? 0 : i) % warmLayers.length];
+            if (warmPick && !dp.itemIds.includes(warmPick.id)) {
+              dp.itemIds.push(warmPick.id);
+            }
+          }
+        }
+      }
+    }
 
     for (let idx = 0; idx < dates.length; idx++) {
       const dateStr = dates[idx];
       if (!plannedDays.some((p) => p.date === dateStr)) {
         const picked: string[] = [];
+        const dayTemp = dayWeatherMap[dateStr]?.temp;
+        const isColdDay = typeof dayTemp === 'number' ? dayTemp <= 14 : hasColdDays;
         if (tops.length > 0) picked.push(tops[idx % tops.length].id);
-        if (bottoms.length > 0) picked.push(bottoms[(reusePieces ? 0 : idx) % bottoms.length].id);
+        if (isColdDay && warmLayers.length > 0) {
+          const warmPick = warmLayers[(reusePieces ? 0 : idx) % warmLayers.length];
+          if (warmPick && !picked.includes(warmPick.id)) picked.push(warmPick.id);
+        }
+        const preferredBottoms = isColdDay && longBottoms.length > 0 ? longBottoms : bottoms;
+        if (preferredBottoms.length > 0) picked.push(preferredBottoms[(reusePieces ? 0 : idx) % preferredBottoms.length].id);
         if (shoes.length > 0) picked.push(shoes[(reusePieces ? 0 : idx) % shoes.length].id);
         if (picked.length < 2) {
           for (const w of wardrobe) {

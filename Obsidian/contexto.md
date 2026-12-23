@@ -4942,3 +4942,8 @@ Para no ensuciar ni comitear artefactos pesados de vídeo dentro del repositorio
 - **Onboarding (`/onboarding/preferences`):** Eliminado número al lado de la barra de progreso y separadores entre bloques; añadido paso de ubicación GPS y paso final con logo grande de Kloe y saludo adaptado por género ("¡Estás listo!" / "¡Estás lista!" / "¡Todo listo!").
 - **Auditoría Global de Botones:** Eliminados todos los bordes exteriores rosas al pulsar en `app/globals.css`, `components/Button.tsx`, `components/Feed/PostCard.tsx`, `components/ClothingItem.tsx` y `components/CookiesBanner.tsx`.
 - **Widget iOS (`KlozetTodayWidget.swift`):** Incrementado en ~15% el tamaño del outfit compuesto en el estado activo (`w * 0.53`, `h - 4`, `trailing: 2`).
+
+
+## Regla Obligatoria de Preservación Estricta
+- **Lo que ya funciona NO se toca ni se rompe al editar otras funcionalidades, salvo que el usuario lo pida explícitamente.**
+- Toda modificación debe limitarse estrictamente al alcance solicitado (edición quirúrgica) para evitar regresiones en flujos, componentes o estilos ya validados.
