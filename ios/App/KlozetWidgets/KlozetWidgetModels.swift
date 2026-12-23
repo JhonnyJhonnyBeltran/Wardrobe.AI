@@ -530,20 +530,19 @@ struct KlozetTodayProvider: TimelineProvider {
             let image = snapshot.hasOutfitToday ? (liveImage ?? KlozetWidgetSnapshot.loadCachedImage()) : nil
             let now = Date()
 
-            // Schedule hourly entries for the next 6 hours so "Recupera tu racha" and
-            // "No rompas la racha" alternate automatically all day even between network refreshes.
+            // Schedule 30-minute entries for the next 6 hours so empty/sad widget
+            // variants alternate automatically all day even between network refreshes.
             var entries: [KlozetTodayEntry] = [
                 KlozetTodayEntry(date: now, snapshot: snapshot, outfitImage: image)
             ]
             if !snapshot.hasOutfitToday {
                 let cal = Calendar.current
-                if let nextHourStart = cal.nextDate(
-                    after: now,
-                    matching: DateComponents(minute: 0, second: 0),
-                    matchingPolicy: .nextTime
-                ) {
-                    for offset in 0..<6 {
-                        if let entryDate = cal.date(byAdding: .hour, value: offset, to: nextHourStart) {
+                let currentMin = cal.component(.minute, from: now)
+                let minutesToNextHalfHour = currentMin < 30 ? (30 - currentMin) : (60 - currentMin)
+                if let firstBoundary = cal.date(byAdding: .minute, value: minutesToNextHalfHour, to: now) {
+                    let cleanBoundary = cal.date(bySetting: .second, value: 0, of: firstBoundary) ?? firstBoundary
+                    for offset in 0..<12 {
+                        if let entryDate = cal.date(byAdding: .minute, value: offset * 30, to: cleanBoundary) {
                             entries.append(KlozetTodayEntry(date: entryDate, snapshot: snapshot, outfitImage: image))
                         }
                     }

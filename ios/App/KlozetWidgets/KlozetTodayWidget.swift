@@ -96,11 +96,12 @@ struct KlozetTodayWidgetView: View {
         }
     }
 
-    /// Alternates continuously throughout the day (every hour) between
+    /// Alternates continuously throughout the day (every 30 minutes) between
     /// the two active empty/sad widget variants.
     private var shouldShowUrgentStreakVariant: Bool {
-        let hour = Calendar.current.component(.hour, from: entry.date)
-        return hour % 2 == 1
+        let comps = Calendar.current.dateComponents([.hour, .minute], from: entry.date)
+        let slot = (comps.hour ?? 0) * 2 + ((comps.minute ?? 0) / 30)
+        return slot % 2 == 1
     }
 
     /// 6-tier progressive streak colors matching the web app 1:1:
