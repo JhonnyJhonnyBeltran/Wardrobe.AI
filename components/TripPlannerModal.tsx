@@ -126,7 +126,6 @@ export default function TripPlannerModal({
 
       await onSaveTrip(newTrip);
       haptics.success();
-      toast.success(`Viaje a ${resolvedCity} guardado`);
     } catch {
       haptics.error();
       toast.error('No se pudo guardar el viaje.');
@@ -158,11 +157,6 @@ export default function TripPlannerModal({
       await onTripOutfitsGenerated();
       setShowKloeQuestion(false);
       haptics.success();
-      toast.success(
-        reusePieces
-          ? `Kloe ha preparado tu maleta cápsula para ${trip.destination}`
-          : `Kloe ha creado ${data.createdCount || dates.length} looks para ${trip.destination}`
-      );
     } catch (err: any) {
       haptics.error();
       toast.error(err?.message || 'Error al generar looks del viaje.');

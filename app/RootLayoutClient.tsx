@@ -60,15 +60,16 @@ function ThemedToaster() {
   const { isDark } = useTheme();
   return (
     <Toaster 
-      position="bottom-center" 
+      position="top-center" 
       theme={isDark ? 'dark' : 'light'} 
-      expand={false} 
+      expand={false}
+      duration={2400}
       toastOptions={{
         style: {
           background: isDark ? '#18181c' : '#ffffff',
           color: isDark ? '#ffffff' : '#09090b',
           border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(0,0,0,0.08)',
-          marginBottom: 'max(1rem, env(safe-area-inset-bottom, 12px))',
+          marginTop: 'max(0.75rem, env(safe-area-inset-top, 12px))',
         },
         className: 'font-sans font-medium shadow-xl rounded-full text-xs py-2.5 px-4',
       }}

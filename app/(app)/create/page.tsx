@@ -215,7 +215,6 @@ function CreateOutfitContent() {
             if (!isPro) {
                 setScheduledDate('');
                 openPremiumModal('yearly');
-                toast.info('Programar looks en el calendario es exclusivo de Klozet Pro');
             } else {
                 setScheduledDate(decodeURIComponent(scheduledDateParam));
             }
@@ -1122,7 +1121,6 @@ function CreateOutfitContent() {
                                     <div 
                                         onClick={() => {
                                             openPremiumModal('yearly');
-                                            toast.info('Programar looks en el calendario es exclusivo de Klozet Pro');
                                         }}
                                         className="bg-zinc-100/90 dark:bg-zinc-800/40 rounded-2xl p-4 border border-dashed border-zinc-300 dark:border-zinc-700 space-y-3 cursor-pointer hover:border-[var(--brand-pink)]/50 transition-all group"
                                     >
@@ -1474,7 +1472,6 @@ function CreateOutfitContent() {
                             <div 
                                 onClick={() => {
                                     openPremiumModal('yearly');
-                                    toast.info('Programar looks en el calendario es exclusivo de Klozet Pro');
                                 }}
                                 className="bg-zinc-100/90 dark:bg-zinc-800/40 rounded-2xl p-4 border border-dashed border-zinc-300 dark:border-zinc-700 space-y-3 cursor-pointer hover:border-[var(--brand-pink)]/50 transition-all group shrink-0"
                             >

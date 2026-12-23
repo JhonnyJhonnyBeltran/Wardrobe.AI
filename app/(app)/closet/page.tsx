@@ -757,7 +757,6 @@ export default function ClosetPage() {
       const { error } = await supabase.from('outfits').delete().eq('id', id);
       if (error) throw error;
       setOutfits(prev => prev.filter(o => o.id !== id));
-      toast.success('El outfit se ha eliminado de tu armario.');
     } catch (err) {
       console.error('Error deleting outfit:', err);
       toast.error('Error al eliminar el outfit');

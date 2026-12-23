@@ -547,7 +547,6 @@ export default function KloePage() {
     if (!isPremium()) {
       if (chatImageInputRef.current) chatImageInputRef.current.value = '';
       setShowProModal(true);
-      toast.info('Subir fotos para que Kloe te asesore es exclusivo de Klozet Pro');
       return;
     }
     const file = e.target.files?.[0];
@@ -805,7 +804,6 @@ export default function KloePage() {
     haptics.selection();
     if (!isPremium()) {
       setShowProModal(true);
-      toast.info('Pasarle prendas de tu armario a Kloe es exclusivo de Klozet Pro');
       return;
     }
     setShowWardrobeDrawer(true);
@@ -816,7 +814,6 @@ export default function KloePage() {
     haptics.selection();
     if (!isPremium()) {
       setShowProModal(true);
-      toast.info('Pasarle posts guardados a Kloe es exclusivo de Klozet Pro');
       return;
     }
     setShowSavedDrawer(true);
@@ -933,7 +930,6 @@ export default function KloePage() {
         setMessages([INITIAL_MESSAGE]);
       }
     }
-    toast.info('Conversación eliminada');
   };
 
   // Send message handler
@@ -953,7 +949,6 @@ export default function KloePage() {
       setAttachedPost(null);
       setAttachedImage(null);
       setShowProModal(true);
-      toast.info('Pasarle prendas, posts o fotos a Kloe es exclusivo de Klozet Pro');
       return;
     }
 
@@ -1056,7 +1051,6 @@ export default function KloePage() {
         if (res.status === 403 && data?.requiresPremium) {
           setMessages(prev => prev.filter(m => m.id !== userMsg.id));
           setShowProModal(true);
-          toast.info(data.error || 'Exclusivo de Klozet Pro');
           return;
         }
         if (data.isModerationViolation) {
@@ -1235,7 +1229,6 @@ export default function KloePage() {
     if (!user?.id || addingTripMsgId) return;
     if (!isPremium()) {
       setShowProModal(true);
-      toast.info('Añadir viajes y outfits al calendario es exclusivo de Klozet Pro');
       return;
     }
 
@@ -1324,7 +1317,6 @@ export default function KloePage() {
       });
       window.dispatchEvent(new CustomEvent('klozet:streak_updated', { detail: { addedToday: false } }));
       haptics.success();
-      toast.success(`¡Viaje a ${resolvedDest} y outfits añadidos al calendario!`);
     } catch (err: any) {
       console.error('[Kloe] Add trip plan error:', err);
       toast.error('No se pudo añadir el viaje al calendario.');
@@ -1976,7 +1968,6 @@ export default function KloePage() {
                   if (!isPremium()) {
                     haptics.selection();
                     setShowProModal(true);
-                    toast.info('Subir fotos para que Kloe te asesore es exclusivo de Klozet Pro');
                     return;
                   }
                   setShowKloeCamera(true);
