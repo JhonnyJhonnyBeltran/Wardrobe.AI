@@ -11,49 +11,57 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.85,
   }));
 
+  const latestArticleDate = ARTICLES_DATA.reduce((latest, article) => {
+    const d = new Date(article.publishedAt);
+    return d > latest ? d : latest;
+  }, new Date('2026-10-01'));
+
+  const siteLastMod = new Date('2026-12-25');
+  const legalLastMod = new Date('2026-10-01');
+
   // Solo incluir rutas públicas con contenido editorial e institucional real (sin login ni herramientas privadas)
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: `${baseUrl}`,
-      lastModified: new Date(),
-      changeFrequency: 'daily',
+      lastModified: siteLastMod,
+      changeFrequency: 'weekly',
       priority: 1.0,
     },
     {
       url: `${baseUrl}/trends`,
-      lastModified: new Date(),
-      changeFrequency: 'daily',
+      lastModified: latestArticleDate,
+      changeFrequency: 'weekly',
       priority: 0.95,
     },
     {
       url: `${baseUrl}/about`,
-      lastModified: new Date(),
+      lastModified: siteLastMod,
       changeFrequency: 'monthly',
       priority: 0.75,
     },
     {
       url: `${baseUrl}/contact`,
-      lastModified: new Date(),
+      lastModified: siteLastMod,
       changeFrequency: 'monthly',
       priority: 0.75,
     },
     {
       url: `${baseUrl}/terms`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.5,
+      lastModified: legalLastMod,
+      changeFrequency: 'yearly',
+      priority: 0.4,
     },
     {
       url: `${baseUrl}/privacy`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.5,
+      lastModified: legalLastMod,
+      changeFrequency: 'yearly',
+      priority: 0.4,
     },
     {
       url: `${baseUrl}/cookies`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.4,
+      lastModified: legalLastMod,
+      changeFrequency: 'yearly',
+      priority: 0.3,
     },
   ];
 

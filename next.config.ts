@@ -49,6 +49,12 @@ const nextConfig: NextConfig = {
 
   redirects: async () => [
     {
+      source: '/:path*',
+      has: [{ type: 'host', value: 'www.klozet.es' }],
+      destination: 'https://klozet.es/:path*',
+      permanent: true,
+    },
+    {
       source: '/contacto',
       destination: '/contact',
       permanent: true,
@@ -60,6 +66,15 @@ const nextConfig: NextConfig = {
   // ============================================================================
 
   headers: async () => [
+    {
+      source: '/(llms\\.txt|llms-full\\.txt)',
+      headers: [
+        {
+          key: 'Cache-Control',
+          value: 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800',
+        },
+      ],
+    },
     {
       source: '/:path*.(png|jpg|jpeg|gif|webp|svg|ico)',
       headers: [

@@ -8,7 +8,7 @@ import PublicHeader from '@/components/public/PublicHeader';
 import PublicFooter from '@/components/public/PublicFooter';
 
 export const metadata: Metadata = {
-  title: 'Guías de Estilo, Armario Cápsula y Tendencias | Klozet',
+  title: 'Guías de Estilo, Armario Cápsula y Tendencias',
   description: 'Guías prácticas sobre cómo organizar tu armario, combinar colores, cuidar tus prendas y vestir mejor cada mañana con la ropa que ya tienes.',
   keywords: [
     'armario capsula',
@@ -27,16 +27,60 @@ export const metadata: Metadata = {
     description: 'Guías prácticas para combinar mejor tu ropa real, ahorrar tiempo cada mañana y construir un armario que uses al 100%.',
     url: 'https://klozet.es/trends',
     type: 'website',
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Guías de Estilo y Tendencias — Klozet' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Guías de Estilo y Organización de Armario | Klozet',
+    description: 'Guías prácticas para combinar mejor tu ropa real y construir un armario que uses al 100%.',
+    images: ['/og-image.png'],
   },
 };
 
 export default function TrendsPage() {
+  const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://klozet.es';
   const featuredArticle = ARTICLES_DATA[0];
   const secondaryFeatured = ARTICLES_DATA.slice(1, 3);
   const remainingArticles = ARTICLES_DATA.slice(3);
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': `${siteUrl}/trends`,
+        url: `${siteUrl}/trends`,
+        name: 'Guías de Estilo, Armario Cápsula y Tendencias — Klozet',
+        description: 'Guías prácticas sobre cómo organizar tu armario, combinar colores, cuidar tus prendas y vestir mejor cada mañana.',
+        inLanguage: 'es-ES',
+        isPartOf: { '@id': `${siteUrl}/#website` },
+        mainEntity: {
+          '@type': 'ItemList',
+          numberOfItems: ARTICLES_DATA.length,
+          itemListElement: ARTICLES_DATA.map((a, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            url: `${siteUrl}/trends/${a.slug}`,
+            name: a.title,
+          })),
+        },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Inicio', item: siteUrl },
+          { '@type': 'ListItem', position: 2, name: 'Guías y Tendencias', item: `${siteUrl}/trends` },
+        ],
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-white dark:bg-[#111113] text-zinc-950 dark:text-zinc-50 antialiased selection:bg-[var(--brand-pink,#FF66C4)] selection:text-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <PublicHeader />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
@@ -156,7 +200,8 @@ export default function TrendsPage() {
                   </p>
                 </div>
                 <Link
-                  href="/closet/kloe"
+                  href="/auth"
+                  rel="nofollow"
                   className="shrink-0 px-4 py-2.5 rounded-full bg-[var(--brand-pink,#FF66C4)] text-white text-xs font-semibold hover:opacity-95 transition-all active:scale-95"
                 >
                   Hablar con Kloe
@@ -249,7 +294,8 @@ export default function TrendsPage() {
 
           <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
             <Link
-              href="/closet/kloe"
+              href="/auth"
+              rel="nofollow"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[var(--brand-pink,#FF66C4)] text-white text-xs sm:text-sm font-semibold shadow-sm hover:opacity-95 transition-all active:scale-95"
             >
               <MessageCircle className="w-4 h-4" />

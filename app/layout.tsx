@@ -63,9 +63,6 @@ export const metadata: Metadata = {
     address: false,
     telephone: false
   },
-  alternates: {
-    canonical: "/"
-  },
   openGraph: {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
@@ -73,10 +70,10 @@ export const metadata: Metadata = {
     siteName: "Klozet — Red Social de Moda",
     images: [
       {
-        url: "/klozet-logo-dark.png",
+        url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "Klozet - La Red Social de Moda, Inspo Outfits y Armario Virtual con IA"
+        alt: "Klozet - Tu armario digital con estilista IA"
       }
     ],
     locale: "es_ES",
@@ -86,7 +83,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: ["/klozet-logo-dark.png"],
+    images: ["/og-image.png"],
     creator: "@klozet_ai"
   },
   robots: {
@@ -125,8 +122,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  maximumScale: 5,
+  userScalable: true,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
@@ -139,43 +136,35 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Rich JSON-LD Structured Data Schema for Google Knowledge Graph & Top Rankings
+  // Clean, policy-compliant JSON-LD Structured Data (Organization, WebSite, SoftwareApplication)
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "WebApplication",
+        "@type": "SoftwareApplication",
         "@id": `${SITE_URL}/#app`,
-        "name": "Klozet — Red Social de Moda",
-        "alternateName": ["Klozet", "Klozet App", "Klozet Fashion Community", "Klozet Red Social", "Klozet AI"],
+        "name": "Klozet",
+        "alternateName": ["Klozet App", "Klozet — Armario Virtual con IA", "Klozet Red Social"],
         "url": SITE_URL,
-        "applicationCategory": "SocialNetworkingApplication",
-        "operatingSystem": "All",
-        "browserRequirements": "Requires JavaScript. Requires HTML5.",
+        "applicationCategory": "LifestyleApplication",
+        "operatingSystem": "iOS, Web",
         "description": SITE_DESCRIPTION,
-        "image": `${SITE_URL}/klozet-logo-dark.png`,
-        "screenshot": `${SITE_URL}/klozet-logo-dark.png`,
-        "inLanguage": "es-ES",
+        "image": `${SITE_URL}/og-image.png`,
+        "screenshot": `${SITE_URL}/og-image.png`,
+        "inLanguage": ["es", "en", "fr", "de", "it", "pt"],
         "offers": {
           "@type": "Offer",
           "price": "0",
-          "priceCurrency": "EUR",
-          "category": "FreeTier"
+          "priceCurrency": "EUR"
         },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": "4.9",
-          "reviewCount": "1250",
-          "bestRating": "5",
-          "worstRating": "1"
+        "publisher": {
+          "@id": `${SITE_URL}/#organization`
         },
         "featureList": [
-          "Red social para compartir outfits y descubrir inspiración de moda",
-          "Feed y buscador estilo Pinterest con filtros por estilo y género",
-          "Armario virtual inteligente con eliminación automática de fondos",
-          "Generador interactivo de looks con asesoría IA Kloe 24/7",
-          "Perfiles de moda, seguidores y guardado de looks en carpetas",
-          "Interacción social con likes, comentarios y etiquetas de prendas"
+          "Armario virtual inteligente con recorte automático de prendas",
+          "Estilista personal con IA (Kloe) para outfits diarios y maletas de viaje",
+          "Calendario de outfits con previsión meteorológica y rachas",
+          "Creador interactivo de looks y comunidad de inspiración de moda"
         ]
       },
       {
@@ -183,10 +172,19 @@ export default function RootLayout({
         "@id": `${SITE_URL}/#organization`,
         "name": "Klozet",
         "url": SITE_URL,
+        "email": "klozet.enterprise@gmail.com",
         "logo": {
           "@type": "ImageObject",
           "url": `${SITE_URL}/klozet-logo-dark.png`,
+          "width": 500,
+          "height": 500,
           "caption": "Klozet Logo"
+        },
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "contactType": "customer support",
+          "email": "klozet.enterprise@gmail.com",
+          "availableLanguage": ["Spanish", "English"]
         },
         "sameAs": [
           "https://instagram.com/klozet.ai",
@@ -194,59 +192,14 @@ export default function RootLayout({
         ]
       },
       {
-        "@type": "FAQPage",
-        "@id": `${SITE_URL}/#faq`,
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "¿Qué es Klozet y cómo funciona?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Klozet es la red social y aplicación de moda que combina armario virtual inteligente, recorte automático de prendas en el dispositivo, creador interactivo de outfits y estilista virtual (Kloe)."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "¿Cómo digitalizo mi ropa en Klozet?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Haz una foto a cualquier prenda con tu móvil. La IA de Klozet elimina el fondo al instante en tu propio dispositivo, detecta el color predominante y la categoría para organizarla en tu armario virtual."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "¿Quién es Kloe en Klozet?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Kloe es tu estilista personal con IA. Analiza las prendas reales de tu armario para recomendarte combinaciones óptimas de atuendos según el clima, la ocasión y tu estilo favorito."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "¿Klozet es gratuito?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Sí, el registro y uso de Klozet es completamente gratuito para digitalizar tu ropa, organizar tu armario e interactuar en la comunidad."
-            }
-          }
-        ]
-      },
-      {
         "@type": "WebSite",
         "@id": `${SITE_URL}/#website`,
         "url": SITE_URL,
-        "name": "Klozet — Red Social de Moda",
-        "description": "La comunidad y red social de moda para compartir outfits, inspirarse y organizar tu armario con inteligencia artificial.",
+        "name": "Klozet",
+        "description": SITE_DESCRIPTION,
+        "inLanguage": "es-ES",
         "publisher": {
           "@id": `${SITE_URL}/#organization`
-        },
-        "potentialAction": {
-          "@type": "SearchAction",
-          "target": {
-            "@type": "EntryPoint",
-            "urlTemplate": `${SITE_URL}/search?q={search_term_string}`
-          },
-          "query-input": "required name=search_term_string"
         }
       }
     ]

@@ -77,8 +77,19 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Internationalization: Detect Accept-Language header if no cookie set yet
-  if (!request.cookies.has('klozet_language')) {
+  // Internationalization: Detect Accept-Language header if no cookie set yet.
+  // Skip setting Set-Cookie on cacheable editorial pages & crawlers so Vercel Edge CDN caches cleanly.
+  const isCacheableEditorial =
+    pathname.startsWith('/trends') ||
+    pathname.startsWith('/about') ||
+    pathname.startsWith('/contact') ||
+    pathname.startsWith('/terms') ||
+    pathname.startsWith('/privacy') ||
+    pathname.startsWith('/cookies');
+  const ua = request.headers.get('user-agent') || '';
+  const isBot = /bot|crawler|spider|slurp|mediapartners|facebookexternalhit|whatsapp|twitterbot|linkedinbot|applebot/i.test(ua);
+
+  if (!isCacheableEditorial && !isBot && !request.cookies.has('klozet_language')) {
     const acceptLang = request.headers.get('accept-language');
     if (acceptLang) {
       const preferred = acceptLang.split(',')[0].split(';')[0].trim().toLowerCase().split(/[-_]/)[0];

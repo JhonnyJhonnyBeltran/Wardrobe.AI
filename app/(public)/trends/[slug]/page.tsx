@@ -24,14 +24,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!article) {
     return {
-      title: 'Guía no encontrada | Klozet',
+      title: 'Guía no encontrada',
     };
   }
 
   const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://klozet.es';
 
   return {
-    title: `${article.title} | Klozet`,
+    title: article.title,
     description: article.excerpt,
     keywords: article.tags,
     alternates: {
@@ -47,8 +47,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       images: [
         {
           url: article.coverImage,
-          width: 1200,
-          height: 630,
           alt: article.title,
         },
       ],
@@ -70,34 +68,63 @@ export default async function ArticleDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  const relatedArticles = ARTICLES_DATA.filter((a) => a.slug !== slug).slice(0, 3);
+  const currentIdx = ARTICLES_DATA.findIndex((a) => a.slug === slug);
+  const total = ARTICLES_DATA.length;
+  const relatedArticles = [1, 2, 3]
+    .map((offset) => ARTICLES_DATA[(currentIdx + offset) % total])
+    .filter((a) => a && a.slug !== slug);
   const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://klozet.es';
+
+  const articleText = [
+    article.content.intro,
+    ...article.content.sections.flatMap((s) => [s.heading, ...s.body]),
+    article.content.conclusion,
+  ].join(' ');
+  const wordCount = articleText.trim().split(/\s+/).filter(Boolean).length;
 
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Article',
-    mainEntityOfPage: {
-      '@type': 'WebPage',
-      '@id': `${siteUrl}/trends/${article.slug}`,
-    },
-    headline: article.title,
-    description: article.excerpt,
-    image: [`${siteUrl}${article.coverImage}`],
-    datePublished: `${article.publishedAt}T09:00:00+02:00`,
-    dateModified: `${article.publishedAt}T09:00:00+02:00`,
-    author: {
-      '@type': 'Person',
-      name: article.author.name,
-      url: `${siteUrl}/about`,
-    },
-    publisher: {
-      '@type': 'Organization',
-      name: 'Klozet',
-      logo: {
-        '@type': 'ImageObject',
-        url: `${siteUrl}/klozet-logo-dark.png`,
+    '@graph': [
+      {
+        '@type': 'Article',
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': `${siteUrl}/trends/${article.slug}`,
+        },
+        headline: article.title,
+        description: article.excerpt,
+        image: [`${siteUrl}${article.coverImage}`],
+        datePublished: `${article.publishedAt}T09:00:00+02:00`,
+        dateModified: `${article.publishedAt}T09:00:00+02:00`,
+        inLanguage: 'es-ES',
+        isAccessibleForFree: true,
+        articleSection: article.category,
+        keywords: article.tags.join(', '),
+        wordCount,
+        author: {
+          '@type': 'Person',
+          name: article.author.name,
+          url: `${siteUrl}/about`,
+        },
+        publisher: {
+          '@type': 'Organization',
+          '@id': `${siteUrl}/#organization`,
+          name: 'Klozet',
+          logo: {
+            '@type': 'ImageObject',
+            url: `${siteUrl}/klozet-logo-dark.png`,
+          },
+        },
       },
-    },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Inicio', item: siteUrl },
+          { '@type': 'ListItem', position: 2, name: 'Guías y Tendencias', item: `${siteUrl}/trends` },
+          { '@type': 'ListItem', position: 3, name: article.title, item: `${siteUrl}/trends/${article.slug}` },
+        ],
+      },
+    ],
   };
 
   return (
@@ -205,7 +232,8 @@ export default async function ArticleDetailPage({ params }: PageProps) {
             </div>
           </div>
           <Link
-            href="/closet/kloe"
+            href="/auth"
+            rel="nofollow"
             className="shrink-0 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[var(--brand-pink,#FF66C4)] text-white text-xs font-semibold shadow-xs hover:opacity-95 transition-all active:scale-95"
           >
             <span>Hablar con Kloe</span>
