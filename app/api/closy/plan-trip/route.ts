@@ -58,6 +58,19 @@ export async function POST(req: NextRequest) {
       : [];
     const reusePieces = Boolean(body.reusePieces);
     const weatherSummary = typeof body.weatherSummary === 'string' ? body.weatherSummary : '';
+    const rawLang = String(body?.language || req.cookies.get('klozet_language')?.value || 'es')
+      .toLowerCase()
+      .slice(0, 2);
+    const LANG_NAMES: Record<string, string> = {
+      es: 'Español',
+      en: 'English',
+      fr: 'Français',
+      de: 'Deutsch',
+      it: 'Italiano',
+      pt: 'Português',
+    };
+    const activeLang = LANG_NAMES[rawLang] ? rawLang : 'es';
+    const targetLanguageName = LANG_NAMES[activeLang];
 
     if (!destination || dates.length === 0) {
       return NextResponse.json({ error: 'Falta destino o fechas del viaje.' }, { status: 400 });
@@ -145,7 +158,7 @@ REGLAS INVIOLABLES DE CLIMA Y OUTFIT COMPLETO:
 - Cada outfit DEBE incluir: parte superior base (camiseta/camisa/top/body/jersey/sudadera) + parte inferior (pantalón/vaqueros/shorts/falda) + calzado, O BIEN vestido/mono + calzado.
 - PROHIBIDO poner un abrigo/chaqueta ("jacket"/"outerwear") SIN una prenda superior base debajo (camiseta/top/body/camisa/jersey).
 - Para mujer se puede usar falda o pantalón + top/body + capa superior según temperatura + calzado, o vestido + abrigo/chaqueta + calzado.
-- Pon nombres cortos y naturales en español (ej: "Paseo por ${destination}", "Tarde en ${destination}", "Cena en ${destination}").
+- Pon nombres cortos y naturales OBLIGATORIAMENTE en ${targetLanguageName} (idioma activo: "${activeLang}").
 - Devuelve SOLO un JSON válido con esta estructura exacta:
 {
   "days": [
@@ -258,9 +271,21 @@ REGLAS INVIOLABLES DE CLIMA Y OUTFIT COMPLETO:
             if (picked.length >= 2) break;
           }
         }
+        const fallbackDayName =
+          activeLang === 'en'
+            ? `Day ${idx + 1} in ${destination}`
+            : activeLang === 'fr'
+              ? `Jour ${idx + 1} à ${destination}`
+              : activeLang === 'de'
+                ? `Tag ${idx + 1} in ${destination}`
+                : activeLang === 'it'
+                  ? `Giorno ${idx + 1} a ${destination}`
+                  : activeLang === 'pt'
+                    ? `Dia ${idx + 1} em ${destination}`
+                    : `Día ${idx + 1} en ${destination}`;
         plannedDays.push({
           date: dateStr,
-          name: `Día ${idx + 1} en ${destination}`,
+          name: fallbackDayName,
           itemIds: picked,
         });
       }

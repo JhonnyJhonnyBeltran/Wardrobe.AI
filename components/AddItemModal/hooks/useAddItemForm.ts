@@ -12,6 +12,7 @@ import { processClothingImage, type ProcessingStage, STAGE_MESSAGES } from '@/li
 import { extractDominantColor, hexToRgb, rgbToColorName } from '@/lib/utils/colorUtils';
 import { DEFAULT_FORM_DATA, COLOR_OPTIONS, matchColorToOption } from '../constants';
 import { useUiStore } from '@/store/uiStore';
+import { useLanguageStore } from '@/store/languageStore';
 import { normalizeBrand } from '@/lib/utils/string';
 import type { ItemFormData, FormMode, InputMethod, BatchItem, EnhancementCheck } from '../types';
 import type { ClothingItem } from '@/types/clothing';
@@ -498,10 +499,11 @@ export function useAddItemForm({
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 25000);
             try {
+                const activeLang = useLanguageStore.getState().language || 'es';
                 const res = await fetch('/api/analyze-clothing', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ imageBase64: visionBase64 }),
+                    body: JSON.stringify({ imageBase64: visionBase64, language: activeLang }),
                     signal: controller.signal,
                 });
                 clearTimeout(timer);

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { haptics } from '@/lib/haptic';
 import InteractiveOutfitViewer from '@/components/InteractiveOutfitViewer';
 import { getTripDates, type UserTrip } from '@/lib/trips/userTrips';
+import { useLanguageStore } from '@/store/languageStore';
 import type { DailyWeatherEntry } from '@/app/api/weather/route';
 
 interface TripPlannerModalProps {
@@ -148,6 +149,7 @@ export default function TripPlannerModal({
           destination: trip.destination,
           dates,
           reusePieces,
+          language: useLanguageStore.getState().language,
         }),
       });
       const data = await res.json().catch(() => ({}));

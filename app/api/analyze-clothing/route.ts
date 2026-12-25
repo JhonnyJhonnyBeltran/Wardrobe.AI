@@ -101,6 +101,19 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json().catch(() => ({}));
     const { imageBase64 } = body;
+    const rawLang = String(body?.language || request.cookies.get('klozet_language')?.value || 'es')
+      .toLowerCase()
+      .slice(0, 2);
+    const LANG_NAMES: Record<string, string> = {
+      es: 'Español',
+      en: 'English',
+      fr: 'Français',
+      de: 'Deutsch',
+      it: 'Italiano',
+      pt: 'Português',
+    };
+    const activeLang = LANG_NAMES[rawLang] ? rawLang : 'es';
+    const targetLanguageName = LANG_NAMES[activeLang];
 
     if (!imageBase64 || typeof imageBase64 !== 'string') {
       return NextResponse.json({ error: 'Se requiere una imagen en base64' }, { status: 400 });
@@ -122,8 +135,8 @@ export async function POST(request: NextRequest) {
     else if (rawMime.includes('webp')) mimeType = 'image/webp';
     else if (rawMime.includes('gif')) mimeType = 'image/gif';
 
-    // 3. ZERO-COST CACHE: Calculate SHA-256 fingerprint of the image
-    const imageHash = crypto.createHash('sha256').update(cleanBase64).digest('hex');
+    // 3. ZERO-COST CACHE: Calculate SHA-256 fingerprint scoped by active app language
+    const imageHash = crypto.createHash('sha256').update(`${activeLang}:${cleanBase64}`).digest('hex');
 
     // A) Fast Memory Cache Check (skip stale generic fallback entries)
     const memoryCached = memoryImageCache.get(imageHash);
@@ -256,7 +269,7 @@ Analiza detenidamente la fotografía real de la prenda u objeto subido por el us
 4. DETECCIÓN CROMÁTICA Y DE DETALLES:
    - "color": Nombre en español del color predominante REAL de la prenda (ej: "Azul marino", "Azul denim", "Negro", "Blanco", "Gris", "Beige", "Verde militar", "Marrón", "Rojo", "Rosa", "Amarillo", "Naranja", "Morado", etc.).
    - "colorHex": Código hexadecimal representativo del color dominante (ej: Negro="#121212", Azul marino="#1E293B", Azul denim="#2563EB", Blanco="#FFFFFF", Beige="#D4C4B0", Gris="#6B7280", Verde oliva="#4D5D3B", etc.).
-   - "name": Nombre descriptivo de catálogo en español (ej: "Vaqueros Baggy Azul Claro", "Pantalón Cargo Negro", "Mocasín de Ante Beige", "Camiseta Gráfica Vintage", "Sudadera Oversize Gris", "Zapatillas Bajas Blancas"). Si detectas una marca clara, puedes incluirla (ej: "Camiseta Esenzia Azul Marino", "Sudadera Nike Gris"). NUNCA devuelvas "Imagen oscura", "ilegible" ni frases de error si hay una prenda, zapato, bolso o accesorio visible (incluso prendas negras o de fondo blanco).
+   - "name": OBLIGATORIO escribir el nombre descriptivo de catálogo en ${targetLanguageName} (idioma activo de la app: "${activeLang}"). Ejemplos según idioma — si es Español: "Vaqueros Baggy Azul Claro", "Mocasín de Ante Beige"; si es English: "Light Blue Baggy Jeans", "Beige Suede Loafer"; si es Français: "Jean Baggy Bleu Clair", "Mocassin en Daim Beige"; etc. Si detectas una marca clara, inclúyela en el nombre. NUNCA devuelvas "Imagen oscura", "ilegible" ni frases de error si hay una prenda, zapato, bolso o accesorio visible (incluso prendas negras o de fondo blanco).
    - "fabric": Algodón | Denim | Cuero | Lana | Lino | Poliéster | Punto | Seda | Pana | Sintético.
    - "season": "spring" | "summer" | "autumn" | "winter" | "all-season".
 
