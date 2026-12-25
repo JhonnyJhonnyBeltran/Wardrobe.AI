@@ -62,7 +62,17 @@ function sanitizeBrandValue(raw: unknown): string | null {
 
 function isGenericFallbackAnalysis(data: Partial<AnalyzeResponse> | null | undefined): boolean {
   if (!data || !data.name) return true;
-  return GENERIC_FALLBACK_NAMES.has(String(data.name).trim().toLowerCase());
+  const lower = String(data.name).trim().toLowerCase();
+  return (
+    GENERIC_FALLBACK_NAMES.has(lower) ||
+    lower.includes('ilegible') ||
+    lower.includes('oscura') ||
+    lower.includes('oscuro') ||
+    lower.includes('imagen negra') ||
+    lower.includes('en blanco') ||
+    lower.includes('unreadable') ||
+    lower.includes('no visible')
+  );
 }
 
 export async function POST(request: NextRequest) {
@@ -246,7 +256,7 @@ Analiza detenidamente la fotografía real de la prenda u objeto subido por el us
 4. DETECCIÓN CROMÁTICA Y DE DETALLES:
    - "color": Nombre en español del color predominante REAL de la prenda (ej: "Azul marino", "Azul denim", "Negro", "Blanco", "Gris", "Beige", "Verde militar", "Marrón", "Rojo", "Rosa", "Amarillo", "Naranja", "Morado", etc.).
    - "colorHex": Código hexadecimal representativo del color dominante (ej: Negro="#121212", Azul marino="#1E293B", Azul denim="#2563EB", Blanco="#FFFFFF", Beige="#D4C4B0", Gris="#6B7280", Verde oliva="#4D5D3B", etc.).
-   - "name": Nombre descriptivo de catálogo en español (ej: "Vaqueros Baggy Azul Claro", "Pantalón Cargo Negro", "Camiseta Gráfica Vintage", "Sudadera Oversize Gris", "Zapatillas Bajas Blancas"). Si detectas una marca clara, puedes incluirla (ej: "Camiseta Esenzia Azul Marino", "Sudadera Nike Gris").
+   - "name": Nombre descriptivo de catálogo en español (ej: "Vaqueros Baggy Azul Claro", "Pantalón Cargo Negro", "Mocasín de Ante Beige", "Camiseta Gráfica Vintage", "Sudadera Oversize Gris", "Zapatillas Bajas Blancas"). Si detectas una marca clara, puedes incluirla (ej: "Camiseta Esenzia Azul Marino", "Sudadera Nike Gris"). NUNCA devuelvas "Imagen oscura", "ilegible" ni frases de error si hay una prenda, zapato, bolso o accesorio visible (incluso prendas negras o de fondo blanco).
    - "fabric": Algodón | Denim | Cuero | Lana | Lino | Poliéster | Punto | Seda | Pana | Sintético.
    - "season": "spring" | "summer" | "autumn" | "winter" | "all-season".
 

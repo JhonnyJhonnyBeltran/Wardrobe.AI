@@ -83,7 +83,46 @@ function sanitizeBrand(raw: unknown): string {
 function isGenericName(name: string | undefined | null): boolean {
     if (!name) return true;
     const t = name.trim().toLowerCase();
-    return t === '' || t === 'nueva prenda' || t === 'prenda de armario' || t.startsWith('prenda ');
+    return (
+        t === '' ||
+        t === 'nueva prenda' ||
+        t === 'prenda de armario' ||
+        t.startsWith('prenda ') ||
+        t.includes('ilegible') ||
+        t.includes('oscura') ||
+        t.includes('oscuro') ||
+        t.includes('imagen negra') ||
+        t.includes('en blanco') ||
+        t.includes('unreadable') ||
+        t.includes('no visible')
+    );
+}
+
+/**
+ * Checks whether a canvas ended up completely black or blank (a known iOS WKWebView race
+ * when drawing the very first decoded image from Photo Library onto a fresh canvas).
+ */
+function isCanvasAllBlackOrBlank(ctx: CanvasRenderingContext2D, w: number, h: number): boolean {
+    try {
+        const sampleW = Math.min(w, 32);
+        const sampleH = Math.min(h, 32);
+        const stepX = Math.max(1, Math.floor(w / sampleW));
+        const stepY = Math.max(1, Math.floor(h / sampleH));
+        let nonBlackCount = 0;
+        let total = 0;
+        for (let y = 0; y < h; y += stepY) {
+            for (let x = 0; x < w; x += stepX) {
+                const px = ctx.getImageData(x, y, 1, 1).data;
+                total++;
+                if (px[3] > 10 && (px[0] > 12 || px[1] > 12 || px[2] > 12)) {
+                    nonBlackCount++;
+                }
+            }
+        }
+        return total > 0 && nonBlackCount / total < 0.01;
+    } catch {
+        return false;
+    }
 }
 
 /**
@@ -119,8 +158,11 @@ async function preCropAndStraightenGarment(
     return new Promise<Blob>((resolve) => {
         const objUrl = URL.createObjectURL(sourceFile);
         const img = new window.Image();
-        img.onload = () => {
+        img.onload = async () => {
             try {
+                if (typeof img.decode === 'function') {
+                    await img.decode().catch(() => {});
+                }
                 const natW = img.naturalWidth || img.width;
                 const natH = img.naturalHeight || img.height;
                 if (natW < 32 || natH < 32) {
@@ -177,11 +219,13 @@ async function preCropAndStraightenGarment(
                 ctx.imageSmoothingQuality = 'high';
 
                 if (needsRotation) {
-                    // Sample corner background color so rotated corners blend naturally into ISNet background removal
                     ctx.translate(outW / 2, outH / 2);
                     ctx.rotate(rad);
                     ctx.drawImage(img, sx, sy, sw, sh, -drawW / 2, -drawH / 2, drawW, drawH);
                 } else {
+                    // Always fill white background before JPEG export so transparent PNG/WebP never turns pitch black
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, outW, outH);
                     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, drawW, drawH);
                 }
 
@@ -314,72 +358,132 @@ export function useAddItemForm({
         });
     }, [currentBatchIndex, resetForm]);
 
-    // Downscale raw file to crisp JPEG (max 1024px) immediately to prevent memory freezes while keeping brand logos sharp
+    // Downscale raw file to crisp JPEG (max 1024px) on a pure white backdrop so transparent PNG/WebP
+    // never turn pitch black and iOS WKWebView finishes decoding before drawing the first image.
     const createOptimizedPreview = useCallback((file: File, maxDim = 1024): Promise<string> => {
+        const readAsRawDataUrl = () =>
+            new Promise<string>((res) => {
+                const reader = new FileReader();
+                reader.onloadend = () => res((reader.result as string) || '');
+                reader.onerror = () => res('');
+                reader.readAsDataURL(file);
+            });
+
         return new Promise((resolve) => {
             const objUrl = URL.createObjectURL(file);
             const img = new window.Image();
-            img.onload = () => {
-                let w = img.naturalWidth || img.width;
-                let h = img.naturalHeight || img.height;
-                if (w > maxDim || h > maxDim) {
-                    if (w > h) {
-                        h = Math.round((h * maxDim) / w);
-                        w = maxDim;
-                    } else {
-                        w = Math.round((w * maxDim) / h);
-                        h = maxDim;
+            img.onload = async () => {
+                try {
+                    if (typeof img.decode === 'function') {
+                        await img.decode().catch(() => {});
                     }
-                }
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.max(1, w);
-                canvas.height = Math.max(1, h);
-                const ctx = canvas.getContext('2d');
-                if (ctx) {
-                    ctx.drawImage(img, 0, 0, w, h);
-                    const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+                    let w = img.naturalWidth || img.width;
+                    let h = img.naturalHeight || img.height;
+                    if (w < 4 || h < 4) {
+                        URL.revokeObjectURL(objUrl);
+                        resolve(await readAsRawDataUrl());
+                        return;
+                    }
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, w);
+                    canvas.height = Math.max(1, h);
+                    const ctx = canvas.getContext('2d');
+                    if (ctx) {
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, 0, 0, w, h);
+
+                        // Guard against iOS WKWebView first-draw blank/black frame
+                        if (isCanvasAllBlackOrBlank(ctx, canvas.width, canvas.height)) {
+                            await new Promise((r) => setTimeout(r, 80));
+                            ctx.fillStyle = '#FFFFFF';
+                            ctx.fillRect(0, 0, canvas.width, canvas.height);
+                            ctx.drawImage(img, 0, 0, w, h);
+                        }
+
+                        if (isCanvasAllBlackOrBlank(ctx, canvas.width, canvas.height)) {
+                            URL.revokeObjectURL(objUrl);
+                            resolve(await readAsRawDataUrl());
+                            return;
+                        }
+
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+                        URL.revokeObjectURL(objUrl);
+                        resolve(dataUrl);
+                    } else {
+                        URL.revokeObjectURL(objUrl);
+                        resolve(await readAsRawDataUrl());
+                    }
+                } catch {
                     URL.revokeObjectURL(objUrl);
-                    resolve(dataUrl);
-                } else {
-                    URL.revokeObjectURL(objUrl);
-                    resolve(objUrl);
+                    resolve(await readAsRawDataUrl());
                 }
             };
-            img.onerror = () => {
+            img.onerror = async () => {
                 URL.revokeObjectURL(objUrl);
-                const reader = new FileReader();
-                reader.onloadend = () => resolve((reader.result as string) || '');
-                reader.readAsDataURL(file);
+                resolve(await readAsRawDataUrl());
             };
             img.src = objUrl;
         });
     }, []);
 
-    // Downscale image to crisp JPEG (max 896px, ~75KB) for fast upload + accurate Gemini Vision logo reading
+    // Downscale image to crisp JPEG (max 896px, ~75KB) on a white background for accurate Gemini Vision reading
     const optimizeImageForVision = useCallback((dataUrl: string): Promise<string> => {
         return new Promise((resolve) => {
             const img = new window.Image();
-            img.onload = () => {
-                let w = img.width;
-                let h = img.height;
-                const maxDim = 896;
-                if (w > maxDim || h > maxDim) {
-                    if (w > h) {
-                        h = Math.round((h * maxDim) / w);
-                        w = maxDim;
-                    } else {
-                        w = Math.round((w * maxDim) / h);
-                        h = maxDim;
+            img.onload = async () => {
+                try {
+                    if (typeof img.decode === 'function') {
+                        await img.decode().catch(() => {});
                     }
-                }
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.max(1, w);
-                canvas.height = Math.max(1, h);
-                const ctx = canvas.getContext('2d');
-                if (ctx) {
-                    ctx.drawImage(img, 0, 0, w, h);
-                    resolve(canvas.toDataURL('image/jpeg', 0.84));
-                } else {
+                    let w = img.naturalWidth || img.width;
+                    let h = img.naturalHeight || img.height;
+                    if (w < 4 || h < 4) {
+                        resolve(dataUrl);
+                        return;
+                    }
+                    const maxDim = 896;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, w);
+                    canvas.height = Math.max(1, h);
+                    const ctx = canvas.getContext('2d');
+                    if (ctx) {
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        if (isCanvasAllBlackOrBlank(ctx, canvas.width, canvas.height)) {
+                            await new Promise((r) => setTimeout(r, 80));
+                            ctx.fillStyle = '#FFFFFF';
+                            ctx.fillRect(0, 0, canvas.width, canvas.height);
+                            ctx.drawImage(img, 0, 0, w, h);
+                        }
+                        if (isCanvasAllBlackOrBlank(ctx, canvas.width, canvas.height)) {
+                            resolve(dataUrl);
+                            return;
+                        }
+                        resolve(canvas.toDataURL('image/jpeg', 0.86));
+                    } else {
+                        resolve(dataUrl);
+                    }
+                } catch {
                     resolve(dataUrl);
                 }
             };
@@ -880,7 +984,7 @@ export function useAddItemForm({
             const matchedColor = matchColorToOption(detectedColor, detectedColorHex);
             const detectedType = aiAnalysis?.category || 'top';
             let detectedName = aiAnalysis?.name;
-            if (!detectedName || detectedName.trim() === '' || detectedName === 'Nueva prenda') {
+            if (isGenericName(detectedName)) {
                 const categoryLabels: Record<string, string> = {
                     top: 'Camiseta',
                     shirt: 'Camisa',
