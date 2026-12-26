@@ -25,6 +25,7 @@ const config: CapacitorConfig = {
     preferredContentMode: 'mobile',
     scheme: 'Klozet',
     scrollEnabled: true,
+    zoomEnabled: false,
     limitsNavigationsToAppBoundDomains: false,
   },
   plugins: {

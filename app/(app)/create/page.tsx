@@ -145,6 +145,10 @@ function CreateOutfitContent() {
 
     // Snapshot live canvas positions (and preview image when moving to details) before leaving canvas
     const goToMobileStep = useCallback(async (nextStep: 'selection' | 'canvas' | 'details') => {
+        try {
+            (document.activeElement as HTMLElement | null)?.blur?.();
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+        } catch {}
         if (mobileStep === 'canvas' && mobileCanvasRef.current) {
             const snapshot = mobileCanvasRef.current.getItemsState();
             if (snapshot && Object.keys(snapshot).length > 0) {
@@ -860,7 +864,7 @@ function CreateOutfitContent() {
             >
 
                 {/* MOBILE: 3-Step Flow */}
-                <div className="flex-1 flex flex-col lg:hidden relative h-full">
+                <div className="flex-1 flex flex-col lg:hidden relative h-full overflow-x-hidden">
                     <AnimatePresence mode="wait">
                         {/* Step 1: Selection Screen */}
                         {mobileStep === 'selection' && (
@@ -1001,7 +1005,7 @@ function CreateOutfitContent() {
                                 initial={{ opacity: 0, x: 20 }}
                                 animate={{ opacity: 1, x: 0 }}
                                 exit={{ opacity: 0, x: -20 }}
-                                className="flex flex-col h-full p-4 space-y-4 pb-36 overflow-y-auto"
+                                className="flex flex-col h-full p-4 space-y-4 pb-36 overflow-y-auto overflow-x-hidden"
                             >
                                 {/* Outfit Name Input */}
                                 <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--border-color)] shadow-xs">
@@ -1013,7 +1017,7 @@ function CreateOutfitContent() {
                                         placeholder="Ej: Look casual de verano"
                                         value={outfitName}
                                         onChange={(e) => setOutfitName(e.target.value)}
-                                        className="w-full px-4 py-3 bg-[var(--background-secondary)] rounded-xl text-sm text-[var(--foreground)] outline-none border border-transparent focus:border-[var(--brand-pink)] transition-all mb-4"
+                                        className="w-full px-4 py-3 bg-[var(--background-secondary)] rounded-xl text-base text-[var(--foreground)] outline-none border border-transparent focus:border-[var(--brand-pink)] transition-all mb-4"
                                     />
 
                                     <div className="flex items-center justify-between mb-2">

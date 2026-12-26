@@ -8,12 +8,21 @@ import Capacitor
 /// and reports exact iOS keyboard height to CSS (--kb-height / data-keyboard-open)
 /// without mutating WKWebView's Auto Layout frame.
 class KlozetBridgeViewController: CAPBridgeViewController {
+    override open var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        return .portrait
+    }
+
+    override open var shouldAutorotate: Bool {
+        return false
+    }
+
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(KlozetWidgetBridge())
     }
 
     override open func viewDidLoad() {
         super.viewDidLoad()
+        lockWebViewZoom()
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleKeyboardWillShow(_:)),
@@ -26,11 +35,33 @@ class KlozetBridgeViewController: CAPBridgeViewController {
             name: UIResponder.keyboardWillHideNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAppDidBecomeActive),
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
     }
 
     override open func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         hideKeyboardAccessoryBar()
+        lockWebViewZoom()
+    }
+
+    private func lockWebViewZoom() {
+        guard let sv = self.webView?.scrollView else { return }
+        sv.bouncesZoom = false
+        sv.minimumZoomScale = 1.0
+        sv.maximumZoomScale = 1.0
+        sv.pinchGestureRecognizer?.isEnabled = false
+        if abs(sv.zoomScale - 1.0) > 0.001 {
+            sv.setZoomScale(1.0, animated: false)
+        }
+    }
+
+    @objc private func handleAppDidBecomeActive() {
+        lockWebViewZoom()
     }
 
     deinit {
@@ -76,6 +107,7 @@ class KlozetBridgeViewController: CAPBridgeViewController {
 
     @objc private func handleKeyboardWillShow(_ notification: Notification) {
         hideKeyboardAccessoryBar()
+        lockWebViewZoom()
         guard let userInfo = notification.userInfo,
               let endFrameValue = userInfo[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue else {
             return
@@ -89,6 +121,7 @@ class KlozetBridgeViewController: CAPBridgeViewController {
 
     @objc private func handleKeyboardWillHide(_ notification: Notification) {
         syncKeyboardStateToJS(overlap: 0)
+        lockWebViewZoom()
     }
 }
 

@@ -65,9 +65,45 @@ export default function AppLifecycleManager() {
         window.addEventListener('offline', handleOffline);
         window.addEventListener('online', handleOnline);
 
+        // Block Safari/WKWebView page-level pinch-zoom (does not interfere with canvas touchstart/touchmove)
+        const preventPageGestureZoom = (e: Event) => {
+            e.preventDefault();
+        };
+        const resetStuckViewportZoom = () => {
+            const vv = window.visualViewport;
+            if (vv && vv.scale > 1.01) {
+                try {
+                    (document.activeElement as HTMLElement | null)?.blur?.();
+                } catch {}
+                const meta = document.querySelector('meta[name="viewport"]');
+                if (meta) {
+                    meta.setAttribute(
+                        'content',
+                        'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
+                    );
+                }
+                window.scrollTo(0, 0);
+            }
+        };
+        const onVisibilityReset = () => {
+            if (document.visibilityState === 'visible') {
+                resetStuckViewportZoom();
+            }
+        };
+
+        document.addEventListener('gesturestart', preventPageGestureZoom, { passive: false });
+        document.addEventListener('gesturechange', preventPageGestureZoom, { passive: false });
+        document.addEventListener('gestureend', preventPageGestureZoom, { passive: false });
+        document.addEventListener('visibilitychange', onVisibilityReset);
+        window.addEventListener('pageshow', resetStuckViewportZoom);
+        window.addEventListener('focus', resetStuckViewportZoom);
+
         let capListener: { remove: () => Promise<void> } | null = null;
         if (Capacitor.isNativePlatform()) {
             CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+                if (isActive) {
+                    resetStuckViewportZoom();
+                }
                 if (isActive && navigator.onLine && wasOfflineRef.current) {
                     handleOnline();
                 } else if (isActive && !navigator.onLine) {
@@ -81,6 +117,12 @@ export default function AppLifecycleManager() {
         return () => {
             window.removeEventListener('offline', handleOffline);
             window.removeEventListener('online', handleOnline);
+            document.removeEventListener('gesturestart', preventPageGestureZoom);
+            document.removeEventListener('gesturechange', preventPageGestureZoom);
+            document.removeEventListener('gestureend', preventPageGestureZoom);
+            document.removeEventListener('visibilitychange', onVisibilityReset);
+            window.removeEventListener('pageshow', resetStuckViewportZoom);
+            window.removeEventListener('focus', resetStuckViewportZoom);
             if (capListener) {
                 capListener.remove().catch(() => {});
             }

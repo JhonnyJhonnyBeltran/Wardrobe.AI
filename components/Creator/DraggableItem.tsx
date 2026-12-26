@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useEffect, useCallback } from 'react';
+import React, { useRef, useEffect, useCallback } from 'react';
 import { ClothingItem } from '@/types/clothing';
 import { X, RotateCw, Maximize2 } from 'lucide-react';
 import { resolveImageUrl } from '@/lib/imageUtils';
@@ -17,18 +17,19 @@ interface DraggableItemProps {
     item: ClothingItem;
     state: DraggableItemState;
     isSelected: boolean;
-    onSelect: () => void;
-    onChange: (updates: Partial<DraggableItemState>) => void;
+    onSelect: (id: string) => void;
+    onChange: (id: string, updates: Partial<DraggableItemState>) => void;
     onCommit?: () => void;
-    onRemove: () => void;
+    onRemove: (id: string) => void;
     containerRef: React.RefObject<HTMLDivElement | null>;
+    isPinchingRef?: React.RefObject<boolean>;
     registerLiveTransform?: (id: string, fn: ((scale: number) => void) | null) => void;
 }
 
 const MIN_SCALE = 0.3;
 const MAX_SCALE = 3.5;
 
-export const DraggableItem = ({
+export const DraggableItem = React.memo(function DraggableItem({
     item,
     state,
     isSelected,
@@ -37,13 +38,13 @@ export const DraggableItem = ({
     onCommit,
     onRemove,
     containerRef,
+    isPinchingRef,
     registerLiveTransform,
-}: DraggableItemProps) => {
+}: DraggableItemProps) {
     const itemRef = useRef<HTMLDivElement>(null);
     const transformRef = useRef<HTMLDivElement>(null);
 
-    // Keep live geometry in a ref so 120fps gestures never trigger React re-renders mid-gesture
-    // and never reset transforms on release (eliminates flash/jump completely).
+    // Live geometry in a ref so 120fps gestures never trigger React re-renders mid-gesture
     const liveRef = useRef({
         x: state.x,
         y: state.y,
@@ -51,15 +52,32 @@ export const DraggableItem = ({
         rotation: state.rotation,
     });
     const isInteractingRef = useRef(false);
+    const activeCleanupRef = useRef<(() => void) | null>(null);
+    const rafIdRef = useRef<number | null>(null);
 
-    const applyDomGeometry = useCallback((x: number, y: number, rotation: number, scale: number) => {
-        if (itemRef.current) {
+    const applyDomGeometry = useCallback((x: number, y: number, rotation: number, scale: number, dxPx = 0, dyPx = 0) => {
+        if (itemRef.current && dxPx === 0 && dyPx === 0) {
             itemRef.current.style.left = `${x}%`;
             itemRef.current.style.top = `${y}%`;
         }
         if (transformRef.current) {
-            transformRef.current.style.transform = `translate3d(-50%, -50%, 0) rotate(${rotation}deg) scale(${scale})`;
+            transformRef.current.style.transform =
+                dxPx !== 0 || dyPx !== 0
+                    ? `translate3d(${dxPx}px, ${dyPx}px, 0) translate3d(-50%, -50%, 0) rotate(${rotation}deg) scale(${scale})`
+                    : `translate3d(-50%, -50%, 0) rotate(${rotation}deg) scale(${scale})`;
         }
+    }, []);
+
+    // Cleanup any active gesture listeners/RAF on unmount
+    useEffect(() => {
+        return () => {
+            if (rafIdRef.current !== null) {
+                cancelAnimationFrame(rafIdRef.current);
+                rafIdRef.current = null;
+            }
+            activeCleanupRef.current?.();
+            activeCleanupRef.current = null;
+        };
     }, []);
 
     // Sync external state changes (undo/redo, initial load, pinch commit) when idle
@@ -78,6 +96,11 @@ export const DraggableItem = ({
     useEffect(() => {
         if (!registerLiveTransform) return;
         registerLiveTransform(item.id, (nextScale: number) => {
+            // If a single-finger drag was running, cancel it cleanly before pinching
+            if (isInteractingRef.current) {
+                activeCleanupRef.current?.();
+                activeCleanupRef.current = null;
+            }
             const clamped = Math.max(MIN_SCALE, Math.min(MAX_SCALE, nextScale));
             liveRef.current.scale = clamped;
             if (transformRef.current) {
@@ -87,121 +110,155 @@ export const DraggableItem = ({
         return () => registerLiveTransform(item.id, null);
     }, [item.id, registerLiveTransform]);
 
-    // Prevent iOS long-press magnifying loupe / callout on touchstart
-    useEffect(() => {
-        const el = itemRef.current;
-        if (!el) return;
-        const onTouchStart = (e: TouchEvent) => {
-            const target = e.target as HTMLElement | null;
-            if (target?.closest('button[data-canvas-action="remove"]')) return;
-            // Prevent iOS native magnifier loupe & text selection callout
-            e.preventDefault();
-        };
-        el.addEventListener('touchstart', onTouchStart, { passive: false });
-        return () => el.removeEventListener('touchstart', onTouchStart);
-    }, []);
-
-    // Pure Pointer Drag (zero Framer Motion drag offset reset -> zero flash on release)
-    const activePointerIdRef = useRef<number | null>(null);
-    const activeTouchCountRef = useRef<number>(0);
-
+    // Pure GPU-composited Pointer Drag (translate3d in rAF -> zero layout reflow, zero freeze)
     const handleBodyPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
         const target = e.target as HTMLElement | null;
         if (target?.closest('[data-canvas-handle="true"]') || target?.closest('button[data-canvas-action="remove"]')) {
             return;
         }
-        e.stopPropagation();
-        e.preventDefault();
-
-        onSelect();
-
-        // If a 2nd finger comes down, let FreeDragCanvas pinch-zoom take over cleanly
-        activeTouchCountRef.current += 1;
-        if (activeTouchCountRef.current > 1 || !e.isPrimary) {
+        // Only primary pointer starts single-finger drag; 2nd finger is handled by FreeDragCanvas pinch
+        if (!e.isPrimary || isPinchingRef?.current) {
             return;
         }
 
+        e.stopPropagation();
+
+        // Cancel any stale gesture before starting a fresh one
+        activeCleanupRef.current?.();
+        activeCleanupRef.current = null;
+
+        onSelect(item.id);
+
         const container = containerRef.current;
-        if (!container) return;
+        const dragEl = itemRef.current;
+        if (!container || !dragEl) return;
 
         const pointerId = e.pointerId;
-        activePointerIdRef.current = pointerId;
+        try {
+            dragEl.setPointerCapture(pointerId);
+        } catch {}
+
         isInteractingRef.current = true;
 
         const containerRect = container.getBoundingClientRect();
+        const containerW = Math.max(1, containerRect.width);
+        const containerH = Math.max(1, containerRect.height);
         const startClientX = e.clientX;
         const startClientY = e.clientY;
         const startX = liveRef.current.x;
         const startY = liveRef.current.y;
+
         let moved = false;
+        let pendingDx = 0;
+        let pendingDy = 0;
+        let finished = false;
+
+        const flushFrame = () => {
+            rafIdRef.current = null;
+            if (finished || !isInteractingRef.current) return;
+            const nextX = Math.max(-15, Math.min(115, startX + (pendingDx / containerW) * 100));
+            const nextY = Math.max(-15, Math.min(115, startY + (pendingDy / containerH) * 100));
+            const clampedDx = ((nextX - startX) / 100) * containerW;
+            const clampedDy = ((nextY - startY) / 100) * containerH;
+            liveRef.current.x = nextX;
+            liveRef.current.y = nextY;
+            if (transformRef.current) {
+                transformRef.current.style.transform = `translate3d(${clampedDx}px, ${clampedDy}px, 0) translate3d(-50%, -50%, 0) rotate(${liveRef.current.rotation}deg) scale(${liveRef.current.scale})`;
+            }
+        };
 
         const onPointerMove = (moveEv: PointerEvent) => {
             if (moveEv.pointerId !== pointerId) return;
-            // Abort single-finger drag if multi-touch pinch is active
-            if (activeTouchCountRef.current > 1) return;
+            if (isPinchingRef?.current) {
+                cleanup(true);
+                return;
+            }
 
             const dx = moveEv.clientX - startClientX;
             const dy = moveEv.clientY - startClientY;
             if (!moved && Math.hypot(dx, dy) < 2) return;
             moved = true;
+            pendingDx = dx;
+            pendingDy = dy;
 
-            const nextX = startX + (dx / Math.max(1, containerRect.width)) * 100;
-            const nextY = startY + (dy / Math.max(1, containerRect.height)) * 100;
-
-            // Soft bounds so garment can't get completely lost off-canvas
-            const clampedX = Math.max(-15, Math.min(115, nextX));
-            const clampedY = Math.max(-15, Math.min(115, nextY));
-
-            liveRef.current.x = clampedX;
-            liveRef.current.y = clampedY;
-            if (itemRef.current) {
-                itemRef.current.style.left = `${clampedX}%`;
-                itemRef.current.style.top = `${clampedY}%`;
+            if (rafIdRef.current === null) {
+                rafIdRef.current = requestAnimationFrame(flushFrame);
             }
         };
 
-        const finishDrag = (upEv: PointerEvent) => {
-            if (upEv.pointerId !== pointerId) {
-                activeTouchCountRef.current = Math.max(0, activeTouchCountRef.current - 1);
-                return;
-            }
-            activeTouchCountRef.current = Math.max(0, activeTouchCountRef.current - 1);
-            activePointerIdRef.current = null;
-            isInteractingRef.current = false;
+        const cleanup = (commitIfMoved: boolean) => {
+            if (finished) return;
+            finished = true;
 
-            window.removeEventListener('pointermove', onPointerMove);
-            window.removeEventListener('pointerup', finishDrag);
-            window.removeEventListener('pointercancel', finishDrag);
+            if (rafIdRef.current !== null) {
+                cancelAnimationFrame(rafIdRef.current);
+                rafIdRef.current = null;
+            }
+
+            try {
+                if (dragEl.hasPointerCapture(pointerId)) {
+                    dragEl.releasePointerCapture(pointerId);
+                }
+            } catch {}
+
+            dragEl.removeEventListener('pointermove', onPointerMove);
+            dragEl.removeEventListener('pointerup', onPointerEnd);
+            dragEl.removeEventListener('pointercancel', onPointerEnd);
+            dragEl.removeEventListener('lostpointercapture', onLostCapture);
+            window.removeEventListener('blur', onWindowBlur);
+
+            isInteractingRef.current = false;
+            if (activeCleanupRef.current === cancelCleanup) {
+                activeCleanupRef.current = null;
+            }
 
             if (moved) {
-                const finalX = Number(liveRef.current.x.toFixed(3));
-                const finalY = Number(liveRef.current.y.toFixed(3));
+                const finalX = Number(
+                    Math.max(-15, Math.min(115, startX + (pendingDx / containerW) * 100)).toFixed(3)
+                );
+                const finalY = Number(
+                    Math.max(-15, Math.min(115, startY + (pendingDy / containerH) * 100)).toFixed(3)
+                );
                 liveRef.current.x = finalX;
                 liveRef.current.y = finalY;
-                if (itemRef.current) {
-                    itemRef.current.style.left = `${finalX}%`;
-                    itemRef.current.style.top = `${finalY}%`;
+                applyDomGeometry(finalX, finalY, liveRef.current.rotation, liveRef.current.scale, 0, 0);
+                if (commitIfMoved) {
+                    onChange(item.id, { x: finalX, y: finalY });
+                    onCommit?.();
                 }
-                onChange({ x: finalX, y: finalY });
-                onCommit?.();
             }
         };
 
-        window.addEventListener('pointermove', onPointerMove, { passive: true });
-        window.addEventListener('pointerup', finishDrag);
-        window.addEventListener('pointercancel', finishDrag);
+        const cancelCleanup = () => cleanup(true);
+        const onPointerEnd = (upEv: PointerEvent) => {
+            if (upEv.pointerId !== pointerId) return;
+            cleanup(true);
+        };
+        const onLostCapture = () => cleanup(true);
+        const onWindowBlur = () => cleanup(true);
+
+        activeCleanupRef.current = cancelCleanup;
+        dragEl.addEventListener('pointermove', onPointerMove, { passive: true });
+        dragEl.addEventListener('pointerup', onPointerEnd);
+        dragEl.addEventListener('pointercancel', onPointerEnd);
+        dragEl.addEventListener('lostpointercapture', onLostCapture);
+        window.addEventListener('blur', onWindowBlur);
     };
 
-    // Smooth Rotate gesture using exact canvas-relative center (never drifts on rotated bounds)
+    // Smooth Rotate gesture using exact canvas-relative center
     const handleRotatePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
         e.stopPropagation();
         e.preventDefault();
         const container = containerRef.current;
         if (!container) return;
 
+        activeCleanupRef.current?.();
+        activeCleanupRef.current = null;
+
         const target = e.currentTarget;
+        const pointerId = e.pointerId;
         try {
-            target.setPointerCapture(e.pointerId);
+            target.setPointerCapture(pointerId);
         } catch {}
 
         isInteractingRef.current = true;
@@ -211,41 +268,54 @@ export const DraggableItem = ({
 
         const startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
         const initialRotation = liveRef.current.rotation;
-        const pointerId = e.pointerId;
+        let finished = false;
 
         const onPointerMove = (moveEv: PointerEvent) => {
             if (moveEv.pointerId !== pointerId) return;
             const currentAngle = Math.atan2(moveEv.clientY - centerY, moveEv.clientX - centerX) * (180 / Math.PI);
-            const delta = currentAngle - startAngle;
-            const newRotation = Math.round(initialRotation + delta);
+            const newRotation = Math.round(initialRotation + (currentAngle - startAngle));
             liveRef.current.rotation = newRotation;
             if (transformRef.current) {
                 transformRef.current.style.transform = `translate3d(-50%, -50%, 0) rotate(${newRotation}deg) scale(${liveRef.current.scale})`;
             }
         };
 
-        const onPointerUp = (upEv: PointerEvent) => {
-            if (upEv.pointerId !== pointerId) return;
+        const cleanup = () => {
+            if (finished) return;
+            finished = true;
             try {
-                target.releasePointerCapture(upEv.pointerId);
+                if (target.hasPointerCapture(pointerId)) {
+                    target.releasePointerCapture(pointerId);
+                }
             } catch {}
-            window.removeEventListener('pointermove', onPointerMove);
-            window.removeEventListener('pointerup', onPointerUp);
-            window.removeEventListener('pointercancel', onPointerUp);
+            target.removeEventListener('pointermove', onPointerMove);
+            target.removeEventListener('pointerup', onPointerEnd);
+            target.removeEventListener('pointercancel', onPointerEnd);
+            target.removeEventListener('lostpointercapture', cleanup);
+            window.removeEventListener('blur', cleanup);
             isInteractingRef.current = false;
+            if (activeCleanupRef.current === cleanup) activeCleanupRef.current = null;
 
             const finalRotation = Math.round(liveRef.current.rotation);
             liveRef.current.rotation = finalRotation;
             if (transformRef.current) {
                 transformRef.current.style.transform = `translate3d(-50%, -50%, 0) rotate(${finalRotation}deg) scale(${liveRef.current.scale})`;
             }
-            onChange({ rotation: finalRotation });
+            onChange(item.id, { rotation: finalRotation });
             onCommit?.();
         };
 
-        window.addEventListener('pointermove', onPointerMove, { passive: true });
-        window.addEventListener('pointerup', onPointerUp);
-        window.addEventListener('pointercancel', onPointerUp);
+        const onPointerEnd = (upEv: PointerEvent) => {
+            if (upEv.pointerId !== pointerId) return;
+            cleanup();
+        };
+
+        activeCleanupRef.current = cleanup;
+        target.addEventListener('pointermove', onPointerMove, { passive: true });
+        target.addEventListener('pointerup', onPointerEnd);
+        target.addEventListener('pointercancel', onPointerEnd);
+        target.addEventListener('lostpointercapture', cleanup);
+        window.addEventListener('blur', cleanup);
     };
 
     // Smooth Resize handle gesture using exact canvas-relative center
@@ -255,9 +325,13 @@ export const DraggableItem = ({
         const container = containerRef.current;
         if (!container) return;
 
+        activeCleanupRef.current?.();
+        activeCleanupRef.current = null;
+
         const target = e.currentTarget;
+        const pointerId = e.pointerId;
         try {
-            target.setPointerCapture(e.pointerId);
+            target.setPointerCapture(pointerId);
         } catch {}
 
         isInteractingRef.current = true;
@@ -267,7 +341,7 @@ export const DraggableItem = ({
 
         const initialDist = Math.max(12, Math.hypot(e.clientX - centerX, e.clientY - centerY));
         const initialScale = liveRef.current.scale;
-        const pointerId = e.pointerId;
+        let finished = false;
 
         const onPointerMove = (moveEv: PointerEvent) => {
             if (moveEv.pointerId !== pointerId) return;
@@ -280,44 +354,60 @@ export const DraggableItem = ({
             }
         };
 
-        const onPointerUp = (upEv: PointerEvent) => {
-            if (upEv.pointerId !== pointerId) return;
+        const cleanup = () => {
+            if (finished) return;
+            finished = true;
             try {
-                target.releasePointerCapture(upEv.pointerId);
+                if (target.hasPointerCapture(pointerId)) {
+                    target.releasePointerCapture(pointerId);
+                }
             } catch {}
-            window.removeEventListener('pointermove', onPointerMove);
-            window.removeEventListener('pointerup', onPointerUp);
-            window.removeEventListener('pointercancel', onPointerUp);
+            target.removeEventListener('pointermove', onPointerMove);
+            target.removeEventListener('pointerup', onPointerEnd);
+            target.removeEventListener('pointercancel', onPointerEnd);
+            target.removeEventListener('lostpointercapture', cleanup);
+            window.removeEventListener('blur', cleanup);
             isInteractingRef.current = false;
+            if (activeCleanupRef.current === cleanup) activeCleanupRef.current = null;
 
             const finalScale = Number(liveRef.current.scale.toFixed(3));
             liveRef.current.scale = finalScale;
             if (transformRef.current) {
                 transformRef.current.style.transform = `translate3d(-50%, -50%, 0) rotate(${liveRef.current.rotation}deg) scale(${finalScale})`;
             }
-            onChange({ scale: finalScale });
+            onChange(item.id, { scale: finalScale });
             onCommit?.();
         };
 
-        window.addEventListener('pointermove', onPointerMove, { passive: true });
-        window.addEventListener('pointerup', onPointerUp);
-        window.addEventListener('pointercancel', onPointerUp);
+        const onPointerEnd = (upEv: PointerEvent) => {
+            if (upEv.pointerId !== pointerId) return;
+            cleanup();
+        };
+
+        activeCleanupRef.current = cleanup;
+        target.addEventListener('pointermove', onPointerMove, { passive: true });
+        target.addEventListener('pointerup', onPointerEnd);
+        target.addEventListener('pointercancel', onPointerEnd);
+        target.addEventListener('lostpointercapture', cleanup);
+        window.addEventListener('blur', cleanup);
     };
+
+    const renderX = isInteractingRef.current ? liveRef.current.x : state.x;
+    const renderY = isInteractingRef.current ? liveRef.current.y : state.y;
+    const renderRot = isInteractingRef.current ? liveRef.current.rotation : state.rotation;
+    const renderScale = isInteractingRef.current ? liveRef.current.scale : state.scale;
 
     return (
         <div
             ref={itemRef}
             data-canvas-item-id={item.id}
             onPointerDown={handleBodyPointerDown}
-            onClick={(e) => {
-                e.stopPropagation();
-                onSelect();
-            }}
+            onClick={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.preventDefault()}
             style={{
                 position: 'absolute',
-                left: `${state.x}%`,
-                top: `${state.y}%`,
+                left: `${renderX}%`,
+                top: `${renderY}%`,
                 zIndex: isSelected ? Math.max(state.zIndex, 1000) : state.zIndex,
                 width: 0,
                 height: 0,
@@ -335,8 +425,10 @@ export const DraggableItem = ({
                 style={{
                     position: 'absolute',
                     width: '150px',
-                    transform: `translate3d(-50%, -50%, 0) rotate(${state.rotation}deg) scale(${state.scale})`,
+                    transform: `translate3d(-50%, -50%, 0) rotate(${renderRot}deg) scale(${renderScale})`,
                     willChange: 'transform',
+                    backfaceVisibility: 'hidden',
+                    WebkitBackfaceVisibility: 'hidden',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
@@ -348,18 +440,20 @@ export const DraggableItem = ({
                 }}
             >
                 <div className="relative w-full h-full p-0">
-                    {/* Image */}
+                    {/* Image (no heavy drop-shadow filter during drag so WebKit stays 120fps) */}
                     <div className="relative w-full h-full overflow-visible pointer-events-none select-none">
                         {(item.imageUrl || (item as any).image_url) && (
                             <img
                                 src={resolveImageUrl(item.imageUrl || (item as any).image_url)}
                                 alt={item.name}
                                 crossOrigin="anonymous"
-                                className="w-full h-auto object-contain drop-shadow-md pointer-events-none select-none"
+                                decoding="async"
+                                className="w-full h-auto object-contain pointer-events-none select-none"
                                 style={{
                                     WebkitTouchCallout: 'none',
                                     WebkitUserSelect: 'none',
                                     userSelect: 'none',
+                                    transform: 'translateZ(0)',
                                 }}
                                 draggable={false}
                             />
@@ -377,7 +471,7 @@ export const DraggableItem = ({
                                     onPointerDown={(e) => e.stopPropagation()}
                                     onClick={(e) => {
                                         e.stopPropagation();
-                                        onRemove();
+                                        onRemove(item.id);
                                     }}
                                     className="bg-red-500 text-white p-1.5 rounded-full shadow-md hover:scale-110 active:scale-95 transition-transform cursor-pointer"
                                     aria-label="Eliminar prenda"
@@ -411,4 +505,4 @@ export const DraggableItem = ({
             </div>
         </div>
     );
-};
+});

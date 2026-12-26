@@ -36,7 +36,12 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
     const containerRef = useRef<HTMLDivElement>(null);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [itemStates, setItemStates] = useState<Record<string, ItemState>>({});
-    const [maxZIndex, setMaxZIndex] = useState(10);
+    const maxZIndexRef = useRef(10);
+    const isPinchingRef = useRef(false);
+    const initialStateRef = useRef(initialState);
+    initialStateRef.current = initialState;
+    const onRemoveItemRef = useRef(onRemoveItem);
+    onRemoveItemRef.current = onRemoveItem;
 
     // Live transform registry for 120fps pinch-to-zoom without React re-renders mid-gesture
     const liveScaleAppliersRef = useRef<Map<string, (scale: number) => void>>(new Map());
@@ -143,7 +148,7 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
             items.forEach((item, index) => {
                 if (!next[item.id]) {
                     hasChanges = true;
-                    const saved = initialState?.[item.id];
+                    const saved = initialStateRef.current?.[item.id];
                     
                     const col = index % 3;
                     const row = Math.floor(index / 3);
@@ -176,7 +181,7 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
 
             return prev;
         });
-    }, [items, initialState, commitToHistory]);
+    }, [items, commitToHistory]);
 
     useImperativeHandle(ref, () => ({
         getItemsState: () => latestItemStatesRef.current,
@@ -214,16 +219,6 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
         }
     }), [undo, redo]);
 
-    const handleSelect = (id: string) => {
-        setSelectedId(id);
-        const currentZ = latestItemStatesRef.current[id]?.zIndex ?? 0;
-        if (currentZ >= maxZIndex) return;
-        // Bring to front
-        const nextZ = maxZIndex + 1;
-        setMaxZIndex(nextZ);
-        updateState(id, { zIndex: nextZ });
-    };
-
     const updateState = useCallback((id: string, updates: Partial<ItemState>) => {
         const current = latestItemStatesRef.current[id];
         if (!current) return;
@@ -236,6 +231,19 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
             ...prev,
             [id]: prev[id] ? { ...prev[id], ...updates } : merged
         }));
+    }, []);
+
+    const handleSelect = useCallback((id: string) => {
+        setSelectedId(id);
+        const currentZ = latestItemStatesRef.current[id]?.zIndex ?? 0;
+        if (currentZ >= maxZIndexRef.current) return;
+        const nextZ = maxZIndexRef.current + 1;
+        maxZIndexRef.current = nextZ;
+        updateState(id, { zIndex: nextZ });
+    }, [updateState]);
+
+    const handleRemove = useCallback((id: string) => {
+        onRemoveItemRef.current?.(id);
     }, []);
 
     const handleCommit = useCallback(() => {
@@ -285,6 +293,7 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
                 const itemState = latestItemStatesRef.current[targetId];
                 if (!itemState) return;
                 pinchActive = true;
+                isPinchingRef.current = true;
                 pinchItemId = targetId;
                 pinchStartDist = Math.max(10, getTouchDistance(e.touches[0], e.touches[1]));
                 pinchStartScale = itemState.scale ?? 1;
@@ -309,6 +318,7 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
         };
 
         const finishPinch = () => {
+            isPinchingRef.current = false;
             if (!pinchActive || !pinchItemId) return;
             const committedId = pinchItemId;
             const committedScale = pinchLastScale;
@@ -329,18 +339,21 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
         container.addEventListener('touchmove', onTouchMove, { passive: false });
         container.addEventListener('touchend', onTouchEnd, { passive: true });
         container.addEventListener('touchcancel', finishPinch, { passive: true });
+        window.addEventListener('blur', finishPinch);
 
         return () => {
+            isPinchingRef.current = false;
             container.removeEventListener('touchstart', onTouchStart);
             container.removeEventListener('touchmove', onTouchMove);
             container.removeEventListener('touchend', onTouchEnd);
             container.removeEventListener('touchcancel', finishPinch);
+            window.removeEventListener('blur', finishPinch);
         };
     }, [updateState, commitToHistory]);
 
     return (
         <div
-            className="w-full h-full min-h-[320px] bg-white overflow-hidden relative touch-none select-none"
+            className="w-full h-full min-h-[320px] bg-white overflow-hidden relative touch-none select-none overscroll-none"
             ref={containerRef}
             onClick={() => setSelectedId(null)} // Click background to deselect
             onContextMenu={(e) => e.preventDefault()}
@@ -350,6 +363,7 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
                 WebkitUserSelect: 'none',
                 WebkitTouchCallout: 'none',
                 WebkitTapHighlightColor: 'transparent',
+                contain: 'layout style',
             }}
         >
             {/* Grid pattern background */}
@@ -368,11 +382,12 @@ export const FreeDragCanvas = forwardRef<FreeDragCanvasRef, FreeDragCanvasProps>
                         item={item}
                         state={state}
                         isSelected={selectedId === item.id}
-                        onSelect={() => handleSelect(item.id)}
-                        onChange={(updates) => updateState(item.id, updates)}
+                        onSelect={handleSelect}
+                        onChange={updateState}
                         onCommit={handleCommit}
-                        onRemove={() => onRemoveItem?.(item.id)}
+                        onRemove={handleRemove}
                         containerRef={containerRef}
+                        isPinchingRef={isPinchingRef}
                         registerLiveTransform={registerLiveTransform}
                     />
                 );

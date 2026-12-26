@@ -13,8 +13,12 @@ html {
   -webkit-overflow-scrolling: touch;
   font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
   letter-spacing: -0.022em;
-  scrollbar-gutter: stable;
   touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  max-width: 100%;
   background-color: var(--background);
   min-height: 100%;
 }
@@ -2536,6 +2540,13 @@ input:focus, textarea:focus, select:focus {
    ============================================ */
 @media (max-width: 767px), (hover: none) and (pointer: coarse) {
   html,
+  body {
+    touch-action: pan-x pan-y;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
+
+  html,
   body,
   body * {
     -webkit-user-select: none !important;
@@ -2556,6 +2567,13 @@ input:focus, textarea:focus, select:focus {
     -webkit-user-select: text !important;
     user-select: text !important;
     -webkit-touch-callout: default !important;
+  }
+
+  /* Prevent iOS Safari / WKWebView automatic viewport zoom on input focus */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
   }
 }
 
