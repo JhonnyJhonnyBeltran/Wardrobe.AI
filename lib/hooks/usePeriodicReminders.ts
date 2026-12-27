@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { useUser } from '@/store/userStore';
 import { useRealtimeStore } from '@/store/realtimeStore';
 import { useNotificationSettingsStore } from '@/store/notificationSettingsStore';
@@ -8,6 +9,7 @@ import { useLanguageStore } from '@/store/languageStore';
 import { sendSystemNotification } from '@/lib/notifications/desktopNotification';
 import { getScheduledRemindersForLanguage, type SupportedNotificationLang } from '@/lib/notifications/notificationCopy';
 import { getDeviceGpsCoords } from '@/lib/location/locationSettings';
+import { hasAnyEngagementToday } from '@/lib/notifications/dailyActivityTracker';
 
 const DAILY_STORAGE_KEY_PREFIX = 'klozet_daily_scheduled_reminder_';
 const COORDS_CACHE_KEY = 'klozet_weather_coords_cache';
@@ -161,11 +163,18 @@ export function usePeriodicReminders() {
 
   useEffect(() => {
     if (!user?.id) return;
+    // On native iOS/Android, UNUserNotificationCenter (nativeSchedule.ts) owns all scheduled reminders.
+    // Running web periodic reminders on native caused duplicate notifications!
+    if (Capacitor.isNativePlatform()) return;
 
     const storageKey = `${DAILY_STORAGE_KEY_PREFIX}${user.id}`;
 
     const checkSchedule = () => {
       if (typeof window === 'undefined') return;
+      // If user already engaged today (opened app, liked, uploaded garment, created outfit, or added to calendar),
+      // do not spam redundant "upload garment / create outfit" nudges.
+      if (hasAnyEngagementToday()) return;
+
       const now = new Date();
       const currentHour = now.getHours();
       const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
@@ -177,7 +186,7 @@ export function usePeriodicReminders() {
         return; // Already sent today's scheduled notification
       }
 
-      // Trigger if user is in one of the scheduled windows: 08:00, 15:00, or 16:00
+      // Trigger if user is in one of the scheduled windows: 08:00, 14:00, or 20:00
       if (TARGET_HOURS.includes(currentHour)) {
         triggerScheduledReminder(currentHour, todayKey, storageKey);
       }

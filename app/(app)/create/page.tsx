@@ -54,6 +54,7 @@ import { MobileItemSelector } from '@/components/Creator/MobileItemSelector';
 import { supabase } from '@/lib/supabase/client';
 import { uploadImage, BUCKETS } from '@/lib/supabase/storage';
 import { resolveImageUrl } from '@/lib/imageUtils';
+import { recordDailyActivity } from '@/lib/notifications/dailyActivityTracker';
 
 function resolveItemSlot(item: { category?: string | null; name?: string | null }): string {
     const cat = (item.category || '').toLowerCase();
@@ -703,6 +704,10 @@ function CreateOutfitContent() {
 
                 if (itemsError) throw itemsError;
             }
+
+            try {
+                recordDailyActivity('createdOutfit', { isPro });
+            } catch {}
 
             // Sync with calendar_outfits if scheduledDate is provided and user is premium
             if (scheduledDate && savedOutfitId && user) {

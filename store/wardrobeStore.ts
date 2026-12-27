@@ -12,6 +12,7 @@ import {
 import { Database } from '@/lib/supabase/database.types';
 import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
 import { resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
+import { recordDailyActivity } from '@/lib/notifications/dailyActivityTracker';
 
 type ClothingItemRow = Database['public']['Tables']['clothing_items']['Row'];
 
@@ -206,6 +207,10 @@ export const useWardrobeStore = create<WardrobeState>((set, get) => ({
         .single();
 
       if (insertError) throw insertError;
+
+      try {
+        recordDailyActivity('uploadedGarment');
+      } catch {}
 
       const dbItem = data as ClothingItemRow;
       const newItem: ClothingItem = {

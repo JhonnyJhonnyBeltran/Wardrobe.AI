@@ -13,6 +13,7 @@ import { useUser } from '@/store/userStore';
 import { useNotificationSettingsStore } from '@/store/notificationSettingsStore';
 import { sendSystemNotification, requestSystemNotificationPermission } from '@/lib/notifications/desktopNotification';
 import { setupNativeBackgroundReminders } from '@/lib/notifications/nativeSchedule';
+import { recordDailyActivity } from '@/lib/notifications/dailyActivityTracker';
 import { getNotificationUiCopy } from '@/lib/notifications/notificationCopy';
 import { useLanguageStore } from '@/store/languageStore';
 
@@ -56,8 +57,10 @@ export function RealtimeProvider({
                 window.location.href = url;
               }
             });
-            // Ensure native iOS background reminders are scheduled in UNUserNotificationCenter
-            setupNativeBackgroundReminders();
+            // Record that the user opened the app today so redundant reminders are cancelled for today
+            recordDailyActivity('openedApp', { isPro: Boolean((user as any)?.isPro), skipResync: true });
+            // Ensure native iOS smart background reminders are synced in UNUserNotificationCenter
+            setupNativeBackgroundReminders(false, undefined, Boolean((user as any)?.isPro));
           }).catch(() => {});
         }
       }).catch(() => {});

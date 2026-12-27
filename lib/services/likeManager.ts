@@ -5,6 +5,7 @@ import { useSearchStore } from '@/store/searchStore';
 import { useTourStore } from '@/store/tourStore';
 import { supabase } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { recordDailyActivity } from '@/lib/notifications/dailyActivityTracker';
 
 class LikeManager {
   private pendingLikes = new Map<string, boolean>();
@@ -45,9 +46,10 @@ class LikeManager {
       console.warn('[LikeManager] Error updating stores:', e);
     }
 
-    // Guided tour real-time trigger when user gives a like
+    // Guided tour real-time trigger + smart daily activity tracker when user gives a like
     if (nextLiked) {
       try {
+        recordDailyActivity('liked');
         useTourStore.getState().markStepComplete('explore_like', '¡Has entrenado tu algoritmo dando like a un look!', true);
       } catch (tourErr) {
         console.warn('[LikeManager] Error updating tour step:', tourErr);

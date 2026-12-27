@@ -31,6 +31,7 @@ import {
 } from '@/lib/trips/userTrips';
 import TripPlannerModal from '@/components/TripPlannerModal';
 import { scheduleTripPlanningNotifications } from '@/lib/notifications/nativeSchedule';
+import { recordDailyActivity } from '@/lib/notifications/dailyActivityTracker';
 import { haptics } from '@/lib/haptic';
 
 // Helper to format date as YYYY-MM-DD in exact local calendar timezone
@@ -759,6 +760,7 @@ export default function OutfitCalendar({
       const hadTodayOutfitBefore = (calendarData[todayKeyNow] || []).length > 0;
       if (isAssigningToday) {
         try {
+          recordDailyActivity('addedToCalendar');
           sessionStorage.setItem('klozet_streak_bounce', '1');
         } catch {}
         const pickedOutfit: any = userOutfits.find((o: any) => o.id === outfitId);
