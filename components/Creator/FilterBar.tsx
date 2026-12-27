@@ -71,16 +71,16 @@ export function FilterBar({
     const [showTypePicker, setShowTypePicker] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
 
-    // Close dropdowns when clicking outside
+    // Close dropdowns when clicking/tapping outside
     useEffect(() => {
-        function handleClickOutside(event: MouseEvent) {
+        function handleClickOutside(event: PointerEvent) {
             if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
                 setShowColorPicker(false);
                 setShowTypePicker(false);
             }
         }
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        document.addEventListener('pointerdown', handleClickOutside);
+        return () => document.removeEventListener('pointerdown', handleClickOutside);
     }, []);
 
     return (
@@ -93,7 +93,7 @@ export function FilterBar({
                     placeholder="Buscar prendas..."
                     value={searchQuery}
                     onChange={(e) => onSearchChange(e.target.value)}
-                    className="w-full pl-10 pr-10 py-2.5 bg-[var(--background-secondary)] rounded-xl text-sm outline-none text-[var(--foreground)] placeholder:text-[var(--foreground-tertiary)]"
+                    className="w-full pl-10 pr-10 py-2.5 bg-[var(--background-secondary)] rounded-xl text-base lg:text-sm outline-none text-[var(--foreground)] placeholder:text-[var(--foreground-tertiary)]"
                 />
                 {searchQuery && (
                     <button

@@ -155,23 +155,30 @@ export default function CreatePostPage() {
         fetchStyles();
     }, []);
 
-    // Initialize user's preferred styles if new post
+    // Initialize user's preferred styles once for new post
+    const hasInitializedStylesRef = useRef(false);
     useEffect(() => {
+        if (hasInitializedStylesRef.current) return;
         if (user?.preferredStyles && selectedStyles.length === 0 && !searchParams.get('postId')) {
+            hasInitializedStylesRef.current = true;
             setSelectedStyles(user.preferredStyles);
         }
-    }, [user?.preferredStyles]);
+    }, [user?.preferredStyles, selectedStyles.length, searchParams]);
 
     const toggleStyleTag = (styleSlugOrId: string) => {
         haptics.selection();
-        setSelectedStyles(prev => 
-            prev.includes(styleSlugOrId)
-                ? prev.filter(s => s !== styleSlugOrId)
-                : [...prev, styleSlugOrId]
-        );
+        setSelectedStyles(prev => {
+            const matchedStyle = availableStyles.find(s => s.slug === styleSlugOrId || s.id === styleSlugOrId);
+            const keysToMatch = new Set([styleSlugOrId, matchedStyle?.slug, matchedStyle?.id].filter(Boolean) as string[]);
+            const isSelected = prev.some(s => keysToMatch.has(s));
+            return isSelected
+                ? prev.filter(s => !keysToMatch.has(s))
+                : [...prev, styleSlugOrId];
+        });
     };
 
     const toggleOutfitFavorite = async (outfit: any, currentFav: boolean) => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
         const newFav = !currentFav;
         setUserOutfits(prev => prev.map(o => o.id === outfit.id ? { ...o, favorite: newFav } : o));
         
@@ -332,12 +339,32 @@ export default function CreatePostPage() {
         }
     };
 
-    // Fetch user outfits
+    // Fetch user outfits (offline-first from localStorage cache, then background refresh when online)
     const fetchOutfits = async () => {
         if (!user) return;
-        setLoadingOutfits(true);
+        let hasLocal = userOutfits.length > 0;
+
+        if (!hasLocal) {
+            try {
+                const raw = localStorage.getItem(`klozet_closet_outfits_${user.id}`);
+                if (raw) {
+                    const cached = JSON.parse(raw);
+                    if (Array.isArray(cached) && cached.length > 0) {
+                        setUserOutfits(cached.map(normalizeOutfit));
+                        hasLocal = true;
+                    }
+                }
+            } catch {}
+        }
+
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            setLoadingOutfits(false);
+            return;
+        }
+
+        if (!hasLocal) setLoadingOutfits(true);
         try {
-            const { data, error } = await supabase
+            const { data } = await supabase
                 .from('outfits')
                 .select('*, outfit_items(position_x, position_y, scale, rotation, layer_order, clothing_item:clothing_items(*))')
                 .eq('user_id', user.id)
@@ -1009,7 +1036,7 @@ export default function CreatePostPage() {
                         ) : (
                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                                 {filteredOutfits.map(outfit => (
-                                    <div key={outfit.id} onClick={() => handleOutfitSelect(outfit)} className="cursor-pointer">
+                                    <div key={outfit.id} className="cursor-pointer touch-manipulation">
                                         <OutfitCard
                                             outfit={outfit}
                                             index={0}

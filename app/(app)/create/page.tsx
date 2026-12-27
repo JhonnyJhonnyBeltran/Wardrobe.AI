@@ -53,6 +53,21 @@ import { MobileItemSelector } from '@/components/Creator/MobileItemSelector';
 
 import { supabase } from '@/lib/supabase/client';
 import { uploadImage, BUCKETS } from '@/lib/supabase/storage';
+import { resolveImageUrl } from '@/lib/imageUtils';
+
+function resolveItemSlot(item: { category?: string | null; name?: string | null }): string {
+    const cat = (item.category || '').toLowerCase();
+    const name = (item.name || '').toLowerCase();
+    if (['top', 'shirt', 'blouse', 't-shirt', 'sweater', 'jersey'].includes(cat)) return 'top';
+    if (['bottom', 'pants', 'skirt', 'jeans', 'shorts', 'dress'].includes(cat)) return 'bottom';
+    if (['shoes', 'boots', 'sneakers', 'sandals'].includes(cat)) return 'shoes';
+    if (['outerwear', 'jacket', 'coat', 'blazer'].includes(cat)) return 'layer';
+    if (cat === 'headwear') return 'headwear';
+    if (cat === 'accessory' && (name.includes('sombrero') || name.includes('gorra') || name.includes('gafas'))) {
+        return 'headwear';
+    }
+    return 'accessories';
+}
 import Image from 'next/image';
 import Link from 'next/link';
 import { useUiStore } from '@/store/uiStore';
@@ -142,27 +157,43 @@ function CreateOutfitContent() {
     const mobileCanvasRef = useRef<FreeDragCanvasRef>(null);
     const desktopCanvasRef = useRef<FreeDragCanvasRef>(null);
     const exportedImageRef = useRef<string | null>(null);
+    const isTransitioningStepRef = useRef(false);
 
     // Snapshot live canvas positions (and preview image when moving to details) before leaving canvas
     const goToMobileStep = useCallback(async (nextStep: 'selection' | 'canvas' | 'details') => {
+        if (isTransitioningStepRef.current) return;
+        isTransitioningStepRef.current = true;
         try {
-            (document.activeElement as HTMLElement | null)?.blur?.();
-            window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
-        } catch {}
-        if (mobileStep === 'canvas' && mobileCanvasRef.current) {
-            const snapshot = mobileCanvasRef.current.getItemsState();
-            if (snapshot && Object.keys(snapshot).length > 0) {
-                setCanvasState(prev => ({ ...prev, ...snapshot }));
-            }
-            if (nextStep === 'details') {
-                try {
-                    exportedImageRef.current = await mobileCanvasRef.current.exportToImage();
-                } catch {
-                    exportedImageRef.current = null;
+            try {
+                (document.activeElement as HTMLElement | null)?.blur?.();
+                window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+            } catch {}
+            if (mobileStep === 'canvas' && mobileCanvasRef.current) {
+                const snapshot = mobileCanvasRef.current.getItemsState();
+                if (snapshot && Object.keys(snapshot).length > 0) {
+                    setCanvasState(prev => ({ ...prev, ...snapshot }));
+                }
+                if (nextStep === 'details') {
+                    // Never hang offline or on slow WiFi waiting for html2canvas
+                    const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+                    if (isOnline) {
+                        try {
+                            exportedImageRef.current = await Promise.race([
+                                mobileCanvasRef.current.exportToImage(),
+                                new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+                            ]);
+                        } catch {
+                            exportedImageRef.current = null;
+                        }
+                    } else {
+                        exportedImageRef.current = null;
+                    }
                 }
             }
+            setMobileStep(nextStep);
+        } finally {
+            isTransitioningStepRef.current = false;
         }
-        setMobileStep(nextStep);
     }, [mobileStep]);
 
     const getActiveCanvas = useCallback(() => {
@@ -194,10 +225,22 @@ function CreateOutfitContent() {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [getActiveCanvas]);
 
-    // Flatten selections to a single list for FreeDragCanvas
+    // Flatten selections to a deduplicated list for FreeDragCanvas
     const flatItems = useMemo(() => {
-        return Object.values(selections).flat();
+        const seen = new Set<string>();
+        const out: ClothingItem[] = [];
+        for (const list of Object.values(selections)) {
+            for (const item of list) {
+                if (!seen.has(item.id)) {
+                    seen.add(item.id);
+                    out.push(item);
+                }
+            }
+        }
+        return out;
     }, [selections]);
+
+    const selectedIdSet = useMemo(() => new Set(flatItems.map(i => i.id)), [flatItems]);
 
     // Auto-scroll floating selected garments carousel to the latest added garment
     const prevFlatCountRef = useRef(0);
@@ -448,16 +491,19 @@ function CreateOutfitContent() {
         loadPreselectedItems();
     }, [outfitId, itemIdsParam, outfitNameParam, occasionParam]);
 
-    // Helpers
+    // Helpers — deduplicated across all slots so tapping any garment is instant & never creates duplicate keys
     const handleSelect = useCallback((slotId: string, item: ClothingItem) => {
         setSelections(prev => {
-            const currentItems = prev[slotId] || [];
-            const isAlreadySelected = currentItems.some(i => i.id === item.id);
-            if (isAlreadySelected) {
-                return { ...prev, [slotId]: currentItems.filter(i => i.id !== item.id) };
-            } else {
-                return { ...prev, [slotId]: [...currentItems, item] };
+            const isAlreadyAnywhere = Object.values(prev).some(list => list.some(i => i.id === item.id));
+            if (isAlreadyAnywhere) {
+                const next: Record<string, ClothingItem[]> = {};
+                for (const key of Object.keys(prev)) {
+                    next[key] = prev[key].filter(i => i.id !== item.id);
+                }
+                return next;
             }
+            const currentItems = prev[slotId] || [];
+            return { ...prev, [slotId]: [...currentItems, item] };
         });
     }, []);
 
@@ -895,46 +941,37 @@ function CreateOutfitContent() {
                                             <div className="col-span-full flex flex-col items-center justify-center py-12 text-center text-[var(--foreground-secondary)]">
                                                 <p>No se encontraron prendas con estos filtros.</p>
                                             </div>
-                                        ) : (
+                                        ) : !isDesktop ? (
                                             filteredItems.map(item => {
-                                                let slot = 'accessories';
-                                                const cat = item.category?.toLowerCase() || '';
-                                                if (['top', 'shirt', 'blouse', 't-shirt', 'sweater', 'jersey'].includes(cat)) slot = 'top';
-                                                else if (['bottom', 'pants', 'skirt', 'jeans', 'shorts', 'dress'].includes(cat)) slot = 'bottom';
-                                                else if (['shoes', 'boots', 'sneakers', 'sandals'].includes(cat)) slot = 'shoes';
-                                                else if (['outerwear', 'jacket', 'coat', 'blazer'].includes(cat)) slot = 'layer';
-                                                else if (cat === 'accessory') {
-                                                    if (item.name.toLowerCase().includes('sombrero') || item.name.toLowerCase().includes('gorra') || item.name.toLowerCase().includes('gafas')) {
-                                                        slot = 'headwear';
-                                                    }
-                                                }
-
-                                                const isSelected = selections[slot]?.some(i => i.id === item.id);
+                                                const slot = resolveItemSlot(item);
+                                                const isSelected = selectedIdSet.has(item.id);
 
                                                 return (
                                                     <div
                                                         key={item.id}
                                                         onClick={() => handleSelect(slot, item)}
-                                                        className={`cursor-pointer group relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#f8f9fa] dark:bg-[#111] transition-all flex flex-col ${isSelected
+                                                        className={`cursor-pointer touch-manipulation select-none group relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#f8f9fa] dark:bg-[#111] transition-colors flex flex-col ${isSelected
                                                             ? 'ring-2 ring-inset ring-[var(--brand-pink)]'
                                                             : 'ring-1 ring-inset ring-[var(--border-color)]'
                                                             }`}
                                                     >
                                                         {item.favorite && (
-                                                            <div className="absolute top-2 right-3 z-10 text-[var(--brand-pink)] drop-shadow-md">
+                                                            <div className="absolute top-2 right-3 z-10 text-[var(--brand-pink)]">
                                                                 <Heart className="w-4 h-4 fill-current" />
                                                             </div>
                                                         )}
                                                         <div className="flex-1 w-full relative bg-transparent flex items-center justify-center">
                                                             <img
-                                                                src={item.imageUrl}
-                                                                alt={item.name}
-                                                                className="w-full h-full object-contain p-2"
+                                                                src={resolveImageUrl(item.imageUrl)}
+                                                                alt={item.name || 'Prenda'}
+                                                                crossOrigin="anonymous"
+                                                                decoding="async"
+                                                                className="w-full h-full object-contain p-2 pointer-events-none select-none"
                                                                 loading="lazy"
                                                             />
                                                             {isSelected && (
                                                                 <div className="absolute inset-0 bg-[var(--brand-pink)]/10 flex items-center justify-center">
-                                                                    <div className="bg-[var(--brand-pink)] text-white rounded-full p-2 shadow-lg scale-110">
+                                                                    <div className="bg-[var(--brand-pink)] text-white rounded-full p-2 shadow-lg">
                                                                         <Check className="w-5 h-5" />
                                                                     </div>
                                                                 </div>
@@ -943,7 +980,7 @@ function CreateOutfitContent() {
                                                     </div>
                                                 );
                                             })
-                                        )}
+                                        ) : null}
                                     </div>
                                 </div>
                             </motion.div>
@@ -1277,27 +1314,29 @@ function CreateOutfitContent() {
                                         return (
                                             <div
                                                 key={item.id}
-                                                onClick={() => handleSelect(slot, item)}
-                                                className={`cursor-pointer group relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#f8f9fa] dark:bg-[#111] transition-all duration-300 flex flex-col ${isSelected
+                                                onClick={() => handleSelect(resolveItemSlot(item), item)}
+                                                className={`cursor-pointer touch-manipulation select-none group relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#f8f9fa] dark:bg-[#111] transition-colors flex flex-col ${selectedIdSet.has(item.id)
                                                     ? 'ring-2 ring-inset ring-[var(--brand-pink)]'
                                                     : 'ring-1 ring-inset ring-[var(--border-color)]'
                                                     }`}
                                             >
                                                 {item.favorite && (
-                                                    <div className="absolute top-2 right-3 z-10 text-[var(--brand-pink)] drop-shadow-md">
+                                                    <div className="absolute top-2 right-3 z-10 text-[var(--brand-pink)]">
                                                         <Heart className="w-4 h-4 fill-current" />
                                                     </div>
                                                 )}
                                                 <div className="flex-1 w-full relative bg-transparent flex items-center justify-center">
                                                     <img
-                                                        src={item.imageUrl}
-                                                        alt={item.name}
-                                                        className="w-full h-full object-contain p-2"
+                                                        src={resolveImageUrl(item.imageUrl)}
+                                                        alt={item.name || 'Prenda'}
+                                                        crossOrigin="anonymous"
+                                                        decoding="async"
+                                                        className="w-full h-full object-contain p-2 pointer-events-none select-none"
                                                         loading="lazy"
                                                     />
-                                                    {isSelected && (
+                                                    {selectedIdSet.has(item.id) && (
                                                         <div className="absolute inset-0 bg-[var(--brand-pink)]/10 flex items-center justify-center">
-                                                            <div className="bg-[var(--brand-pink)] text-white rounded-full p-2 shadow-lg scale-110">
+                                                            <div className="bg-[var(--brand-pink)] text-white rounded-full p-2 shadow-lg">
                                                                 <Check className="w-5 h-5" />
                                                             </div>
                                                         </div>
@@ -1343,14 +1382,13 @@ function CreateOutfitContent() {
                         </div>
 
                         {/* 2. Desktop Canvas (TOP POSITION, ASPECT 3:4, NOT SQUARE!) */}
-                        <div className="w-full aspect-[3/4] max-h-[540px] min-h-[440px] overflow-hidden shadow-sm bg-white dark:bg-zinc-950 border border-[var(--border-color)] rounded-3xl relative shrink-0">
+                        <div className="w-full aspect-[3/4] max-h-[540px] min-h-[440px] overflow-hidden shadow-sm bg-white dark:bg-zinc-950 border border-[var(--border-color)] rounded-3xl relative shrink-0 touch-none select-none overscroll-none">
                             {isDesktop && (
                                 <FreeDragCanvas
                                     ref={desktopCanvasRef}
                                     items={flatItems}
                                     onRemoveItem={handleRemoveItem}
                                     initialState={canvasState}
-                                    onStateChange={setCanvasState}
                                     onHistoryChange={(u, r) => {
                                         setCanUndo(u);
                                         setCanRedo(r);
@@ -1617,35 +1655,29 @@ function CreateOutfitContent() {
                             style={{ WebkitOverflowScrolling: 'touch' }}
                         >
                             <div className="flex items-center -space-x-3 mx-auto">
-                                <AnimatePresence mode="popLayout">
-                                    {flatItems.map((item, idx) => (
-                                        <motion.button
-                                            key={item.id}
-                                            layout
-                                            type="button"
-                                            initial={{ opacity: 0, scale: 0.55, y: 18 }}
-                                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                                            exit={{ opacity: 0, scale: 0.45, y: 14 }}
-                                            transition={{ type: 'spring', stiffness: 460, damping: 28 }}
-                                            whileTap={{ scale: 0.88 }}
-                                            onClick={() => {
-                                                try { haptics.tap(); } catch {}
-                                                handleRemoveItem(item.id);
-                                            }}
-                                            style={{ zIndex: idx + 1 }}
-                                            className="relative w-14 h-14 shrink-0 rounded-2xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border border-black/10 dark:border-white/15 shadow-[0_8px_20px_rgba(0,0,0,0.22)] p-1.5 flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
-                                            aria-label={`Quitar ${item.name || 'prenda'}`}
-                                        >
-                                            <img
-                                                src={item.imageUrl}
-                                                alt={item.name}
-                                                className="w-full h-full object-contain pointer-events-none select-none"
-                                                draggable={false}
-                                                loading="lazy"
-                                            />
-                                        </motion.button>
-                                    ))}
-                                </AnimatePresence>
+                                {flatItems.map((item, idx) => (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => {
+                                            try { haptics.tap(); } catch {}
+                                            handleRemoveItem(item.id);
+                                        }}
+                                        style={{ zIndex: idx + 1 }}
+                                        className="relative w-14 h-14 shrink-0 rounded-2xl bg-white dark:bg-zinc-900 border border-black/10 dark:border-white/15 shadow-md p-1.5 flex items-center justify-center cursor-pointer touch-manipulation active:scale-90 transition-transform"
+                                        aria-label={`Quitar ${item.name || 'prenda'}`}
+                                    >
+                                        <img
+                                            src={resolveImageUrl(item.imageUrl)}
+                                            alt={item.name || 'Prenda'}
+                                            crossOrigin="anonymous"
+                                            decoding="async"
+                                            className="w-full h-full object-contain pointer-events-none select-none"
+                                            draggable={false}
+                                            loading="lazy"
+                                        />
+                                    </button>
+                                ))}
                             </div>
                         </div>
 
@@ -1656,14 +1688,9 @@ function CreateOutfitContent() {
                                 glow={true}
                                 className="w-full rounded-full py-3.5 text-sm font-semibold overflow-hidden shadow-xl kz-pink-surface text-white"
                             >
-                                <motion.span
-                                    key={totalSelected}
-                                    initial={{ y: -12, opacity: 0 }}
-                                    animate={{ y: 0, opacity: 1 }}
-                                    className="inline-block"
-                                >
+                                <span className="inline-block">
                                     Continuar al lienzo ({totalSelected})
-                                </motion.span>
+                                </span>
                                 <ArrowRight className="w-4 h-4 ml-2" />
                             </Button>
                         </div>

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
+import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, CalendarDays, X, Plus, Trash2, Shirt, Search, Heart, Edit2, Sun, Cloud, CloudRain, CloudSnow, MapPin, ArrowLeftRight, Lock, Plane, Flame } from 'lucide-react';
 import Link from 'next/link';
 import type { DailyWeatherEntry, WeatherCondition } from '@/app/api/weather/route';
@@ -139,7 +140,7 @@ export default function OutfitCalendar({
       setLoading(true);
     }
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      if (hydratedCache) setLoading(false);
+      setLoading(false);
       return;
     }
     try {
@@ -285,7 +286,7 @@ export default function OutfitCalendar({
       }
     } catch {}
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setOutfitsLoading(!hydrated);
+      setOutfitsLoading(false);
       return;
     }
     if (!hydrated) setOutfitsLoading(true);
@@ -687,6 +688,12 @@ export default function OutfitCalendar({
     if (dateStr < todaySql) {
       setShowPicker(false);
       setOutfitToSwap(null);
+      return;
+    }
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      haptics.error();
+      toast.error('Sin conexión. Reconecta para asignar el outfit.');
       return;
     }
     

@@ -104,9 +104,14 @@ export default function TripPlannerModal({
       let lat: number | undefined;
       let lon: number | undefined;
 
-      // Resolve exact city name & coordinates so weather/location override is accurate
+      // Resolve exact city name & coordinates with 3s timeout so poor/offline WiFi never hangs
       try {
-        const geoRes = await fetch(`/api/weather?city=${encodeURIComponent(cleanDest)}`);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        const geoRes = await fetch(`/api/weather?city=${encodeURIComponent(cleanDest)}`, {
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
         if (geoRes.ok) {
           const geoData = await geoRes.json();
           if (geoData?.city) resolvedCity = geoData.city;

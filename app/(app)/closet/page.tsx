@@ -289,14 +289,25 @@ export default function ClosetPage() {
     });
   };
 
+  const longPressTriggeredRef = useRef(false);
+
   const handleTouchStart = (id: string) => {
     if (selectionMode) return; // if already in selection mode, just ignore long press
+    longPressTriggeredRef.current = false;
     touchTimerRef.current = setTimeout(() => {
+      longPressTriggeredRef.current = true;
       setSelectionMode(true);
       toggleSelection(id);
       if (navigator.vibrate) navigator.vibrate(50);
     }, 500); // 500ms long press sets selection mode
   };
+
+  useEffect(() => {
+    return () => {
+      if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+      setGlobalSelectionMode(false);
+    };
+  }, [setGlobalSelectionMode]);
 
   const handleTouchEnd = () => {
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
@@ -1123,6 +1134,10 @@ export default function ClosetPage() {
                                 : ''
                             }`}
                             onClick={() => {
+                              if (longPressTriggeredRef.current) {
+                                longPressTriggeredRef.current = false;
+                                return;
+                              }
                               if (selectionMode) {
                                 toggleSelection(item.id);
                               } else {

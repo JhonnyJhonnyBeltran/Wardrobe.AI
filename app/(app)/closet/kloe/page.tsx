@@ -601,7 +601,7 @@ export default function KloePage() {
     return () => clearInterval(interval);
   }, [isTyping]);
 
-  useBodyScrollLock(showWardrobeDrawer || showHistoryDrawer || showSavedDrawer);
+  // KloePage already locks html/body scroll natively; avoid double body-scroll-lock mutations on iOS WKWebView
 
   // Load conversations scoped strictly to current user ID
   useEffect(() => {
@@ -843,39 +843,18 @@ export default function KloePage() {
     });
   };
 
-  // Select saved post to attach to input with deep outfit resolution
+  // Select saved post instantaneously (0ms) and enrich outfit items in background when online
+  const selectedPostIdRef = useRef<string | null>(null);
   const handleSelectSavedPost = async (post: any) => {
     haptics.selection();
     if (attachedPost?.id === post.id) {
+      selectedPostIdRef.current = null;
       setAttachedPost(null);
       setShowSavedDrawer(false);
       return;
     }
 
-    let items: any[] = [];
-    if (post.outfit_id) {
-      try {
-        const { data: oi } = await supabase
-          .from('outfit_items')
-          .select('clothing_item_id')
-          .eq('outfit_id', post.outfit_id);
-        if (oi && oi.length > 0) {
-          const itemIds = oi.map((x: any) => x.clothing_item_id).filter(Boolean);
-          if (itemIds.length > 0) {
-            const { data: clothes } = await supabase
-              .from('clothing_items')
-              .select('id, name, category, color, brand, fabric, image_url')
-              .in('id', itemIds);
-            if (clothes) {
-              items = clothes;
-            }
-          }
-        }
-      } catch (e) {
-        console.warn('[Kloe] Error fetching outfit items for saved post:', e);
-      }
-    }
-
+    selectedPostIdRef.current = post.id;
     setAttachedPost({
       id: post.id,
       caption: post.caption || 'Look Guardado',
@@ -883,10 +862,36 @@ export default function KloePage() {
       imageUrl: post.image_url,
       style_ids: post.style_ids,
       outfit_id: post.outfit_id,
-      items: items
+      items: []
     });
     setShowSavedDrawer(false);
     setTimeout(() => inputRef.current?.focus(), 150);
+
+    if (post.outfit_id && (typeof navigator === 'undefined' || navigator.onLine)) {
+      try {
+        const { data: oi } = await supabase
+          .from('outfit_items')
+          .select('clothing_item_id')
+          .eq('outfit_id', post.outfit_id);
+        if (selectedPostIdRef.current !== post.id) return;
+        if (oi && oi.length > 0) {
+          const itemIds = oi.map((x: any) => x.clothing_item_id).filter(Boolean);
+          if (itemIds.length > 0) {
+            const { data: clothes } = await supabase
+              .from('clothing_items')
+              .select('id, name, category, color, brand, fabric, image_url')
+              .in('id', itemIds);
+            if (clothes && selectedPostIdRef.current === post.id) {
+              setAttachedPost((prev: any) =>
+                prev && prev.id === post.id ? { ...prev, items: clothes } : prev
+              );
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('[Kloe] Error fetching outfit items for saved post:', e);
+      }
+    }
   };
 
   // Create a new conversation
