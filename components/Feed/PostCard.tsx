@@ -257,7 +257,7 @@ function PostCard({
                             height={900}
                             quality={82}
                             className="w-full h-full object-cover transform-gpu"
-                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                         />
 
                         {!hideAuthorOverlay && (

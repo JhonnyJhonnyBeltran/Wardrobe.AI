@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, CalendarDays, X, Plus, Trash2, Shirt, Search, Heart, Edit2, Sun, Cloud, CloudRain, CloudSnow, MapPin, ArrowLeftRight, Lock, Plane, Flame } from 'lucide-react';
@@ -804,7 +804,16 @@ export default function OutfitCalendar({
     }
   };
 
+  const removingIdsRef = useRef<Set<string>>(new Set());
+
   const executeRemoveAssignment = async (calendarId: string, isRemovingLastToday: boolean) => {
+    if (removingIdsRef.current.has(calendarId)) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      haptics.error();
+      toast.error('Sin conexión. Reconecta para quitar el outfit.');
+      return;
+    }
+    removingIdsRef.current.add(calendarId);
     try {
       const { error } = await (supabase as any).from('calendar_outfits').delete().eq('id', calendarId);
       if (error) throw error;
@@ -831,6 +840,8 @@ export default function OutfitCalendar({
         message: 'No se pudo quitar el outfit.',
         type: 'error',
       });
+    } finally {
+      removingIdsRef.current.delete(calendarId);
     }
   };
 

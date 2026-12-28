@@ -118,7 +118,8 @@ export default function KloeProModal({
   };
 
   const handleRestorePurchases = async () => {
-    if (restoring || loading) return;
+    if (restoring || loading || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setRestoring(true);
     try {
       haptics.selection();
@@ -135,6 +136,7 @@ export default function KloeProModal({
       toast.error(err?.message || 'No se pudieron restaurar las compras.');
     } finally {
       setRestoring(false);
+      isSubmittingRef.current = false;
     }
   };
 

@@ -131,7 +131,7 @@ const nextConfig: NextConfig = {
   // COMPILER & CONSOLE STRIPPING IN PRODUCTION
   // ============================================================================
   compiler: {
-    removeConsole: process.env.NODE_ENV === 'production',
+    removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error'] } : false,
   },
 
   // ============================================================================

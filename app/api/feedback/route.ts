@@ -95,11 +95,23 @@ export async function POST(request: NextRequest) {
     // 1. Save to local JSON archive
     saveToLocalFallback(feedbackRecord);
 
-    // 2. Save to Supabase database if available
+    // 2. Save to Supabase database using service-role client when available (bypasses RLS for anonymous/expired reports)
     try {
-      await supabase.from('user_feedback').insert([feedbackRecord]);
+      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      if (serviceKey && supabaseUrl) {
+        const { createClient: createAdminClient } = await import('@supabase/supabase-js');
+        const admin = createAdminClient(supabaseUrl, serviceKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { error: dbErr } = await admin.from('user_feedback').insert([feedbackRecord]);
+        if (dbErr) console.error('[FeedbackAPI] Admin DB insert error:', dbErr);
+      } else {
+        const { error: dbErr } = await supabase.from('user_feedback').insert([feedbackRecord]);
+        if (dbErr) console.error('[FeedbackAPI] DB insert error:', dbErr);
+      }
     } catch (dbErr) {
-      console.warn('[FeedbackAPI] DB insert notice (fallback to local active):', dbErr);
+      console.error('[FeedbackAPI] DB insert exception:', dbErr);
     }
 
     // 3. Automated Email Dispatch
@@ -202,10 +214,18 @@ export async function GET(request: NextRequest) {
 
     let items: any[] = [];
 
-    // Try Supabase first
+    // Try Supabase first with service-role client (required by RLS policy)
     try {
-      const supabase = await createClient();
-      let query = supabase.from('user_feedback').select('*').order('created_at', { ascending: false });
+      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      let dbClient: any = await createClient();
+      if (serviceKey && supabaseUrl) {
+        const { createClient: createAdminClient } = await import('@supabase/supabase-js');
+        dbClient = createAdminClient(supabaseUrl, serviceKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+      }
+      let query = dbClient.from('user_feedback').select('*').order('created_at', { ascending: false });
       if (category) query = query.eq('category', category);
       if (status) query = query.eq('status', status);
 

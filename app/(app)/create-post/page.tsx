@@ -439,8 +439,15 @@ export default function CreatePostPage() {
         return true;
     };
 
+    const isPublishingRef = useRef(false);
+
     const handlePublish = async () => {
-        if (publishing || !validatePost() || !user) return;
+        if (publishing || isPublishingRef.current || !validatePost() || !user) return;
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            setErrorMessage('Sin conexión. Reconecta para publicar.');
+            return;
+        }
+        isPublishingRef.current = true;
         setPublishing(true);
         setErrorMessage(null);
 
@@ -529,6 +536,7 @@ export default function CreatePostPage() {
             showDatabaseError(err, 'No se pudo publicar. Por favor intenta de nuevo.');
         } finally {
             setPublishing(false);
+            isPublishingRef.current = false;
         }
     };
 

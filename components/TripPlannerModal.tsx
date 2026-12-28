@@ -142,14 +142,22 @@ export default function TripPlannerModal({
 
   const handleGenerateWithKloe = async () => {
     if (!trip || generatingTrip) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      haptics.error();
+      toast.error('Sin conexión. Reconecta para que Kloe prepare tu maleta.');
+      return;
+    }
     const dates = getTripDates(trip);
     if (dates.length === 0) return;
 
     setGeneratingTrip(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 35_000);
     try {
       const res = await fetch('/api/closy/plan-trip', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           destination: trip.destination,
           dates,
@@ -166,8 +174,13 @@ export default function TripPlannerModal({
       haptics.success();
     } catch (err: any) {
       haptics.error();
-      toast.error(err?.message || 'Error al generar looks del viaje.');
+      if (err?.name === 'AbortError') {
+        toast.error('La conexión tardó demasiado. Inténtalo de nuevo.');
+      } else {
+        toast.error(err?.message || 'Error al generar looks del viaje.');
+      }
     } finally {
+      clearTimeout(timer);
       setGeneratingTrip(false);
     }
   };

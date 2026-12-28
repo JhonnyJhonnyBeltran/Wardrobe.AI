@@ -1037,18 +1037,26 @@ export default function KloePage() {
         // Non-blocking fallback
       }
 
-      const res = await fetch('/api/closy/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: messageToSend,
-          history: historyPayload,
-          attached_items: currentAttachedItems.length > 0 ? currentAttachedItems : undefined,
-          attached_post: currentAttachedPost || undefined,
-          attached_custom_image: currentAttachedImage || undefined,
-          weather: weatherPayload,
-        })
-      });
+      const chatCtrl = new AbortController();
+      const chatTimer = setTimeout(() => chatCtrl.abort(), 35_000);
+      let res: Response;
+      try {
+        res = await fetch('/api/closy/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: chatCtrl.signal,
+          body: JSON.stringify({
+            message: messageToSend,
+            history: historyPayload,
+            attached_items: currentAttachedItems.length > 0 ? currentAttachedItems : undefined,
+            attached_post: currentAttachedPost || undefined,
+            attached_custom_image: currentAttachedImage || undefined,
+            weather: weatherPayload,
+          })
+        });
+      } finally {
+        clearTimeout(chatTimer);
+      }
 
       const data = await res.json();
 

@@ -14,7 +14,7 @@
  * This file is the orchestrator that composes all pieces together.
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Loader2, Check, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -182,8 +182,15 @@ export default function AddItemModal({
 
     // ─── Handlers ────────────────────────────────────────────────────────────
 
+    const isSubmittingRef = useRef(false);
+    useEffect(() => {
+        if (isOpen) {
+            isSubmittingRef.current = false;
+        }
+    }, [isOpen]);
+
     const handleSubmit = async () => {
-        if (isProcessing || isSubmitting) return;
+        if (isProcessing || isSubmitting || isSubmittingRef.current) return;
 
         // ── Batch Submission Path (Non-blocking background upload) ──
         if (isBatch) {
@@ -193,6 +200,7 @@ export default function AddItemModal({
                 return;
             }
 
+            isSubmittingRef.current = true;
             useUiStore.getState().clearPendingUploadItem();
             resetForm();
             onClose();
@@ -227,6 +235,7 @@ export default function AddItemModal({
 
         // New single garment -> close immediately and upload in background
         if (!isEditing) {
+            isSubmittingRef.current = true;
             useUiStore.getState().clearPendingUploadItem();
             resetForm();
             onClose();

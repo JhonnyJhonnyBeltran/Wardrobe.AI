@@ -96,8 +96,18 @@ function CreateOutfitContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const outfitId = searchParams.get('outfitId');
-    const { items: wardrobeItems } = useWardrobe();
+    const { items: wardrobeItems, hasMore, loadingMore, loadMore } = useWardrobe();
     const { setTabBarHidden, openPremiumModal } = useUiStore();
+
+    // Auto-paginate remaining wardrobe garments when user has > 24 items (never blocks UI)
+    useEffect(() => {
+        if (!hasMore || loadingMore) return;
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        const timer = setTimeout(() => {
+            loadMore().catch(() => {});
+        }, 250);
+        return () => clearTimeout(timer);
+    }, [hasMore, loadingMore, loadMore]);
     const { isPremium } = useUser();
     const isPro = isPremium();
 
@@ -587,9 +597,10 @@ function CreateOutfitContent() {
     const isEmpty = Object.values(selections).every(items => items.length === 0);
     const totalSelected = Object.values(selections).reduce((sum, items) => sum + items.length, 0);
 
-    // Save outfit
+    // Save outfit (synchronous ref mutex + offline guard + 3s export timeout)
+    const isSavingRef = useRef(false);
     const handleSave = async () => {
-        if (loading) return;
+        if (loading || isSavingRef.current) return;
         if (isEmpty) {
             toast.error('No puedes guardar un outfit sin prendas');
             return;
@@ -598,19 +609,34 @@ function CreateOutfitContent() {
             toast.error('Ponle un nombre a tu outfit');
             return;
         }
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            toast.error('Sin conexión. Reconecta para guardar tu outfit.');
+            return;
+        }
 
+        isSavingRef.current = true;
         setLoading(true);
 
         try {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) {
                 toast.error('Debes iniciar sesión para guardar outfits');
-                setLoading(false);
                 return;
             }
 
-            // 1. Generate Image from the active canvas (or pre-captured mobile canvas snapshot)
-            const finalImage = (await getActiveCanvas()?.exportToImage()) || exportedImageRef.current || null;
+            // 1. Generate Image from the active canvas (with 3s timeout so slow images never hang save)
+            let finalImage: string | null = exportedImageRef.current || null;
+            const activeCanvas = getActiveCanvas();
+            if (!finalImage && activeCanvas) {
+                try {
+                    finalImage = await Promise.race([
+                        activeCanvas.exportToImage(),
+                        new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+                    ]);
+                } catch {
+                    finalImage = null;
+                }
+            }
 
             // 2. Upload Image to Storage
             let publicImageUrl = null;
@@ -780,6 +806,7 @@ function CreateOutfitContent() {
             showDatabaseError(error, 'No se pudo guardar el outfit.');
         } finally {
             setLoading(false);
+            isSavingRef.current = false;
         }
     };
 
