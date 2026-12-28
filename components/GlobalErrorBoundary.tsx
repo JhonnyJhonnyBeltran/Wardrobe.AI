@@ -3,6 +3,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import Image from 'next/image';
 import { Home, Search, Heart, UserRound, RotateCw } from 'lucide-react';
+import { reportClientCrash } from '@/lib/telemetry/reportClientCrash';
 
 interface Props {
   children: ReactNode;
@@ -30,7 +31,10 @@ export default class GlobalErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.warn('[GlobalError] Runtime error caught:', error, errorInfo);
+    console.error('[GlobalError] Runtime error caught:', error, errorInfo);
+    reportClientCrash('GlobalErrorBoundary', error, {
+      componentStack: errorInfo?.componentStack?.slice(0, 1000),
+    });
   }
 
   public componentDidMount() {

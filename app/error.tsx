@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { Home, Search, Heart, UserRound, RotateCw } from 'lucide-react';
+import { reportClientCrash } from '@/lib/telemetry/reportClientCrash';
 
 export default function ErrorBoundary({
   error,
@@ -14,7 +15,8 @@ export default function ErrorBoundary({
   const [isReloading, setIsReloading] = useState(false);
 
   useEffect(() => {
-    console.warn('[ErrorBoundary] Runtime error or offline state intercepted:', error);
+    console.error('[ErrorBoundary] Runtime error or offline state intercepted:', error);
+    reportClientCrash('RouteErrorBoundary', error, { digest: error?.digest });
     const handleOnline = () => {
       try {
         reset();

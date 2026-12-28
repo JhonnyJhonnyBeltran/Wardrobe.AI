@@ -114,8 +114,8 @@ export async function POST(request: NextRequest) {
       console.error('[FeedbackAPI] DB insert exception:', dbErr);
     }
 
-    // 3. Automated Email Dispatch
-    const transporter = createTransporter();
+    // 3. Automated Email Dispatch (skip email noise for silent auto_crash telemetry; it stays in DB)
+    const transporter = safeCategory === 'auto_crash' ? null : createTransporter();
     let emailSent = false;
 
     const confirmationText = `Hola,\n\nHemos recibido tu reporte. Nuestro equipo ya está trabajando duro para solucionarlo.\n\nMuchas gracias por seguir ayudando a la aplicación a crecer.\n\nAtentamente,\nEl equipo de Klozet\n${KLOZET_SUPPORT_EMAIL}`;

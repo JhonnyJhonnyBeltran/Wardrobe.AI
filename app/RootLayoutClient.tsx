@@ -11,6 +11,7 @@ import { UserProvider, ThemeProvider, useTheme } from "@/store";
 import RealtimeProvider from "@/components/RealtimeProvider";
 import RevenueCatProvider from "@/components/RevenueCatProvider";
 import GlobalErrorBoundary from "@/components/GlobalErrorBoundary";
+import { reportClientCrash } from "@/lib/telemetry/reportClientCrash";
 import SmartModelPreloader from "@/components/SmartModelPreloader";
 import LanguageDomTranslator from "@/components/LanguageDomTranslator";
 import LaunchSplashOverlay from "@/components/LaunchSplashOverlay";
@@ -94,13 +95,25 @@ export default function RootLayoutClient({ children }: RootLayoutClientProps) {
       ) {
         event.stopImmediatePropagation();
         event.preventDefault();
+        return;
       }
+      reportClientCrash('window.error', event.error || msg, {
+        filename: event.filename,
+        lineno: event.lineno,
+        colno: event.colno,
+      });
+    };
+
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      reportClientCrash('unhandledrejection', event.reason);
     };
 
     window.addEventListener('error', handleError);
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
 
     return () => {
       window.removeEventListener('error', handleError);
+      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
     };
   }, []);
   return (
