@@ -181,16 +181,24 @@ export async function POST(req: NextRequest) {
 
     await safeDelete(db.from('clothing_items').delete().eq('user_id', userId), 'clothing_items');
 
-    // 5b. Delete preferences, streaks, device push tokens, Kloe conversations & feedback
+    // 5b. Delete preferences, streaks, device push tokens, Kloe conversations, moderation & feedback
     await Promise.all([
       safeDelete(db.from('user_preferences').delete().eq('user_id', userId), 'user_preferences'),
       safeDelete(db.from('user_streaks').delete().eq('user_id', userId), 'user_streaks'),
       safeDelete(db.from('device_tokens').delete().eq('user_id', userId), 'device_tokens'),
       safeDelete(db.from('push_tokens').delete().eq('user_id', userId), 'push_tokens'),
+      safeDelete(db.from('push_subscriptions').delete().eq('user_id', userId), 'push_subscriptions'),
       safeDelete(db.from('user_devices').delete().eq('user_id', userId), 'user_devices'),
       safeDelete(db.from('closy_messages').delete().eq('user_id', userId), 'closy_messages'),
       safeDelete(db.from('closy_conversations').delete().eq('user_id', userId), 'closy_conversations'),
       safeDelete(db.from('feedback').delete().eq('user_id', userId), 'feedback'),
+      safeDelete(db.from('user_feedback').delete().eq('user_id', userId), 'user_feedback'),
+      safeDelete(db.from('notifications').delete().eq('sender_id', userId), 'notifications.sender'),
+      safeDelete(db.from('blocks').delete().eq('blocker_id', userId), 'blocks.blocker'),
+      safeDelete(db.from('blocks').delete().eq('blocked_id', userId), 'blocks.blocked'),
+      safeDelete(db.from('content_reports').delete().eq('reporter_id', userId), 'content_reports.reporter'),
+      safeDelete(db.from('content_reports').delete().eq('reported_user_id', userId), 'content_reports.reported'),
+      safeDelete(db.from('search_history').delete().eq('user_id', userId), 'search_history'),
     ]);
 
     // 6. Reset onboarding & preferences BEFORE deleting profile/users (guarantees full re-onboarding
@@ -204,8 +212,11 @@ export async function POST(req: NextRequest) {
           avatar_url: null,
           bio: null,
           gender: null,
+          preferred_styles: [],
           visual_style_preferences: null,
           notification_preferences: null,
+          is_premium: false,
+          subscription_tier: 'free',
         })
         .eq('id', userId),
       'profiles.reset_onboarding'
@@ -292,7 +303,14 @@ export async function POST(req: NextRequest) {
     } catch {}
 
     console.log(`[UserDelete] Permanent account purge completed for: ${userId}`);
-    return NextResponse.json({ success: true, deletedAuth: true, userId });
+    const response = NextResponse.json({ success: true, deletedAuth: true, userId });
+    // Explicitly expire Supabase SSR auth cookies so no stale session survives after deletion
+    for (const cookie of req.cookies.getAll()) {
+      if (cookie.name.startsWith('wardrobe-auth') || cookie.name.startsWith('sb-')) {
+        response.cookies.set(cookie.name, '', { path: '/', maxAge: 0 });
+      }
+    }
+    return response;
   } catch (err: any) {
     console.error('[UserDelete] Unexpected error during user deletion:', err);
     return NextResponse.json({ error: err?.message || 'Internal server error' }, { status: 500 });

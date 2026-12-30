@@ -30,6 +30,7 @@ import {
   getTripDates,
 } from '@/lib/trips/userTrips';
 import TripPlannerModal from '@/components/TripPlannerModal';
+import CalendarIntroModal from '@/components/CalendarIntroModal';
 import { scheduleTripPlanningNotifications } from '@/lib/notifications/nativeSchedule';
 import { recordDailyActivity } from '@/lib/notifications/dailyActivityTracker';
 import { haptics } from '@/lib/haptic';
@@ -558,6 +559,7 @@ export default function OutfitCalendar({
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     loadUserTrips(user.id).then((loaded) => {
       if (mounted) {
+        tripsLoadedRef.current = true;
         setUserTrips(loaded);
         syncOfflineVaultSection('trips', loaded);
       }
@@ -600,8 +602,23 @@ export default function OutfitCalendar({
     }
   }, [activeTodayTrip, fetchWeather, fetchWeatherUrl]);
 
+  const tripsLoadedRef = useRef(false);
+  const [showCalendarIntro, setShowCalendarIntro] = useState(false);
+
+  // Show first-time Calendar intro modal (Streak explanation + animated iOS Widget guide)
   useEffect(() => {
-    if (userTrips.length === 0) return;
+    if (!user?.id || typeof window === 'undefined') return;
+    const key = `klozet_calendar_intro_seen_${user.id}`;
+    try {
+      if (localStorage.getItem(key) !== '1') {
+        const t = setTimeout(() => setShowCalendarIntro(true), 450);
+        return () => clearTimeout(t);
+      }
+    } catch {}
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!tripsLoadedRef.current) return;
     const todayKey = formatDateToSQL(new Date());
     const upcomingWithMissing = userTrips
       .filter((t) => t.endDate >= todayKey)
@@ -1684,6 +1701,23 @@ export default function OutfitCalendar({
         await saveUserTrips(user.id, nextTrips);
         syncOfflineVaultSection('trips', nextTrips);
 
+        // Immediately cancel or recalculate trip notifications so deleted trips NEVER fire reminders
+        const todayKeyForNotif = formatDateToSQL(new Date());
+        const remainingUpcoming = nextTrips
+          .filter((t) => t.endDate >= todayKeyForNotif)
+          .map((t) => {
+            const dates = getTripDates(t);
+            const missingDays = dates.filter((d) => (calendarData[d]?.length || 0) === 0).length;
+            return {
+              id: t.id,
+              destination: t.destination,
+              startDate: t.startDate,
+              endDate: t.endDate,
+              missingDays,
+            };
+          });
+        scheduleTripPlanningNotifications(remainingUpcoming);
+
         // Also remove scheduled outfits on the cancelled trip's dates so no orphaned trip outfits remain
         if (tripDatesToClear.length > 0) {
           try {
@@ -1736,6 +1770,19 @@ export default function OutfitCalendar({
       onSelectOutfitDetail={(outfit) => setSelectedOutfitDetail(outfit)}
       onTripOutfitsGenerated={async () => {
         await fetchCalendarData();
+      }}
+    />
+
+    <CalendarIntroModal
+      isOpen={showCalendarIntro}
+      streak={0}
+      onClose={() => {
+        setShowCalendarIntro(false);
+        if (user?.id) {
+          try {
+            localStorage.setItem(`klozet_calendar_intro_seen_${user.id}`, '1');
+          } catch {}
+        }
       }}
     />
     </div>

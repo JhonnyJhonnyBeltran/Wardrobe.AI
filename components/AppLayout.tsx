@@ -169,7 +169,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
       {/* Floating Create Button (Desktop + Mobile /feed) */}
       <FloatingCreateButton />
 
-      {/* Floating Pending Upload Bubble — hidden while AddItemModal is open, lifted cleanly above navbar */}
+      {/* Floating Pending Upload Bubble — anchored left of the floating + FAB so it NEVER covers + in /feed or /closet */}
       <AnimatePresence>
         {pendingUploadItem && !isAddItemModalOpen && (
           <motion.div
@@ -180,9 +180,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
             style={{
               bottom: isSelectionMode
                 ? 'calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px) + 128px)'
-                : 'calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px) + 34px)'
+                : 'calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px) + 22px)'
             }}
-            className="fixed left-1/2 -translate-x-1/2 w-[92vw] max-w-md sm:max-w-lg bg-[var(--card-bg)]/95 backdrop-blur-2xl border border-[var(--border-color)] rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.18)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.5)] p-2.5 sm:p-3 flex items-center justify-between gap-3 z-[4990] transition-[bottom] duration-300"
+            className="fixed left-3 right-[78px] md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-full md:max-w-lg bg-[var(--card-bg)]/95 backdrop-blur-2xl border border-[var(--border-color)] rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.18)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.5)] p-2 sm:p-3 flex items-center justify-between gap-2 sm:gap-3 z-[4990] transition-[bottom] duration-300"
           >
             <Link
               href="/closet?action=new-item"

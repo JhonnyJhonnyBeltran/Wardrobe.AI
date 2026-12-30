@@ -162,6 +162,9 @@ export default function AppLifecycleManager() {
             },
             (err) => {
                 console.warn('[Lifecycle] OAuth callback error:', err);
+                try {
+                    window.dispatchEvent(new CustomEvent('klozet:oauth_error', { detail: err }));
+                } catch {}
             }
         );
     }, [refreshProfile, router]);

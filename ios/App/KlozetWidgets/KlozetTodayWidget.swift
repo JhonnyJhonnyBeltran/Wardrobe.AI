@@ -295,7 +295,7 @@ struct KlozetTodayWidgetView: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
-    // MARK: - 1. RECOVER STREAK STATE ("Recupera tu racha" — soft white→pink gradient + pink Kloe + grey flame & number)
+    // MARK: - 1. RECOVER STREAK STATE ("Recupera tu racha" — clean without weather/temp/city)
     private var recoverStreakLayout: some View {
         let softPinkGradient = LinearGradient(
             gradient: Gradient(colors: colorScheme == .dark
@@ -331,43 +331,38 @@ struct KlozetTodayWidgetView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .offset(x: -w * 0.14, y: h * 0.16)
 
-                // Top-left Weather + Temp + City
-                weatherHeaderBlock(iconSize: 19, tempSize: 24, degreeSize: 16, citySize: 11)
-                    .padding(.top, 9)
-                    .padding(.leading, 10)
-
-                // Center-right large Grey Flame + Grey Streak Number + "Recupera tu racha" underneath
-                VStack(alignment: .trailing, spacing: 5) {
-                    Spacer(minLength: h * 0.24)
+                // Upper-right large Grey Flame + Grey Streak Number + "Recupera tu racha" underneath
+                VStack(alignment: .trailing, spacing: 6) {
+                    Spacer(minLength: h * 0.12)
 
                     HStack(alignment: .center, spacing: 4) {
                         Image("StreakFlame")
                             .renderingMode(.template)
                             .resizable()
                             .scaledToFit()
-                            .frame(width: w * 0.31, height: w * 0.36)
+                            .frame(width: w * 0.33, height: w * 0.38)
                             .foregroundStyle(mutedGray)
 
                         Text("\(streakDays)")
-                            .font(.system(size: w * 0.30, weight: .bold, design: .rounded))
+                            .font(.system(size: w * 0.32, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(mutedGray)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                     }
                     .fixedSize(horizontal: true, vertical: false)
-                    .padding(.trailing, 8)
+                    .padding(.trailing, 10)
 
                     Text(recoverStreakPrompt)
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.trailing)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
-                        .frame(maxWidth: w * 0.62, alignment: .trailing)
-                        .padding(.trailing, 8)
+                        .frame(maxWidth: w * 0.64, alignment: .trailing)
+                        .padding(.trailing, 10)
 
-                    Spacer(minLength: 8)
+                    Spacer(minLength: 10)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
             }
@@ -379,7 +374,7 @@ struct KlozetTodayWidgetView: View {
         }
     }
 
-    // MARK: - 2. ACTIVE STATE (Outfit assigned today — rotates between classic white/dark and Klozet Pink + all-white)
+    // MARK: - 2. ACTIVE STATE (Outfit assigned today — clean without weather/temp/city)
     @ViewBuilder
     private func activeOutfitView(pinkVariant: Bool) -> some View {
         GeometryReader { geo in
@@ -396,32 +391,18 @@ struct KlozetTodayWidgetView: View {
                     .frame(width: w * 0.64, height: h * 0.68)
                     .rotationEffect(.degrees(-8))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .offset(x: -w * 0.08, y: h * 0.21)
+                    .offset(x: -w * 0.08, y: h * 0.20)
 
-                // Left column: Top-left Weather + City, then Flame + Streak Number
-                VStack(alignment: .leading, spacing: 5) {
-                    weatherHeaderBlock(
-                        iconSize: 17,
-                        tempSize: 22,
-                        degreeSize: 15,
-                        citySize: 10.5,
-                        allWhite: pinkVariant
-                    )
-
-                    flameWithNumberRow(
-                        flameW: 25,
-                        flameH: 30,
-                        numberSize: 26,
-                        spacing: 3,
-                        overrideColor: pinkVariant ? .white : nil
-                    )
-                    .padding(.leading, 4)
-
-                    Spacer(minLength: 0)
-                }
-                .padding(.top, 9)
-                .padding(.leading, 9)
-                .frame(width: w * 0.54, height: h, alignment: .topLeading)
+                // Top-left Flame + Streak Number (clean focal point without weather clutter)
+                flameWithNumberRow(
+                    flameW: 28,
+                    flameH: 34,
+                    numberSize: 30,
+                    spacing: 4,
+                    overrideColor: pinkVariant ? .white : nil
+                )
+                .padding(.top, 12)
+                .padding(.leading, 12)
 
                 // Right side: Balanced borderless transparent composed outfit
                 Group {
@@ -431,11 +412,11 @@ struct KlozetTodayWidgetView: View {
                             .scaledToFit()
                     } else {
                         Image(systemName: "tshirt.fill")
-                            .font(.system(size: 32))
+                            .font(.system(size: 34))
                             .foregroundStyle(pinkVariant ? Color.white : klozetPink)
                     }
                 }
-                .frame(width: w * 0.42, height: h - 26, alignment: .center)
+                .frame(width: w * 0.46, height: h - 20, alignment: .center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                 .padding(.trailing, 8)
             }
@@ -445,7 +426,7 @@ struct KlozetTodayWidgetView: View {
         .widgetBackground(pinkVariant ? klozetPink : Color(.systemBackground))
     }
 
-    // MARK: - 3. URGENT STREAK STATE ("No rompas la racha" red-orange gradient + sweating black Kloe)
+    // MARK: - 3. URGENT STREAK STATE ("No rompas la racha" — clean without weather/temp/city)
     private var urgentStreakLayout: some View {
         let sweatBlue = Color(red: 0.30, green: 0.65, blue: 1.0)
         let mutedFlame = Color(red: 0.68, green: 0.31, blue: 0.16)
@@ -489,35 +470,24 @@ struct KlozetTodayWidgetView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 .offset(x: -w * 0.16, y: h * 0.14)
 
-                // Top-left Weather + White Temp + White City
-                weatherHeaderBlock(
-                    iconSize: 19,
-                    tempSize: 25,
-                    degreeSize: 17,
-                    citySize: 11,
-                    onVibrantBackground: true
-                )
-                .padding(.top, 9)
-                .padding(.leading, 10)
-
-                // Right side: Large muted burnt-orange Flame + "Recupera tu racha" in crisp white
+                // Right side: Large muted burnt-orange Flame + "No rompas la racha" in crisp white
                 VStack(alignment: .center, spacing: 6) {
-                    Spacer(minLength: h * 0.26)
+                    Spacer(minLength: h * 0.12)
 
                     Image("StreakFlame")
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: w * 0.34, height: h * 0.38)
+                        .frame(width: w * 0.36, height: h * 0.40)
                         .foregroundStyle(mutedFlame)
 
                     Text(dontBreakStreakPrompt)
-                        .font(.system(size: 11.5, weight: .heavy, design: .rounded))
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
-                        .frame(maxWidth: w * 0.56)
+                        .frame(maxWidth: w * 0.58)
 
                     Spacer(minLength: 10)
                 }
@@ -532,7 +502,7 @@ struct KlozetTodayWidgetView: View {
         }
     }
 
-    // MARK: - 4. SAD >2 DAYS VARIANT A ("Hola?" deep navy→black + crying Pink Kloe centered)
+    // MARK: - 4. SAD >2 DAYS VARIANT A ("Hola?" — clean without weather/temp/city)
     private var sadHolaLayout: some View {
         let tearBlue = Color(red: 0.30, green: 0.67, blue: 1.0)
         let navyGradient = LinearGradient(
@@ -550,30 +520,19 @@ struct KlozetTodayWidgetView: View {
             let h = geo.size.height
 
             ZStack(alignment: .topLeading) {
-                // Top-left Weather + White Temp + White City
-                weatherHeaderBlock(
-                    iconSize: 19,
-                    tempSize: 25,
-                    degreeSize: 17,
-                    citySize: 11,
-                    onVibrantBackground: true
-                )
-                .padding(.top, 9)
-                .padding(.leading, 10)
-
-                // Center bold white "Hola?"
+                // Top-center bold white "Hola?"
                 Text(sadHolaPrompt)
-                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .font(.system(size: 16, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, h * 0.22)
+                    .padding(.top, h * 0.12)
 
                 // Bottom-center crying Pink Kloe with 2 blue teardrops
                 ZStack {
                     Image("KloeMascotPink")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: w * 0.72, height: h * 0.72)
+                        .frame(width: w * 0.74, height: h * 0.74)
 
                     // Left eye tear
                     SweatDropShape()
@@ -588,7 +547,7 @@ struct KlozetTodayWidgetView: View {
                         .offset(x: w * 0.16, y: -h * 0.04)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .offset(y: h * 0.12)
+                .offset(y: h * 0.10)
             }
             .frame(width: w, height: h)
             .clipped()
@@ -598,7 +557,7 @@ struct KlozetTodayWidgetView: View {
         }
     }
 
-    // MARK: - 5. SAD >2 DAYS VARIANT B ("Te acuerdas de mí?" black→pink + crying Black Kloe + broken heart)
+    // MARK: - 5. SAD >2 DAYS VARIANT B ("Te acuerdas de mí?" — clean without weather/temp/city)
     private var sadRememberMeLayout: some View {
         let tearBlue = Color(red: 0.30, green: 0.67, blue: 1.0)
         let darkPinkGradient = LinearGradient(
@@ -639,27 +598,16 @@ struct KlozetTodayWidgetView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 .offset(x: -w * 0.08, y: h * 0.12)
 
-                // Top-left Weather + White Temp + White City
-                weatherHeaderBlock(
-                    iconSize: 19,
-                    tempSize: 25,
-                    degreeSize: 17,
-                    citySize: 11,
-                    onVibrantBackground: true
-                )
-                .padding(.top, 9)
-                .padding(.leading, 10)
-
-                // Center bold white "Te acuerdas de mí?"
+                // Top-center bold white "Te acuerdas de mí?"
                 Text(sadRememberMePrompt)
-                    .font(.system(size: 12.5, weight: .heavy, design: .rounded))
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                     .frame(maxWidth: w * 0.88)
                     .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, h * 0.28)
+                    .padding(.top, h * 0.12)
 
                 // Bottom-right Black Broken Heart
                 BrokenHeartShape()
@@ -760,8 +708,8 @@ struct KlozetTodayWidget: Widget {
         StaticConfiguration(kind: kind, provider: KlozetTodayProvider()) { entry in
             KlozetTodayWidgetView(entry: entry)
         }
-        .configurationDisplayName("Kloe · Outfit y Clima")
-        .description("Mira tu look del día, tu racha y el tiempo de tu ciudad.")
+        .configurationDisplayName("Kloe · Tu look y racha")
+        .description("Mira tu outfit del día y mantén tu racha viva.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
     }

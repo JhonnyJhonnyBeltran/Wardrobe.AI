@@ -150,19 +150,17 @@ export default function AuthPage() {
         }
     }, [urlError]);
 
-    // Handle deep link OAuth callback for native iOS/Android
+    // Listen for native OAuth errors emitted by AppLifecycleManager (single global OAuth listener)
     useEffect(() => {
-        initNativeOAuthListener(
-            () => {
-                router.push('/closet');
-            },
-            (err) => {
-                triggerFieldShake('general', err || 'Error al completar el inicio de sesión');
-                setLoading(false);
-                isSubmittingRef.current = false;
-            }
-        );
-    }, [router]);
+        const onOAuthError = (e: Event) => {
+            const detail = (e as CustomEvent)?.detail;
+            triggerFieldShake('general', typeof detail === 'string' && detail ? detail : 'Error al completar el inicio de sesión');
+            setLoading(false);
+            isSubmittingRef.current = false;
+        };
+        window.addEventListener('klozet:oauth_error', onOAuthError);
+        return () => window.removeEventListener('klozet:oauth_error', onOAuthError);
+    }, []);
 
     const [isLogin, setIsLogin] = useState(mode !== 'signup');
     const [showPassword, setShowPassword] = useState(false);

@@ -295,6 +295,10 @@ export default function SettingsPage() {
                 throw new Error(errData.error || 'Error al eliminar la cuenta');
             }
 
+            // 1. Instant local auth cookie/session wipe first (zero network wait)
+            await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+
+            // 2. Reset all client Zustand stores
             try {
                 useSearchStore.getState().resetSearch();
                 useRealtimeStore.getState().reset();
@@ -305,16 +309,7 @@ export default function SettingsPage() {
 
             setUser(null);
 
-            if (typeof window !== 'undefined') {
-                try {
-                    localStorage.clear();
-                    sessionStorage.clear();
-                } catch (e) {
-                    console.warn('Error clearing storage:', e);
-                }
-            }
-
-            // Fire native vault wipe, RevenueCat reset & signOut with a tight 350ms cap so redirect is instant
+            // 3. Fire native vault wipe & RevenueCat reset with tight 350ms cap
             await Promise.race([
                 Promise.allSettled([
                     clearNativeOfflineVault(),
@@ -322,7 +317,24 @@ export default function SettingsPage() {
                     signOut(),
                 ]),
                 new Promise((resolve) => setTimeout(resolve, 350)),
-            ]);
+            ]).catch(() => {});
+
+            // 4. Wipe storage & expire all auth cookies LAST so no store listener re-writes stale keys
+            if (typeof window !== 'undefined') {
+                try {
+                    localStorage.clear();
+                    sessionStorage.clear();
+                    sessionStorage.setItem('klozet_explicit_signout', '1');
+                    document.cookie.split(';').forEach((c) => {
+                        const name = c.split('=')[0]?.trim();
+                        if (name && (name.startsWith('wardrobe-auth') || name.startsWith('sb-'))) {
+                            document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax`;
+                        }
+                    });
+                } catch (e) {
+                    console.warn('Error clearing storage/cookies:', e);
+                }
+            }
 
             window.location.replace('/auth?mode=login');
         } catch (error: any) {
