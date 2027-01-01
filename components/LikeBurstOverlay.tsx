@@ -69,8 +69,8 @@ function KloeBurstBlinker() {
 
   const srcs = {
     open: '/kloe-blink-open.png',
-    half: '/kloe-blink-half.png',
-    closed: '/kloe-blink-closed.png',
+    half: '/kloe-blink-open.png',
+    closed: '/kloe-blink-open.png',
   };
 
   return (

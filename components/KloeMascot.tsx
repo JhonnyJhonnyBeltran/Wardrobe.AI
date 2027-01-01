@@ -27,13 +27,13 @@ const SIZE_MAP = {
 const FRAME_SRCS: Record<'pink' | 'black', Record<BlinkFrame, string>> = {
   pink: {
     open: '/kloe-blink-open.png',
-    half: '/kloe-blink-half.png',
-    closed: '/kloe-blink-closed.png',
+    half: '/kloe-blink-open.png',
+    closed: '/kloe-blink-open.png',
   },
   black: {
     open: '/kloe-black-open.png',
-    half: '/kloe-black-half.png',
-    closed: '/kloe-black-closed.png',
+    half: '/kloe-black-open.png',
+    closed: '/kloe-black-open.png',
   },
 };
 
