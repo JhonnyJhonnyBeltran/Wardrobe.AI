@@ -3,33 +3,24 @@ import WidgetKit
 import UIKit
 
 private let klozetPink = Color(red: 1.0, green: 102.0 / 255.0, blue: 196.0 / 255.0)
+private let streakOrange = Color(red: 1.0, green: 122.0 / 255.0, blue: 0.0)
 private let streakRed = Color(red: 1.0, green: 59.0 / 255.0, blue: 48.0 / 255.0)
 private let streakGreen = Color(red: 34.0 / 255.0, green: 197.0 / 255.0, blue: 94.0 / 255.0)
 private let streakBlue = Color(red: 0.0, green: 122.0 / 255.0, blue: 1.0)
 private let streakGold = Color(red: 245.0 / 255.0, green: 158.0 / 255.0, blue: 11.0 / 255.0)
 
-/// Small-only Klozet Widget replicating the exact final launch mockups:
-/// - Empty state (no outfit today):
-///   Top-left weather icon + temp + city underneath;
-///   Bottom-left oversized pink K mascot peeking from the corner;
-///   Center-right large Flame PNG + streak number + crisp short prompt below.
-/// - Active state (outfit assigned today):
-///   Top-left weather icon + temp + city underneath;
-///   Middle-left colored Flame PNG + streak number;
-///   Bottom-left oversized monochrome K mascot (black in light mode, white in dark mode) peeking from the corner;
-///   Right half full-height borderless transparent composed outfit.
+/// 1:1 Klozet Small Widget matching the final 3D shaded mockups (zero weather/temp/city):
+/// 1. Active Outfit (white/soft-pink gradient + 3D flame & streak + 3D Pink Kloe with 4 pink rays + full-height outfit;
+///    rotates every 30m with Klozet Pink + white variant).
+/// 2. Empty Today — "¿Qué te pones hoy?" (soft blush-pink gradient + white-outlined 3D flame & streak + peeking 3D Pink Kloe with sparkle & motion arcs).
+/// 3. Urgent / Recover — "Recupera tu racha" (vibrant coral-orange gradient + crying 3D Black Kloe + glowing 3D orange-gold flame).
+/// 4. Sad >2 days A — "Te acuerdas de mí?" (deep midnight purple gradient + crying 3D Black Kloe + glossy 3D pink broken heart).
+/// 5. Sad >2 days B — "Hola?" (deep navy gradient + crying 3D Pink Kloe centered).
 struct KlozetTodayWidgetView: View {
     @Environment(\.colorScheme) private var colorScheme
     let entry: KlozetTodayEntry
 
     private var snap: KlozetWidgetSnapshot { entry.snapshot }
-
-    private var tempNumberText: String {
-        if let t = snap.tempC {
-            return "\(t)"
-        }
-        return "--"
-    }
 
     private var streakDays: Int {
         max(0, snap.streak ?? 0)
@@ -40,8 +31,8 @@ struct KlozetTodayWidgetView: View {
         return active && streakDays > 0
     }
 
-    private var isStreakLost: Bool {
-        !snap.hasOutfitToday && (snap.streakLost ?? false)
+    private var isLongInactiveLost: Bool {
+        !snap.hasOutfitToday && (snap.streakLost ?? false) && (snap.daysSinceLastOutfit ?? 0) > 2
     }
 
     private var recoverStreakPrompt: String {
@@ -56,20 +47,16 @@ struct KlozetTodayWidgetView: View {
         }
     }
 
-    private var dontBreakStreakPrompt: String {
+    private var whatToWearPrompt: String {
         let lang = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "es"
         switch String(lang) {
-        case "en": return "Don't break your streak"
-        case "fr": return "Ne casse pas ta série"
-        case "de": return "Brich deine Serie nicht"
-        case "it": return "Non rompere la serie"
-        case "pt": return "Não quebres a série"
-        default: return "No rompas la racha"
+        case "en": return "What’s the fit today?"
+        case "fr": return "Tu mets quoi hoy ?"
+        case "de": return "Was ziehst du an?"
+        case "it": return "Cosa metti oggi?"
+        case "pt": return "O que vestes hoje?"
+        default: return "¿Qué te pones hoy?"
         }
-    }
-
-    private var isLongInactiveLost: Bool {
-        !snap.hasOutfitToday && (snap.streakLost ?? false) && (snap.daysSinceLastOutfit ?? 0) > 2
     }
 
     private var sadHolaPrompt: String {
@@ -89,57 +76,28 @@ struct KlozetTodayWidgetView: View {
         switch String(lang) {
         case "en": return "Remember me?"
         case "fr": return "Tu te souviens de moi ?"
-        case "de": return "Erinnerst du dich an mich?"
+        case "de": return "Erinnerst du dich?"
         case "it": return "Ti ricordi di me?"
         case "pt": return "Lembras-te de mim?"
         default: return "Te acuerdas de mí?"
         }
     }
 
-    /// Alternates continuously throughout the day (every 30 minutes) between
-    /// the two active empty/sad widget variants.
-    private var shouldShowUrgentStreakVariant: Bool {
+    /// Alternates continuously every 30 minutes between the two variants of each state.
+    private var shouldShowAlternateVariant: Bool {
         let comps = Calendar.current.dateComponents([.hour, .minute], from: entry.date)
         let slot = (comps.hour ?? 0) * 2 + ((comps.minute ?? 0) / 30)
         return slot % 2 == 1
     }
 
-    /// 6-tier progressive streak colors matching the web app 1:1:
-    /// 0/inactive = gray disabled, 1+ pink, 7+ red, 30+ green (glow), 50+ blue (glow), 100+ gold (glow)
-    private var streakStyle: (color: Color, hasGlow: Bool) {
-        guard isStreakLit else {
-            let disabledGray = colorScheme == .dark
-                ? Color(white: 0.48)
-                : Color(white: 0.68)
-            return (disabledGray, false)
-        }
-        if streakDays >= 100 { return (streakGold, true) }
-        if streakDays >= 50 { return (streakBlue, true) }
-        if streakDays >= 30 { return (streakGreen, true) }
-        if streakDays >= 7 { return (streakRed, false) }
-        return (klozetPink, false)
-    }
-
-    /// Sharp localized short prompts
-    private var widgetPrompt: String {
-        let lang = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "es"
-        let promptsByLang: [String: [String]] = [
-            "en": ["What’s the fit today?", "Keep your streak", "Pick today’s look", "Plan your outfit"],
-            "fr": ["Quel look aujourd’hui ?", "Garde ta série", "Choisis ta tenue", "Prépare ton look"],
-            "de": ["Was ziehst du an?", "Halt deine Serie", "Wähl dein Outfit", "Plan deinen Look"],
-            "it": ["Che look scegli oggi?", "Salva la serie", "Scegli il tuo look", "Pianifica l’outfit"],
-            "pt": ["Qual o look de hoje?", "Mantém a série", "Escolhe o teu look", "Planeia o outfit"],
-        ]
-        let prompts = promptsByLang[String(lang)] ?? [
-            "¿Qué te pones hoy?",
-            "No rompas la racha",
-            "Elige tu look hoy",
-            "Planea tu outfit"
-        ]
-        let hour = Calendar.current.component(.hour, from: entry.date)
-        let day = Calendar.current.component(.day, from: entry.date)
-        let idx = abs((day * 3 + hour / 4)) % prompts.count
-        return prompts[idx]
+    /// Progressive streak accent color (defaults to vibrant warm orange matching the 3D flame mockups)
+    private var streakAccentColor: Color {
+        guard isStreakLit else { return streakOrange }
+        if streakDays >= 100 { return streakGold }
+        if streakDays >= 50 { return streakBlue }
+        if streakDays >= 30 { return streakGreen }
+        if streakDays >= 7 { return streakRed }
+        return streakOrange
     }
 
     var body: some View {
@@ -147,264 +105,162 @@ struct KlozetTodayWidgetView: View {
 
         Group {
             if snap.hasOutfitToday {
-                activeOutfitView(pinkVariant: shouldShowUrgentStreakVariant)
+                activeOutfitView(pinkVariant: shouldShowAlternateVariant)
             } else if isLongInactiveLost {
-                if shouldShowUrgentStreakVariant {
-                    sadRememberMeLayout
-                } else {
+                if shouldShowAlternateVariant {
                     sadHolaLayout
+                } else {
+                    sadRememberMeLayout
                 }
-            } else if shouldShowUrgentStreakVariant {
-                urgentStreakLayout
+            } else if shouldShowAlternateVariant {
+                recoverStreakUrgentLayout
             } else {
-                recoverStreakLayout
+                whatToWearPromptLayout
             }
         }
         .widgetURL(deepLink)
     }
 
-    // MARK: - Live Weather Symbol Resolver (day & night, high-contrast in Light & Dark Mode)
-    private var weatherSymbolData: (name: String, primary: Color, secondary: Color?) {
-        let cond = snap.condition?.lowercased() ?? "sunny"
-        let isDay = snap.isDay ?? true
-        let cloudColor = colorScheme == .dark ? Color(white: 0.78) : Color(white: 0.55)
-        let sunColor = Color(red: 1.0, green: 0.76, blue: 0.12)
-        let moonColor = Color(red: 0.36, green: 0.42, blue: 0.88)
-        let rainColor = Color(red: 0.16, green: 0.66, blue: 0.96)
-
-        switch cond {
-        case "storm", "thunder", "thunderstorm":
-            return ("cloud.bolt.rain.fill", cloudColor, sunColor)
-        case "rain", "drizzle", "shower":
-            return ("cloud.rain.fill", cloudColor, rainColor)
-        case "snow":
-            return ("snowflake", rainColor, nil)
-        case "partly_cloudy":
-            return isDay
-                ? ("cloud.sun.fill", cloudColor, sunColor)
-                : ("cloud.moon.fill", cloudColor, moonColor)
-        case "cloudy", "cloud", "overcast", "fog":
-            return ("cloud.fill", cloudColor, nil)
-        case "clear_night":
-            return ("moon.stars.fill", moonColor, nil)
-        default:
-            return isDay
-                ? ("sun.max.fill", sunColor, nil)
-                : ("moon.stars.fill", moonColor, nil)
-        }
-    }
-
-    /// Top-left Weather + Temp (icon always compact & visible on the left) + City directly underneath
+    // MARK: - Reusable Glossy 3D Flame View (matches mockup orange-red outer + bright golden inner core)
     @ViewBuilder
-    private func weatherHeaderBlock(
-        iconSize: CGFloat,
-        tempSize: CGFloat,
-        degreeSize: CGFloat,
-        citySize: CGFloat,
-        onVibrantBackground: Bool = false,
-        allWhite: Bool = false
-    ) -> some View {
-        let sym = weatherSymbolData
-        let primaryIconColor: Color = allWhite
-            ? .white
-            : (onVibrantBackground && sym.name.contains("sun")
-                ? Color(red: 1.0, green: 0.88, blue: 0.28)
-                : (onVibrantBackground && sym.name.contains("cloud") ? .white : sym.primary))
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 4) {
-                Group {
-                    if !allWhite, let secondary = sym.secondary {
-                        Image(systemName: sym.name)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(primaryIconColor, onVibrantBackground ? Color(red: 1.0, green: 0.88, blue: 0.28) : secondary)
-                    } else {
-                        Image(systemName: sym.name)
-                            .symbolRenderingMode(.monochrome)
-                            .foregroundStyle(primaryIconColor)
-                    }
-                }
-                .font(.system(size: iconSize, weight: .medium))
-                .frame(width: iconSize + 4, height: iconSize + 4, alignment: .center)
-                .fixedSize()
-
-                HStack(alignment: .top, spacing: 0) {
-                    Text(tempNumberText)
-                        .font(.system(size: tempSize, weight: .regular, design: .rounded))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                    Text("°")
-                        .font(.system(size: degreeSize, weight: .regular, design: .rounded))
-                        .lineLimit(1)
-                        .padding(.top, 1)
-                }
-                .foregroundStyle((onVibrantBackground || allWhite) ? Color.white : Color.primary)
-                .fixedSize(horizontal: true, vertical: false)
-            }
-            .fixedSize(horizontal: true, vertical: false)
-
-            Text(snap.city)
-                .font(.system(size: citySize, weight: .regular, design: .rounded))
-                .foregroundStyle((onVibrantBackground || allWhite) ? Color.white.opacity(0.95) : Color.primary.opacity(0.82))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .padding(.leading, iconSize * 0.75)
-                .offset(y: -2)
-        }
-    }
-
-    /// Exact PNG Flame silhouette + side-by-side plain streak number (zero "d")
-    @ViewBuilder
-    private func flameWithNumberRow(
-        flameW: CGFloat,
-        flameH: CGFloat,
-        numberSize: CGFloat,
-        spacing: CGFloat,
-        overrideColor: Color? = nil
-    ) -> some View {
-        let style = streakStyle
-        let effectiveColor = overrideColor ?? style.color
-        let effectiveGlow = overrideColor == nil && style.hasGlow
-        HStack(alignment: .center, spacing: spacing) {
-            ZStack {
-                if effectiveGlow {
-                    Image("StreakFlame")
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: flameW * 1.1, height: flameH * 1.1)
-                        .foregroundStyle(effectiveColor.opacity(0.45))
-                        .blur(radius: 5)
-                }
-
+    private func glossyFlame(width: CGFloat, height: CGFloat, allWhite: Bool = false, stickerOutline: Bool = false) -> some View {
+        ZStack {
+            if stickerOutline {
                 Image("StreakFlame")
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: flameW, height: flameH)
-                    .foregroundStyle(effectiveColor)
-                    .shadow(color: effectiveGlow ? effectiveColor.opacity(0.55) : .clear, radius: effectiveGlow ? 5 : 0)
+                    .frame(width: width + 6, height: height + 6)
+                    .foregroundStyle(.white)
+                    .shadow(color: Color.black.opacity(0.08), radius: 2, y: 1)
             }
 
-            Text("\(streakDays)")
-                .font(.system(size: numberSize, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(effectiveColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+            if allWhite {
+                Image("StreakFlame")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: width, height: height)
+                    .foregroundStyle(.white)
+            } else {
+                // Outer rich fiery orange-red gradient flame
+                Image("StreakFlame")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: width, height: height)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 1.0, green: 0.24, blue: 0.14),
+                                Color(red: 1.0, green: 0.48, blue: 0.04),
+                                Color(red: 1.0, green: 0.66, blue: 0.06)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .shadow(color: Color(red: 1.0, green: 0.45, blue: 0.0).opacity(0.35), radius: 5, y: 2)
+
+                // Inner glowing golden core
+                Image("StreakFlame")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: width * 0.48, height: height * 0.48)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 1.0, green: 0.86, blue: 0.16),
+                                Color(red: 1.0, green: 0.96, blue: 0.56)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .offset(y: height * 0.18)
+            }
         }
-        .fixedSize(horizontal: true, vertical: false)
     }
 
-    // MARK: - 1. RECOVER STREAK STATE ("Recupera tu racha" — clean without weather/temp/city)
-    private var recoverStreakLayout: some View {
-        let softPinkGradient = LinearGradient(
+    /// Sticker-outlined bold rounded number (matches "¿Qué te pones hoy?" white-outlined orange number)
+    @ViewBuilder
+    private func outlinedStreakNumber(_ value: Int, size: CGFloat, color: Color) -> some View {
+        let text = "\(value)"
+        ZStack {
+            ForEach([-1.6, 1.6], id: \.self) { dx in
+                ForEach([-1.6, 1.6], id: \.self) { dy in
+                    Text(text)
+                        .font(.system(size: size, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .offset(x: dx, y: dy)
+                }
+            }
+            Text(text)
+                .font(.system(size: size, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(color)
+        }
+        .shadow(color: Color.black.opacity(0.06), radius: 2, y: 1)
+    }
+
+    // MARK: - 1. ACTIVE OUTFIT STATE (1:1 Mockup 4: soft icy-white→blush BG, 3D flame+number, 3D Pink Kloe + 4 pink rays, full-height outfit)
+    @ViewBuilder
+    private func activeOutfitView(pinkVariant: Bool) -> some View {
+        let lightBg = LinearGradient(
             gradient: Gradient(colors: colorScheme == .dark
                 ? [
-                    Color(red: 0.13, green: 0.11, blue: 0.14),
-                    Color(red: 0.22, green: 0.12, blue: 0.19),
-                    Color(red: 0.30, green: 0.13, blue: 0.24)
+                    Color(red: 0.10, green: 0.10, blue: 0.12),
+                    Color(red: 0.13, green: 0.11, blue: 0.14)
                 ]
                 : [
+                    Color(red: 0.96, green: 0.97, blue: 1.0),
                     Color.white,
-                    Color(red: 1.0, green: 0.92, blue: 0.97),
-                    Color(red: 1.0, green: 0.80, blue: 0.92)
+                    Color(red: 1.0, green: 0.94, blue: 0.98)
                 ]
             ),
             startPoint: .top,
             endPoint: .bottom
         )
-        let mutedGray = colorScheme == .dark
-            ? Color(white: 0.62)
-            : Color(red: 0.67, green: 0.65, blue: 0.67)
 
-        return GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-
-            ZStack(alignment: .topLeading) {
-                // Bottom-left giant peeking Pink K mascot
-                Image("KloeMascotPink")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: w * 0.64, height: h * 0.68)
-                    .rotationEffect(.degrees(-8))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .offset(x: -w * 0.14, y: h * 0.16)
-
-                // Upper-right large Grey Flame + Grey Streak Number + "Recupera tu racha" underneath
-                VStack(alignment: .trailing, spacing: 6) {
-                    Spacer(minLength: h * 0.12)
-
-                    HStack(alignment: .center, spacing: 4) {
-                        Image("StreakFlame")
-                            .renderingMode(.template)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: w * 0.33, height: w * 0.38)
-                            .foregroundStyle(mutedGray)
-
-                        Text("\(streakDays)")
-                            .font(.system(size: w * 0.32, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(mutedGray)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.trailing, 10)
-
-                    Text(recoverStreakPrompt)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.trailing)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: w * 0.64, alignment: .trailing)
-                        .padding(.trailing, 10)
-
-                    Spacer(minLength: 10)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-            }
-            .frame(width: w, height: h)
-            .clipped()
-        }
-        .widgetBackground {
-            softPinkGradient
-        }
-    }
-
-    // MARK: - 2. ACTIVE STATE (Outfit assigned today — clean without weather/temp/city)
-    @ViewBuilder
-    private func activeOutfitView(pinkVariant: Bool) -> some View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
             let resolvedImage: UIImage? = entry.outfitImage ?? KlozetWidgetSnapshot.loadCachedImage()
-            let mascotAssetName = (pinkVariant || colorScheme == .dark) ? "KloeMascotWhite" : "KloeMascotBlack"
+            let mascotAssetName = pinkVariant ? "KloeMascotWhite" : "KloeMascotPink"
+            let raysColor: Color = pinkVariant ? .white : Color(red: 1.0, green: 0.24, blue: 0.71)
 
             ZStack(alignment: .topLeading) {
-                // Bottom-left giant peeking K mascot (White on pink/dark, Black on light)
+                // Top-left 3D Flame + Streak Number
+                HStack(alignment: .center, spacing: 5) {
+                    glossyFlame(width: 28, height: 34, allWhite: pinkVariant)
+
+                    Text("\(streakDays)")
+                        .font(.system(size: 31, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(pinkVariant ? Color.white : streakAccentColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                .padding(.top, 11)
+                .padding(.leading, 14)
+
+                // 4 Excitement Rays radiating above Kloe's head (exact mockup signature)
+                ExcitementRaysView(color: raysColor)
+                    .frame(width: w * 0.34, height: h * 0.14)
+                    .offset(x: w * 0.06, y: h * 0.35)
+
+                // Bottom-left giant peeking 3D Kloe mascot
                 Image(mascotAssetName)
                     .resizable()
                     .scaledToFit()
                     .frame(width: w * 0.64, height: h * 0.68)
-                    .rotationEffect(.degrees(-8))
+                    .rotationEffect(.degrees(-4))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .offset(x: -w * 0.08, y: h * 0.20)
+                    .offset(x: -w * 0.02, y: h * 0.14)
 
-                // Top-left Flame + Streak Number (clean focal point without weather clutter)
-                flameWithNumberRow(
-                    flameW: 28,
-                    flameH: 34,
-                    numberSize: 30,
-                    spacing: 4,
-                    overrideColor: pinkVariant ? .white : nil
-                )
-                .padding(.top, 12)
-                .padding(.leading, 12)
-
-                // Right side: Balanced borderless transparent composed outfit
+                // Right half: Full-height borderless transparent composed outfit
                 Group {
                     if let uiImage = resolvedImage {
                         Image(uiImage: uiImage)
@@ -416,25 +272,110 @@ struct KlozetTodayWidgetView: View {
                             .foregroundStyle(pinkVariant ? Color.white : klozetPink)
                     }
                 }
-                .frame(width: w * 0.46, height: h - 20, alignment: .center)
+                .frame(width: w * 0.45, height: h - 14, alignment: .center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                .padding(.trailing, 8)
+                .padding(.trailing, 7)
             }
             .frame(width: w, height: h)
             .clipped()
         }
-        .widgetBackground(pinkVariant ? klozetPink : Color(.systemBackground))
+        .widgetBackground {
+            if pinkVariant {
+                klozetPink
+            } else {
+                lightBg
+            }
+        }
     }
 
-    // MARK: - 3. URGENT STREAK STATE ("No rompas la racha" — clean without weather/temp/city)
-    private var urgentStreakLayout: some View {
-        let sweatBlue = Color(red: 0.30, green: 0.65, blue: 1.0)
-        let mutedFlame = Color(red: 0.68, green: 0.31, blue: 0.16)
-        let gradient = LinearGradient(
+    // MARK: - 2. EMPTY TODAY STATE — "¿Qué te pones hoy?" (1:1 Mockup 2)
+    private var whatToWearPromptLayout: some View {
+        let blushGradient = LinearGradient(
             gradient: Gradient(colors: [
-                Color(red: 1.0, green: 0.18, blue: 0.18),
-                Color(red: 1.0, green: 0.40, blue: 0.24),
-                Color(red: 1.0, green: 0.60, blue: 0.28)
+                Color(red: 1.0, green: 0.94, blue: 0.98),
+                Color(red: 1.0, green: 0.85, blue: 0.94),
+                Color(red: 1.0, green: 0.72, blue: 0.88)
+            ]),
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        let darkInk = Color(red: 0.11, green: 0.06, blue: 0.22)
+
+        return GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+
+            ZStack(alignment: .top) {
+                // Top-center: White-outlined 3D Flame + White-outlined Orange Streak Number
+                HStack(alignment: .center, spacing: 6) {
+                    glossyFlame(width: 26, height: 32, stickerOutline: true)
+                    outlinedStreakNumber(streakDays, size: 28, color: streakOrange)
+                }
+                .padding(.top, 11)
+
+                // Cute white sparkle star & motion arcs top-left of Kloe
+                ZStack {
+                    SparkleStarShape()
+                        .fill(Color.white.opacity(0.95))
+                        .frame(width: 11, height: 11)
+                        .offset(x: 4, y: -14)
+
+                    Circle()
+                        .fill(Color.white.opacity(0.9))
+                        .frame(width: 4, height: 4)
+                        .offset(x: -11, y: -3)
+
+                    // 2 subtle motion arcs
+                    Circle()
+                        .trim(from: 0.56, to: 0.74)
+                        .stroke(Color.white.opacity(0.75), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .frame(width: 26, height: 26)
+                        .offset(x: 6, y: 12)
+
+                    Circle()
+                        .trim(from: 0.56, to: 0.73)
+                        .stroke(Color.white.opacity(0.65), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                        .frame(width: 18, height: 18)
+                        .offset(x: 8, y: 14)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .offset(x: w * 0.15, y: h * 0.36)
+
+                // Center-bottom giant peeking 3D Pink Kloe
+                Image("KloeMascotPink")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: w * 0.74, height: h * 0.76)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .offset(x: w * 0.02, y: h * 0.16)
+
+                // Bottom-center bold dark-navy "¿Qué te pones hoy?"
+                Text(whatToWearPrompt)
+                    .font(.system(size: 13.5, weight: .heavy, design: .rounded))
+                    .foregroundStyle(darkInk)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 12)
+            }
+            .frame(width: w, height: h)
+            .clipped()
+        }
+        .widgetBackground {
+            blushGradient
+        }
+    }
+
+    // MARK: - 3. URGENT / RECOVER STREAK STATE — "Recupera tu racha" (1:1 Mockup 3)
+    private var recoverStreakUrgentLayout: some View {
+        let tearBlue = Color(red: 0.32, green: 0.70, blue: 1.0)
+        let coralGradient = LinearGradient(
+            gradient: Gradient(colors: [
+                Color(red: 1.0, green: 0.18, blue: 0.14),
+                Color(red: 1.0, green: 0.37, blue: 0.21),
+                Color(red: 1.0, green: 0.56, blue: 0.28)
             ]),
             startPoint: .topLeading,
             endPoint: .bottomTrailing
@@ -444,67 +385,149 @@ struct KlozetTodayWidgetView: View {
             let w = geo.size.width
             let h = geo.size.height
 
-            ZStack(alignment: .topLeading) {
-                // Bottom-left giant peeking Black Kloe mascot with 2 blue sweat drops
+            ZStack(alignment: .top) {
+                // Top-center bold white "Recupera tu racha"
+                Text(recoverStreakPrompt)
+                    .font(.system(size: 14.5, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .padding(.horizontal, 8)
+                    .padding(.top, 14)
+
+                // Bottom-left giant peeking 3D Black Kloe with 2 blue teardrops
                 ZStack {
                     Image("KloeMascotBlack")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: w * 0.66, height: h * 0.74)
-                        .rotationEffect(.degrees(10))
+                        .frame(width: w * 0.68, height: h * 0.76)
+                        .rotationEffect(.degrees(3))
 
-                    // Top cleft sweat drop
+                    // Left eye teardrop
                     SweatDropShape()
-                        .fill(sweatBlue)
-                        .frame(width: w * 0.06, height: h * 0.088)
-                        .rotationEffect(.degrees(6))
-                        .offset(x: w * 0.01, y: -h * 0.25)
+                        .fill(tearBlue)
+                        .frame(width: w * 0.062, height: h * 0.092)
+                        .offset(x: -w * 0.16, y: -h * 0.03)
 
-                    // Right cheek sweat drop
+                    // Right eye teardrop
                     SweatDropShape()
-                        .fill(sweatBlue)
-                        .frame(width: w * 0.055, height: h * 0.082)
-                        .rotationEffect(.degrees(12))
-                        .offset(x: w * 0.20, y: -h * 0.05)
+                        .fill(tearBlue)
+                        .frame(width: w * 0.062, height: h * 0.092)
+                        .offset(x: w * 0.20, y: -h * 0.01)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                .offset(x: -w * 0.16, y: h * 0.14)
+                .offset(x: -w * 0.10, y: h * 0.10)
 
-                // Right side: Large muted burnt-orange Flame + "No rompas la racha" in crisp white
-                VStack(alignment: .center, spacing: 6) {
-                    Spacer(minLength: h * 0.12)
-
-                    Image("StreakFlame")
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: w * 0.36, height: h * 0.40)
-                        .foregroundStyle(mutedFlame)
-
-                    Text(dontBreakStreakPrompt)
-                        .font(.system(size: 12, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: w * 0.58)
-
-                    Spacer(minLength: 10)
-                }
-                .padding(.trailing, 8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                // Center-right large glowing 3D Orange-Gold Flame
+                glossyFlame(width: w * 0.34, height: h * 0.40)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .padding(.trailing, 13)
+                    .offset(y: h * 0.06)
             }
             .frame(width: w, height: h)
             .clipped()
         }
         .widgetBackground {
-            gradient
+            coralGradient
         }
     }
 
-    // MARK: - 4. SAD >2 DAYS VARIANT A ("Hola?" — clean without weather/temp/city)
+    // MARK: - 4. SAD >2 DAYS VARIANT A — "Te acuerdas de mí?" (1:1 Mockup 1)
+    private var sadRememberMeLayout: some View {
+        let tearBlue = Color(red: 0.42, green: 0.76, blue: 1.0)
+        let midnightPurpleGradient = LinearGradient(
+            gradient: Gradient(colors: [
+                Color(red: 0.09, green: 0.03, blue: 0.18),
+                Color(red: 0.18, green: 0.06, blue: 0.33),
+                Color(red: 0.29, green: 0.09, blue: 0.48)
+            ]),
+            startPoint: .top,
+            endPoint: .bottom
+        )
+
+        return GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+
+            ZStack(alignment: .top) {
+                // Top-center bold white "Te acuerdas de mí?"
+                Text(sadRememberMePrompt)
+                    .font(.system(size: 14.5, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .padding(.horizontal, 8)
+                    .padding(.top, h * 0.21)
+
+                // Bottom-left crying 3D Black Kloe tilted slightly with watery blue tear drops
+                ZStack {
+                    Image("KloeMascotBlack")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: w * 0.62, height: h * 0.70)
+                        .rotationEffect(.degrees(10))
+
+                    // Left eye tear
+                    SweatDropShape()
+                        .fill(tearBlue)
+                        .frame(width: w * 0.058, height: h * 0.085)
+                        .offset(x: -w * 0.14, y: -h * 0.04)
+
+                    // Right eye tear
+                    SweatDropShape()
+                        .fill(tearBlue)
+                        .frame(width: w * 0.058, height: h * 0.085)
+                        .offset(x: w * 0.11, y: h * 0.03)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .offset(x: -w * 0.08, y: h * 0.12)
+
+                // Bottom-right Glossy 3D Pink Broken Heart
+                ZStack {
+                    BrokenHeartShape()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 1.0, green: 0.52, blue: 0.84),
+                                    Color(red: 0.92, green: 0.16, blue: 0.62),
+                                    Color(red: 0.54, green: 0.04, blue: 0.34)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .shadow(color: Color(red: 1.0, green: 0.25, blue: 0.70).opacity(0.35), radius: 6, y: 3)
+
+                    // Soft specular gloss highlights on top lobes
+                    Ellipse()
+                        .fill(Color.white.opacity(0.45))
+                        .frame(width: w * 0.08, height: h * 0.035)
+                        .rotationEffect(.degrees(-25))
+                        .offset(x: -w * 0.08, y: -h * 0.06)
+
+                    Ellipse()
+                        .fill(Color.white.opacity(0.40))
+                        .frame(width: w * 0.075, height: h * 0.032)
+                        .rotationEffect(.degrees(25))
+                        .offset(x: w * 0.08, y: -h * 0.06)
+                }
+                .frame(width: w * 0.33, height: h * 0.27)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                .padding(.trailing, 13)
+                .padding(.bottom, 22)
+            }
+            .frame(width: w, height: h)
+            .clipped()
+        }
+        .widgetBackground {
+            midnightPurpleGradient
+        }
+    }
+
+    // MARK: - 5. SAD >2 DAYS VARIANT B — "Hola?" (Deep navy + crying 3D Pink Kloe)
     private var sadHolaLayout: some View {
-        let tearBlue = Color(red: 0.30, green: 0.67, blue: 1.0)
+        let tearBlue = Color(red: 0.35, green: 0.72, blue: 1.0)
         let navyGradient = LinearGradient(
             gradient: Gradient(colors: [
                 Color(red: 0.01, green: 0.09, blue: 0.44),
@@ -519,32 +542,27 @@ struct KlozetTodayWidgetView: View {
             let w = geo.size.width
             let h = geo.size.height
 
-            ZStack(alignment: .topLeading) {
-                // Top-center bold white "Hola?"
+            ZStack(alignment: .top) {
                 Text(sadHolaPrompt)
                     .font(.system(size: 16, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, h * 0.12)
+                    .padding(.top, h * 0.14)
 
-                // Bottom-center crying Pink Kloe with 2 blue teardrops
                 ZStack {
                     Image("KloeMascotPink")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: w * 0.74, height: h * 0.74)
+                        .frame(width: w * 0.72, height: h * 0.72)
 
-                    // Left eye tear
                     SweatDropShape()
                         .fill(tearBlue)
                         .frame(width: w * 0.06, height: h * 0.088)
-                        .offset(x: -w * 0.16, y: -h * 0.08)
+                        .offset(x: -w * 0.16, y: -h * 0.06)
 
-                    // Right eye tear
                     SweatDropShape()
                         .fill(tearBlue)
                         .frame(width: w * 0.06, height: h * 0.088)
-                        .offset(x: w * 0.16, y: -h * 0.04)
+                        .offset(x: w * 0.16, y: -h * 0.02)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .offset(y: h * 0.10)
@@ -556,73 +574,60 @@ struct KlozetTodayWidgetView: View {
             navyGradient
         }
     }
+}
 
-    // MARK: - 5. SAD >2 DAYS VARIANT B ("Te acuerdas de mí?" — clean without weather/temp/city)
-    private var sadRememberMeLayout: some View {
-        let tearBlue = Color(red: 0.30, green: 0.67, blue: 1.0)
-        let darkPinkGradient = LinearGradient(
-            gradient: Gradient(colors: [
-                Color(red: 0.03, green: 0.03, blue: 0.04),
-                Color(red: 0.37, green: 0.27, blue: 0.35),
-                Color(red: 0.96, green: 0.65, blue: 0.92)
-            ]),
-            startPoint: .top,
-            endPoint: .bottom
-        )
+/// 4 crisp radiating pink/white excitement rays above Kloe's head (Mockup 4)
+private struct ExcitementRaysView: View {
+    let color: Color
 
-        return GeometryReader { geo in
+    var body: some View {
+        GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
+            ZStack {
+                Capsule()
+                    .fill(color)
+                    .frame(width: 3.2, height: h * 0.65)
+                    .rotationEffect(.degrees(-38))
+                    .position(x: w * 0.16, y: h * 0.76)
 
-            ZStack(alignment: .topLeading) {
-                // Bottom-left crying Black Kloe with 2 blue teardrops
-                ZStack {
-                    Image("KloeMascotBlack")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: w * 0.62, height: h * 0.70)
-                        .rotationEffect(.degrees(8))
+                Capsule()
+                    .fill(color)
+                    .frame(width: 3.4, height: h * 0.85)
+                    .rotationEffect(.degrees(-18))
+                    .position(x: w * 0.40, y: h * 0.50)
 
-                    // Left eye tear
-                    SweatDropShape()
-                        .fill(tearBlue)
-                        .frame(width: w * 0.055, height: h * 0.082)
-                        .offset(x: -w * 0.14, y: -h * 0.06)
+                Capsule()
+                    .fill(color)
+                    .frame(width: 3.4, height: h * 0.88)
+                    .rotationEffect(.degrees(-2))
+                    .position(x: w * 0.66, y: h * 0.42)
 
-                    // Right eye tear
-                    SweatDropShape()
-                        .fill(tearBlue)
-                        .frame(width: w * 0.055, height: h * 0.082)
-                        .offset(x: w * 0.10, y: -h * 0.01)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                .offset(x: -w * 0.08, y: h * 0.12)
-
-                // Top-center bold white "Te acuerdas de mí?"
-                Text(sadRememberMePrompt)
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: w * 0.88)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, h * 0.12)
-
-                // Bottom-right Black Broken Heart
-                BrokenHeartShape()
-                    .fill(Color.black)
-                    .frame(width: w * 0.34, height: h * 0.28)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(.trailing, 14)
-                    .padding(.bottom, 22)
+                Capsule()
+                    .fill(color)
+                    .frame(width: 3.2, height: h * 0.76)
+                    .rotationEffect(.degrees(16))
+                    .position(x: w * 0.90, y: h * 0.54)
             }
-            .frame(width: w, height: h)
-            .clipped()
         }
-        .widgetBackground {
-            darkPinkGradient
-        }
+    }
+}
+
+/// Crisp 4-point sparkle star shape for "¿Qué te pones hoy?"
+private struct SparkleStarShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let cx = rect.midX
+        let cy = rect.midY
+        let rx = rect.width * 0.5
+        let ry = rect.height * 0.5
+        var p = Path()
+        p.move(to: CGPoint(x: cx, y: cy - ry))
+        p.addQuadCurve(to: CGPoint(x: cx + rx, y: cy), control: CGPoint(x: cx + rx * 0.18, y: cy - ry * 0.18))
+        p.addQuadCurve(to: CGPoint(x: cx, y: cy + ry), control: CGPoint(x: cx + rx * 0.18, y: cy + ry * 0.18))
+        p.addQuadCurve(to: CGPoint(x: cx - rx, y: cy), control: CGPoint(x: cx - rx * 0.18, y: cy + ry * 0.18))
+        p.addQuadCurve(to: CGPoint(x: cx, y: cy - ry), control: CGPoint(x: cx - rx * 0.18, y: cy - ry * 0.18))
+        p.closeSubpath()
+        return p
     }
 }
 
@@ -672,7 +677,7 @@ private struct BrokenHeartShape: Shape {
     }
 }
 
-/// Crisp teardrop vector shape for Kloe's sweat drops in the lost-streak widget
+/// Crisp teardrop vector shape for Kloe's tears
 private struct SweatDropShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
