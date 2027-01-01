@@ -62,12 +62,12 @@ struct KlozetTodayWidgetView: View {
     private var sadHolaPrompt: String {
         let lang = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "es"
         switch String(lang) {
-        case "en": return "Hello?"
-        case "fr": return "Coucou ?"
-        case "de": return "Hallo?"
-        case "it": return "Ciao?"
-        case "pt": return "Olá?"
-        default: return "Hola?"
+        case "en": return "hello?"
+        case "fr": return "coucou?"
+        case "de": return "hallo?"
+        case "it": return "ciao?"
+        case "pt": return "olá?"
+        default: return "hola?"
         }
     }
 
@@ -525,14 +525,22 @@ struct KlozetTodayWidgetView: View {
         }
     }
 
-    // MARK: - 5. SAD >2 DAYS VARIANT B — "Hola?" (Deep navy + crying 3D Pink Kloe)
+    // MARK: - 5. SAD >2 DAYS VARIANT B — "hola?" (1:1 Mockup: deep purple BG, bold lowercase "hola?", crying 3D Pink Kloe with streaming blue tears + glowing blue 3D "?" with teardrop dot)
     private var sadHolaLayout: some View {
-        let tearBlue = Color(red: 0.35, green: 0.72, blue: 1.0)
-        let navyGradient = LinearGradient(
+        let tearGradient = LinearGradient(
+            colors: [
+                Color(red: 0.45, green: 0.88, blue: 1.0),
+                Color(red: 0.20, green: 0.65, blue: 1.0),
+                Color(red: 0.14, green: 0.46, blue: 0.96)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        let purpleGradient = LinearGradient(
             gradient: Gradient(colors: [
-                Color(red: 0.01, green: 0.09, blue: 0.44),
-                Color(red: 0.01, green: 0.05, blue: 0.24),
-                Color(red: 0.005, green: 0.01, blue: 0.05)
+                Color(red: 0.09, green: 0.03, blue: 0.19),
+                Color(red: 0.16, green: 0.06, blue: 0.30),
+                Color(red: 0.27, green: 0.10, blue: 0.46)
             ]),
             startPoint: .top,
             endPoint: .bottom
@@ -543,35 +551,86 @@ struct KlozetTodayWidgetView: View {
             let h = geo.size.height
 
             ZStack(alignment: .top) {
+                // Top-center big bold white lowercase "hola?"
                 Text(sadHolaPrompt)
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .font(.system(size: 27, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
-                    .padding(.top, h * 0.14)
+                    .shadow(color: Color.black.opacity(0.28), radius: 3, y: 2)
+                    .padding(.top, 9)
 
+                // Bottom-left crying 3D Pink Kloe with glossy streaming blue tears
                 ZStack {
                     Image("KloeMascotPink")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: w * 0.72, height: h * 0.72)
+                        .frame(width: w * 0.64, height: h * 0.72)
 
-                    SweatDropShape()
-                        .fill(tearBlue)
-                        .frame(width: w * 0.06, height: h * 0.088)
-                        .offset(x: -w * 0.16, y: -h * 0.06)
+                    // Left eye long glossy streaming tear
+                    Capsule()
+                        .fill(tearGradient)
+                        .frame(width: w * 0.055, height: h * 0.36)
+                        .rotationEffect(.degrees(-4))
+                        .offset(x: -w * 0.14, y: h * 0.10)
+                        .shadow(color: Color.cyan.opacity(0.35), radius: 3)
 
+                    // Left eye tear pool
+                    Capsule()
+                        .fill(tearGradient)
+                        .frame(width: w * 0.13, height: h * 0.042)
+                        .offset(x: -w * 0.15, y: -h * 0.05)
+
+                    // Right eye medium streaming tear
+                    Capsule()
+                        .fill(tearGradient)
+                        .frame(width: w * 0.05, height: h * 0.20)
+                        .rotationEffect(.degrees(-5))
+                        .offset(x: w * 0.14, y: h * 0.03)
+                        .shadow(color: Color.cyan.opacity(0.35), radius: 3)
+
+                    // Right eye tear pool
+                    Capsule()
+                        .fill(tearGradient)
+                        .frame(width: w * 0.13, height: h * 0.042)
+                        .offset(x: w * 0.12, y: -h * 0.05)
+
+                    // Cute splash teardrop
                     SweatDropShape()
-                        .fill(tearBlue)
-                        .frame(width: w * 0.06, height: h * 0.088)
-                        .offset(x: w * 0.16, y: -h * 0.02)
+                        .fill(tearGradient)
+                        .frame(width: w * 0.04, height: h * 0.058)
+                        .rotationEffect(.degrees(-35))
+                        .offset(x: w * 0.27, y: h * 0.04)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .offset(y: h * 0.10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .offset(x: w * 0.04, y: h * 0.10)
+
+                // Right side: Glowing 3D cyan-blue "?" with teardrop dot
+                VStack(spacing: 3) {
+                    Text("?")
+                        .font(.system(size: w * 0.34, weight: .heavy, design: .rounded))
+                        .foregroundStyle(tearGradient)
+                        .shadow(color: Color(red: 0.35, green: 0.85, blue: 1.0).opacity(0.55), radius: 8, y: 0)
+                        .mask(
+                            // Mask out the default dot of "?" so our glossy teardrop replaces it cleanly
+                            Rectangle()
+                                .frame(height: w * 0.26)
+                                .offset(y: -w * 0.045)
+                        )
+
+                    SweatDropShape()
+                        .fill(tearGradient)
+                        .frame(width: w * 0.085, height: h * 0.11)
+                        .shadow(color: Color(red: 0.35, green: 0.85, blue: 1.0).opacity(0.5), radius: 5)
+                        .offset(x: -w * 0.03, y: -w * 0.065)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .padding(.trailing, 10)
+                .offset(y: h * 0.12)
             }
             .frame(width: w, height: h)
             .clipped()
         }
         .widgetBackground {
-            navyGradient
+            purpleGradient
         }
     }
 }
