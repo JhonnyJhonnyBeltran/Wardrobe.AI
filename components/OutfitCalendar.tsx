@@ -1245,8 +1245,8 @@ export default function OutfitCalendar({
             <motion.div
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: "spring", bounce: 0, duration: 0.4 }}
+              exit={{ y: '100%', transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } }}
+              transition={{ type: "spring", stiffness: 380, damping: 32 }}
               drag="y"
               dragControls={dayDragControls}
               dragListener={false}
@@ -1285,7 +1285,7 @@ export default function OutfitCalendar({
                 </div>
               </div>
 
-              <div className="p-4 sm:p-6 overflow-y-auto flex-1">
+              <div className="p-4 sm:p-6 overflow-y-auto scroll-rubber-band flex-1">
                 {selectedDayOutfits.length === 0 ? (
                   <div className="text-center py-10">
                     <div className="w-16 h-16 bg-[var(--background-secondary)] rounded-full flex items-center justify-center mx-auto mb-4">
@@ -1403,8 +1403,8 @@ export default function OutfitCalendar({
             <motion.div
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: "spring", bounce: 0, duration: 0.4 }}
+              exit={{ y: '100%', transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } }}
+              transition={{ type: "spring", stiffness: 380, damping: 32 }}
               drag="y"
               dragControls={pickerDragControls}
               dragListener={false}
@@ -1445,7 +1445,7 @@ export default function OutfitCalendar({
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4">
+              <div className="flex-1 overflow-y-auto scroll-rubber-band p-4">
               <div className="mb-6 flex items-center gap-3 relative">
                 <div className="relative flex-1">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--foreground-tertiary)]" />
@@ -1454,7 +1454,7 @@ export default function OutfitCalendar({
                     placeholder={tr('Buscar outfit...')}
                     value={outfitSearchQuery}
                     onChange={(e) => setOutfitSearchQuery(e.target.value)}
-                    className="w-full pl-12 pr-4 py-3 bg-[var(--background-secondary)] rounded-2xl text-[var(--foreground)] outline-none border border-transparent focus:border-[var(--border-color)] transition-all placeholder-[var(--foreground-tertiary)] font-medium"
+                    className="w-full pl-12 pr-4 py-3 bg-[var(--background-secondary)] rounded-2xl text-[var(--foreground)] outline-none border border-transparent focus:border-[var(--brand-pink)]/70 transition-colors placeholder-[var(--foreground-tertiary)] font-medium"
                   />
                 </div>
                 <button 
@@ -1466,8 +1466,13 @@ export default function OutfitCalendar({
               </div>
 
               {outfitsLoading ? (
-                <div className="flex justify-center py-12">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--brand-pink)]"></div>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <div
+                      key={i}
+                      className="aspect-[4/5] rounded-[20px] kz-surface-card skeleton-wave"
+                    />
+                  ))}
                 </div>
               ) : userOutfits.length === 0 ? (
                 <div className="text-center py-12 px-4">
@@ -1480,11 +1485,11 @@ export default function OutfitCalendar({
                 </div>
               ) : (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {filteredPickerOutfits.map(outfit => (
+                  {filteredPickerOutfits.map((outfit, idx) => (
                     <OutfitCard
                       key={outfit.id}
                       outfit={outfit}
-                      index={0}
+                      index={Math.min(idx, 8)}
                       onClick={() => handleAssignOutfit(outfit.id)}
                       onEdit={() => {}}
                       onShare={() => {}}
@@ -1623,13 +1628,27 @@ export default function OutfitCalendar({
           <motion.div
             initial={{ opacity: 0, scale: 0.93, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 8 }}
+            exit={{ opacity: 0, scale: 0.95, y: 8, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
             transition={{ type: 'spring', stiffness: 440, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-[340px] bg-[var(--card-bg)] rounded-3xl p-6 border border-[var(--border-color)] shadow-2xl text-center space-y-4"
           >
-            <div className="w-13 h-13 rounded-full bg-red-500/12 text-[#FF3B30] flex items-center justify-center mx-auto">
-              <Flame className="w-6 h-6" />
+            <div className="w-14 h-14 rounded-full bg-red-500/12 flex items-center justify-center mx-auto">
+              <span
+                aria-hidden="true"
+                className="block w-7 h-8"
+                style={{
+                  backgroundColor: '#FF3B30',
+                  WebkitMaskImage: "url('/streak-flame.png')",
+                  maskImage: "url('/streak-flame.png')",
+                  WebkitMaskRepeat: 'no-repeat',
+                  maskRepeat: 'no-repeat',
+                  WebkitMaskPosition: 'center',
+                  maskPosition: 'center',
+                  WebkitMaskSize: 'contain',
+                  maskSize: 'contain',
+                }}
+              />
             </div>
             <div className="space-y-1.5">
               <h4 className="text-base font-bold text-[var(--foreground)]">

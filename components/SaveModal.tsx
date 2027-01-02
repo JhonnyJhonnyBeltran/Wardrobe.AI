@@ -109,35 +109,34 @@ export default function SaveModal() {
     }
   };
 
-  if (!isOpen) return null;
-
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100000] flex items-end md:items-center justify-center px-4 pb-[calc(var(--tabbar-height)+16px)] md:pb-0 md:p-4">
-        {/* Backdrop */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="absolute inset-0 bg-black/70 backdrop-blur-md cursor-pointer"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            closeFolderModal();
-          }}
-        />
+      {isOpen && (
+        <div key="save-modal-root" className="fixed inset-0 z-[100000] flex items-end md:items-center justify-center px-4 pb-[calc(var(--tabbar-height)+16px)] md:pb-0 md:p-4">
+          {/* Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.14 } }}
+            className="absolute inset-0 bg-black/70 backdrop-blur-md cursor-pointer"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              closeFolderModal();
+            }}
+          />
 
-        {/* Modal / Bottom Sheet */}
-        <motion.div
-          initial={{ y: "100%", opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: "100%", opacity: 0 }}
-          transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className="relative z-10 w-full max-w-md bg-[var(--background)] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] md:max-h-[70vh] border border-[var(--border-color)]"
-          onClick={(e) => {
-            e.stopPropagation();
-          }}
-        >
+          {/* Modal / Bottom Sheet */}
+          <motion.div
+            initial={{ y: "100%", opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: "100%", opacity: 0, transition: { duration: 0.15, ease: [0.4, 0, 1, 1] } }}
+            transition={{ type: "spring", stiffness: 360, damping: 32 }}
+            className="relative z-10 w-full max-w-md bg-[var(--background)] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] md:max-h-[70vh] border border-[var(--border-color)]"
+            onClick={(e) => {
+              e.stopPropagation();
+            }}
+          >
           {/* Drag Handle (Mobile) */}
           <div className="w-full flex justify-center pt-3 pb-1 md:hidden" onClick={closeFolderModal}>
             <div className="w-12 h-1.5 bg-[var(--border-color)] rounded-full" />
@@ -187,7 +186,7 @@ export default function SaveModal() {
           </div>
 
           {/* Scrollable Folders List */}
-          <div className="p-4 overflow-y-auto flex-1 space-y-2">
+          <div className="p-4 overflow-y-auto scroll-rubber-band flex-1 space-y-2">
             {isLoading ? (
               <div className="flex items-center justify-center py-10">
                 <Loader2 className="w-8 h-8 animate-spin text-[var(--brand-pink)]" />
@@ -221,6 +220,7 @@ export default function SaveModal() {
           </div>
         </motion.div>
       </div>
+      )}
     </AnimatePresence>
   );
 }

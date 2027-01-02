@@ -138,16 +138,17 @@ export default function DiscoveredStyleBanner() {
         setIsDismissed(true);
     };
 
-    if (!suggestedStyle || isDismissed) return null;
-
     return (
         <AnimatePresence>
-            <motion.div
-                initial={{ opacity: 0, y: -10, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -10, scale: 0.98 }}
-                className="w-full mb-6 p-4 rounded-2xl md:rounded-3xl bg-[var(--card-bg)]/80 dark:bg-[#181818]/80 backdrop-blur-xl border border-[var(--border-color)] shadow-lg relative overflow-hidden"
-            >
+            {suggestedStyle && !isDismissed && (
+                <motion.div
+                    key={`style-banner-${suggestedStyle.slug}`}
+                    initial={{ opacity: 0, y: -10, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -8, scale: 0.97, transition: { duration: 0.14 } }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                    className="w-full mb-6 p-4 rounded-2xl md:rounded-3xl bg-[var(--card-bg)]/80 dark:bg-[#181818]/80 backdrop-blur-xl border border-[var(--border-color)] shadow-lg relative overflow-hidden"
+                >
                 <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3.5 min-w-0">
                         <div className="w-10 h-10 rounded-2xl bg-[var(--brand-pink)]/10 dark:bg-[var(--brand-pink)]/20 border border-[var(--brand-pink)]/20 flex items-center justify-center shrink-0 text-[var(--brand-pink)]">
@@ -195,7 +196,8 @@ export default function DiscoveredStyleBanner() {
                         </button>
                     </div>
                 </div>
-            </motion.div>
+                </motion.div>
+            )}
         </AnimatePresence>
     );
 }

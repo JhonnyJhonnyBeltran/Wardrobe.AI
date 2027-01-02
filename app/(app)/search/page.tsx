@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef, useCallback, Fragment } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Search as SearchIcon, X, Users, Image as ImageIcon, UserPlus, Check, Clock, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import PostCard, { type Post } from '@/components/Feed/PostCard';
 import SponsoredAdCard from '@/components/Feed/SponsoredAdCard';
@@ -858,8 +859,8 @@ export default function SearchPage() {
       <div className="fixed top-0 left-0 right-0 md:left-[72px] z-30 pt-[max(calc(env(safe-area-inset-top,0px)+0.5rem),0.75rem)] pb-2 px-3 sm:px-4 md:px-6 pointer-events-none">
         <div className="w-full max-w-3xl mx-auto pointer-events-auto">
           {/* Search Bar */}
-          <div className="relative w-full rounded-full bg-[var(--card-bg)]/95 backdrop-blur-xl border border-[var(--border-color)] shadow-md overflow-hidden transition-all duration-300 focus-within:shadow-lg focus-within:border-[var(--brand-pink)]">
-            <SearchIcon className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-4 sm:w-5 h-4 sm:h-5 text-[var(--foreground-secondary)]" />
+          <div className="group relative w-full rounded-full bg-[var(--card-bg)]/95 backdrop-blur-xl border border-[var(--border-color)] shadow-md overflow-hidden transition-all duration-300 focus-within:shadow-lg focus-within:border-[var(--brand-pink)]">
+            <SearchIcon className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-4 sm:w-5 h-4 sm:h-5 text-[var(--foreground-secondary)] group-focus-within:text-[var(--brand-pink)] transition-colors" />
             <input
               type="text"
               value={query}
@@ -868,18 +869,24 @@ export default function SearchPage() {
               placeholder="Buscar marcas (Scuffers, Nike), prendas, estilos..."
               className="search-input-no-outline w-full bg-transparent py-3 sm:py-3.5 pl-11 sm:pl-14 pr-12 text-sm sm:text-base font-medium text-[var(--foreground)] placeholder-[var(--foreground-tertiary)]"
             />
-            {query && (
-              <button
-                onClick={() => {
-                  setQuery('');
-                  setDebouncedQuery('');
-                }}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1.5 bg-[var(--background-secondary)] rounded-full hover:scale-110 transition-transform"
-                aria-label="Borrar búsqueda"
-              >
-                <X className="w-3.5 h-3.5 text-[var(--foreground-secondary)]" />
-              </button>
-            )}
+            <AnimatePresence>
+              {query && (
+                <motion.button
+                  initial={{ opacity: 0, scale: 0.7 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.7, transition: { duration: 0.1 } }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+                  onClick={() => {
+                    setQuery('');
+                    setDebouncedQuery('');
+                  }}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1.5 bg-[var(--background-secondary)] rounded-full hover:scale-110 active:scale-90 transition-transform"
+                  aria-label="Borrar búsqueda"
+                >
+                  <X className="w-3.5 h-3.5 text-[var(--foreground-secondary)]" />
+                </motion.button>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>
@@ -925,7 +932,7 @@ export default function SearchPage() {
                 onTouchCancel={() => {
                   isTouchingChipsRef.current = false;
                 }}
-                className="w-full flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 touch-pan-x overscroll-x-none scroll-auto"
+                className="w-full flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 touch-manipulation scroll-auto"
               >
                 {loopedChips.map((chip) => {
                   const isSelected = query.toLowerCase() === chip.text.toLowerCase();

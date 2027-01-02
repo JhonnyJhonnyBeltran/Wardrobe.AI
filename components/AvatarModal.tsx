@@ -20,31 +20,31 @@ export default function AvatarModal({
   name,
   username
 }: AvatarModalProps) {
-  if (!isOpen) return null;
-
   const hasValidSrc = src && src.trim() !== '' && !src.startsWith('https://i.pravatar.cc') && !src.startsWith('https://robohash.org') && !src.includes('default user.png') && !src.includes('user_icon_149851');
   const initial = (name || username || '?').charAt(0).toUpperCase();
 
   return (
     <AnimatePresence>
-      <div 
-        className="fixed inset-0 z-[99999] flex items-center justify-center p-4"
-        onClick={onClose}
-      >
-        {/* Backdrop */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="absolute inset-0 bg-black/85 backdrop-blur-xl"
-        />
+      {isOpen && (
+        <div
+          key="avatar-modal-root"
+          className="fixed inset-0 z-[99999] flex items-center justify-center p-4"
+          onClick={onClose}
+        >
+          {/* Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.14 } }}
+            className="absolute inset-0 bg-black/85 backdrop-blur-xl"
+          />
 
-        {/* Modal Card */}
-        <motion.div
-          initial={{ scale: 0.8, opacity: 0, y: 20 }}
-          animate={{ scale: 1, opacity: 1, y: 0 }}
-          exit={{ scale: 0.8, opacity: 0, y: 20 }}
-          transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+          {/* Modal Card */}
+          <motion.div
+            initial={{ scale: 0.85, opacity: 0, y: 16 }}
+            animate={{ scale: 1, opacity: 1, y: 0 }}
+            exit={{ scale: 0.88, opacity: 0, y: 10, transition: { duration: 0.13, ease: [0.4, 0, 1, 1] } }}
+            transition={{ type: 'spring', damping: 26, stiffness: 360 }}
           className="relative z-10 flex flex-col items-center max-w-sm w-full"
           onClick={(e) => e.stopPropagation()}
         >
@@ -93,6 +93,7 @@ export default function AvatarModal({
           )}
         </motion.div>
       </div>
+      )}
     </AnimatePresence>
   );
 }

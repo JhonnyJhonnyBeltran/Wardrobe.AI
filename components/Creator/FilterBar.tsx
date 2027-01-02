@@ -2,6 +2,7 @@
 
 import { Search, Heart, X } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface FilterBarProps {
     searchQuery: string;
@@ -86,23 +87,29 @@ export function FilterBar({
     return (
         <div ref={containerRef} className="space-y-3 p-4 bg-[var(--card-bg)] rounded-2xl border border-[var(--border-color)]">
             {/* Search Bar */}
-            <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-tertiary)]" />
+            <div className="relative group">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--foreground-tertiary)] group-focus-within:text-[var(--brand-pink)] transition-colors" />
                 <input
                     type="text"
                     placeholder="Buscar prendas..."
                     value={searchQuery}
                     onChange={(e) => onSearchChange(e.target.value)}
-                    className="w-full pl-10 pr-10 py-2.5 bg-[var(--background-secondary)] rounded-xl text-base lg:text-sm outline-none text-[var(--foreground)] placeholder:text-[var(--foreground-tertiary)]"
+                    className="w-full pl-10 pr-10 py-2.5 bg-[var(--background-secondary)] rounded-xl text-base lg:text-sm outline-none border border-transparent focus:border-[var(--brand-pink)]/70 transition-colors text-[var(--foreground)] placeholder:text-[var(--foreground-tertiary)]"
                 />
-                {searchQuery && (
-                    <button
-                        onClick={() => onSearchChange('')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--foreground-tertiary)] hover:text-[var(--foreground)]"
-                    >
-                        <X className="w-4 h-4" />
-                    </button>
-                )}
+                <AnimatePresence>
+                    {searchQuery && (
+                        <motion.button
+                            initial={{ opacity: 0, scale: 0.7 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.7, transition: { duration: 0.1 } }}
+                            transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+                            onClick={() => onSearchChange('')}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--foreground-tertiary)] hover:text-[var(--foreground)] active:scale-90 transition-transform"
+                        >
+                            <X className="w-4 h-4" />
+                        </motion.button>
+                    )}
+                </AnimatePresence>
             </div>
 
             {/* Filters Row */}
@@ -131,31 +138,39 @@ export function FilterBar({
                         Color +
                     </button>
 
-                    {showColorPicker && (
-                        <div className="absolute top-full mt-2 left-0 bg-[var(--card-bg)] rounded-xl border border-[var(--border-color)] shadow-lg p-3 z-50 min-w-[200px] max-h-[250px] overflow-y-auto custom-scrollbar">
-                            <div className="grid grid-cols-4 gap-2">
-                                {COLORS.map((color) => {
-                                    const isSelected = selectedColors.includes(color.value);
-                                    return (
-                                        <button
-                                            key={color.value}
-                                            onClick={() => {
-                                                if (isSelected) {
-                                                    onColorsChange(selectedColors.filter(c => c !== color.value));
-                                                } else {
-                                                    onColorsChange([...selectedColors, color.value]);
-                                                }
-                                            }}
-                                            className={`w-10 h-10 rounded-full border-2 transition-transform hover:scale-110 ${isSelected ? 'border-[#FF69B4] scale-110' : 'border-[var(--border-color)]'
-                                                }`}
-                                            style={{ backgroundColor: color.hex }}
-                                            title={color.name}
-                                        />
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
+                    <AnimatePresence>
+                        {showColorPicker && (
+                            <motion.div
+                                initial={{ opacity: 0, scale: 0.94, y: -6 }}
+                                animate={{ opacity: 1, scale: 1, y: 0 }}
+                                exit={{ opacity: 0, scale: 0.94, y: -4, transition: { duration: 0.1 } }}
+                                transition={{ type: 'spring', stiffness: 440, damping: 30 }}
+                                className="origin-top-left absolute top-full mt-2 left-0 bg-[var(--card-bg)] rounded-xl border border-[var(--border-color)] shadow-lg p-3 z-50 min-w-[200px] max-h-[250px] overflow-y-auto scroll-rubber-band custom-scrollbar"
+                            >
+                                <div className="grid grid-cols-4 gap-2">
+                                    {COLORS.map((color) => {
+                                        const isSelected = selectedColors.includes(color.value);
+                                        return (
+                                            <button
+                                                key={color.value}
+                                                onClick={() => {
+                                                    if (isSelected) {
+                                                        onColorsChange(selectedColors.filter(c => c !== color.value));
+                                                    } else {
+                                                        onColorsChange([...selectedColors, color.value]);
+                                                    }
+                                                }}
+                                                className={`w-10 h-10 rounded-full border-2 transition-transform hover:scale-110 active:scale-90 ${isSelected ? 'border-[#FF69B4] scale-110' : 'border-[var(--border-color)]'
+                                                    }`}
+                                                style={{ backgroundColor: color.hex }}
+                                                title={color.name}
+                                            />
+                                        );
+                                    })}
+                                </div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
                 </div>
 
                 {/* Active Color Pills */}
@@ -187,37 +202,45 @@ export function FilterBar({
                         Tipo +
                     </button>
 
-                    {showTypePicker && (
-                        <div className="absolute top-full mt-2 left-0 bg-[var(--card-bg)] rounded-xl border border-[var(--border-color)] shadow-lg p-2 z-50 min-w-[140px] max-h-[250px] overflow-y-auto custom-scrollbar">
-                            {TYPES.map((type) => {
-                                const isSelected = selectedTypes.includes(type);
-                                const isTodos = type === 'Todos';
-                                return (
-                                    <button
-                                        key={type}
-                                        onClick={() => {
-                                            if (isTodos) {
-                                                onTypesChange([]);
-                                                setShowTypePicker(false);
-                                                return;
-                                            }
-                                            if (isSelected) {
-                                                onTypesChange(selectedTypes.filter(t => t !== type));
-                                            } else {
-                                                onTypesChange([...selectedTypes, type]);
-                                            }
-                                        }}
-                                        className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors ${(isTodos && selectedTypes.length === 0) || isSelected
-                                            ? 'bg-[var(--brand-pink)] text-white'
-                                            : 'text-[var(--foreground)] hover:bg-[var(--background-secondary)]'
-                                            }`}
-                                    >
-                                        {type}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    )}
+                    <AnimatePresence>
+                        {showTypePicker && (
+                            <motion.div
+                                initial={{ opacity: 0, scale: 0.94, y: -6 }}
+                                animate={{ opacity: 1, scale: 1, y: 0 }}
+                                exit={{ opacity: 0, scale: 0.94, y: -4, transition: { duration: 0.1 } }}
+                                transition={{ type: 'spring', stiffness: 440, damping: 30 }}
+                                className="origin-top-left absolute top-full mt-2 left-0 bg-[var(--card-bg)] rounded-xl border border-[var(--border-color)] shadow-lg p-2 z-50 min-w-[140px] max-h-[250px] overflow-y-auto scroll-rubber-band custom-scrollbar"
+                            >
+                                {TYPES.map((type) => {
+                                    const isSelected = selectedTypes.includes(type);
+                                    const isTodos = type === 'Todos';
+                                    return (
+                                        <button
+                                            key={type}
+                                            onClick={() => {
+                                                if (isTodos) {
+                                                    onTypesChange([]);
+                                                    setShowTypePicker(false);
+                                                    return;
+                                                }
+                                                if (isSelected) {
+                                                    onTypesChange(selectedTypes.filter(t => t !== type));
+                                                } else {
+                                                    onTypesChange([...selectedTypes, type]);
+                                                }
+                                            }}
+                                            className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors active:scale-[0.97] ${(isTodos && selectedTypes.length === 0) || isSelected
+                                                ? 'bg-[var(--brand-pink)] text-white'
+                                                : 'text-[var(--foreground)] hover:bg-[var(--background-secondary)]'
+                                                }`}
+                                        >
+                                            {type}
+                                        </button>
+                                    );
+                                })}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
                 </div>
 
                 {/* Active Type Pills */}

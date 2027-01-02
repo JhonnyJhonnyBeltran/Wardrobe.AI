@@ -157,7 +157,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
       <Sidebar />
 
       {/* Main Content */}
-      <main className={`flex-1 min-w-0 relative overflow-x-hidden ${hideTabBar ? 'pb-0' : 'pb-28 md:pb-0'}`}>
+      <main className={`flex-1 min-w-0 relative overflow-x-clip ${hideTabBar ? 'pb-0' : 'pb-28 md:pb-0'}`}>
         <AuthGuard>
           {children}
         </AuthGuard>

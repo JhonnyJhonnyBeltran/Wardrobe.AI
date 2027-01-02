@@ -51,6 +51,9 @@ class KlozetBridgeViewController: CAPBridgeViewController {
 
     private func lockWebViewZoom() {
         guard let sv = self.webView?.scrollView else { return }
+        sv.bounces = true
+        sv.alwaysBounceVertical = true
+        sv.alwaysBounceHorizontal = false
         sv.bouncesZoom = false
         sv.minimumZoomScale = 1.0
         sv.maximumZoomScale = 1.0

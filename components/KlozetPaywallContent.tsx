@@ -211,7 +211,7 @@ export default function KlozetPaywallContent({
 
       {/* Scrollable Body */}
       <div
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain scroll-smooth"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-auto scroll-rubber-band scroll-smooth"
         style={{
           WebkitOverflowScrolling: 'touch',
           paddingTop: 'max(3.25rem, calc(env(safe-area-inset-top, 0px) + 2.75rem))',

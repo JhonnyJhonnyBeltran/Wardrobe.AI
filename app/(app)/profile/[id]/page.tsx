@@ -454,34 +454,47 @@ export default function PublicProfilePage() {
               {profile.username ? `@${profile.username}` : (profile.full_name || 'Perfil')}
             </span>
           </div>
-          <button 
-            onClick={() => setShowOptions(!showOptions)}
-            className="touch-target-44 -mr-2 text-[var(--foreground)] hover:bg-[var(--background-secondary)]/80 rounded-full transition-all active:scale-90 relative"
-            aria-label="Opciones de perfil"
-          >
-            <MoreHorizontal className="w-6 h-6" />
-            
-            {showOptions && (
-              <div className="absolute right-0 top-full mt-2 w-48 bg-[var(--background)] border border-[var(--border-color)] rounded-xl shadow-xl overflow-hidden">
-                <button
-                  onClick={handleBlock}
-                  disabled={isBlocking}
-                  className="w-full px-4 py-3 text-left text-sm font-semibold flex items-center gap-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+          <div className="relative -mr-2">
+            <button
+              type="button"
+              onClick={() => setShowOptions(!showOptions)}
+              className="touch-target-44 text-[var(--foreground)] hover:bg-[var(--background-secondary)]/80 rounded-full transition-all active:scale-90"
+              aria-label="Opciones de perfil"
+            >
+              <MoreHorizontal className="w-6 h-6" />
+            </button>
+
+            <AnimatePresence>
+              {showOptions && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.9, y: -6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.92, y: -4, transition: { duration: 0.11 } }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 30 }}
+                  style={{ transformOrigin: 'top right' }}
+                  className="absolute right-0 top-full mt-2 w-48 bg-[var(--background)] border border-[var(--border-color)] rounded-xl shadow-xl overflow-hidden z-40"
                 >
-                   {isBlocking ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : isBlocked ? (
-                    <>Desbloquear usuario</>
-                  ) : (
-                    <>
-                      <Lock className="w-4 h-4" />
-                      Bloquear usuario
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
-          </button>
+                  <button
+                    type="button"
+                    onClick={handleBlock}
+                    disabled={isBlocking}
+                    className="w-full px-4 py-3 text-left text-sm font-semibold flex items-center gap-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                  >
+                    {isBlocking ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : isBlocked ? (
+                      <>Desbloquear usuario</>
+                    ) : (
+                      <>
+                        <Lock className="w-4 h-4" />
+                        Bloquear usuario
+                      </>
+                    )}
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       </header>
 
@@ -636,26 +649,40 @@ export default function PublicProfilePage() {
           reportedUsername={profile.username}
         />
 
-        {/* Tabs - Exact Style */}
-        <div className="sticky top-14 z-20 bg-[var(--background)]">
+        {/* Tabs - Exact Style with Spring Sliding Indicator */}
+        <div className="sticky top-14 z-20 bg-[var(--background)] border-b border-[var(--border-color)]/50">
           <div className="flex">
             <button
               onClick={() => setActiveTab('posts')}
-              className={`flex-1 flex items-center justify-center py-3 border-b-2 transition-colors ${activeTab === 'posts'
-                ? 'border-[var(--brand-pink)] text-[var(--foreground)]'
-                : 'border-transparent text-[var(--foreground-tertiary)]'
+              className={`relative flex-1 flex items-center justify-center py-3 transition-colors ${activeTab === 'posts'
+                ? 'text-[var(--foreground)]'
+                : 'text-[var(--foreground-tertiary)]'
                 }`}
             >
               <Grid3x3 className={`w-6 h-6 ${activeTab === 'posts' ? 'text-[var(--brand-pink)]' : ''}`} />
+              {activeTab === 'posts' && (
+                <motion.span
+                  layoutId="public-profile-tab-indicator"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  className="absolute bottom-0 inset-x-0 h-[2px] bg-[var(--brand-pink)]"
+                />
+              )}
             </button>
             <button
               onClick={() => setActiveTab('outfits')}
-              className={`flex-1 flex items-center justify-center py-3 border-b-2 transition-colors ${activeTab === 'outfits'
-                ? 'border-[var(--brand-pink)] text-[var(--foreground)]'
-                : 'border-transparent text-[var(--foreground-tertiary)]'
+              className={`relative flex-1 flex items-center justify-center py-3 transition-colors ${activeTab === 'outfits'
+                ? 'text-[var(--foreground)]'
+                : 'text-[var(--foreground-tertiary)]'
                 }`}
             >
               <Shirt className={`w-6 h-6 ${activeTab === 'outfits' ? 'text-[var(--brand-pink)]' : ''}`} />
+              {activeTab === 'outfits' && (
+                <motion.span
+                  layoutId="public-profile-tab-indicator"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  className="absolute bottom-0 inset-x-0 h-[2px] bg-[var(--brand-pink)]"
+                />
+              )}
             </button>
           </div>
         </div>

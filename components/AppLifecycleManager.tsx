@@ -289,5 +289,120 @@ export default function AppLifecycleManager() {
         };
     }, [triggerRefetch, lastFocusTimestamp, setLastFocusTimestamp, refreshProfile, user]);
 
+    // Global springy rubber-band overscroll for all inner scrollable modals, bottom sheets, drawers, and lists
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const prefersReduced =
+            window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (prefersReduced) return;
+
+        const MAX_OFFSET = 42;
+        let activeEl: HTMLElement | null = null;
+        let startY = 0;
+        let startX = 0;
+        let pulling = false;
+        let currentOffset = 0;
+        const snapTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
+        const findScrollableContainer = (target: EventTarget | null): HTMLElement | null => {
+            let node = target as HTMLElement | null;
+            while (node && node !== document.body && node !== document.documentElement) {
+                if (
+                    node.dataset?.noRubberBand === 'true' ||
+                    node.classList?.contains('touch-none')
+                ) {
+                    return null;
+                }
+                const style = window.getComputedStyle(node);
+                const oy = style.overflowY;
+                if ((oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight + 2) {
+                    return node;
+                }
+                node = node.parentElement;
+            }
+            return null;
+        };
+
+        const rubberDamp = (delta: number): number => {
+            const sign = delta < 0 ? -1 : 1;
+            const absDelta = Math.abs(delta);
+            return sign * ((1 - 1 / ((absDelta * 0.55) / MAX_OFFSET + 1)) * MAX_OFFSET);
+        };
+
+        const snapBack = (el: HTMLElement) => {
+            const prev = snapTimers.get(el);
+            if (prev) clearTimeout(prev);
+            el.style.transition = 'transform 340ms cubic-bezier(0.22, 1.38, 0.36, 1)';
+            el.style.transform = 'translate3d(0px, 0px, 0px)';
+            const t = setTimeout(() => {
+                el.style.transition = '';
+                el.style.transform = '';
+                snapTimers.delete(el);
+            }, 350);
+            snapTimers.set(el, t);
+        };
+
+        const onTouchStart = (e: TouchEvent) => {
+            if (e.touches.length !== 1) return;
+            const container = findScrollableContainer(e.target);
+            if (!container) {
+                activeEl = null;
+                return;
+            }
+            activeEl = container;
+            startY = e.touches[0].clientY;
+            startX = e.touches[0].clientX;
+            pulling = false;
+            currentOffset = 0;
+            const prev = snapTimers.get(container);
+            if (prev) {
+                clearTimeout(prev);
+                snapTimers.delete(container);
+            }
+        };
+
+        const onTouchMove = (e: TouchEvent) => {
+            if (!activeEl || e.touches.length !== 1) return;
+            const dy = e.touches[0].clientY - startY;
+            const dx = Math.abs(e.touches[0].clientX - startX);
+            if (!pulling && dx > Math.abs(dy) * 1.15) return;
+
+            const atTop = activeEl.scrollTop <= 0;
+            const atBottom = activeEl.scrollTop + activeEl.clientHeight >= activeEl.scrollHeight - 1;
+
+            if ((atTop && dy > 0) || (atBottom && dy < 0)) {
+                pulling = true;
+                currentOffset = rubberDamp(dy);
+                activeEl.style.transition = 'none';
+                activeEl.style.transform = `translate3d(0px, ${currentOffset.toFixed(1)}px, 0px)`;
+            } else if (pulling) {
+                pulling = false;
+                currentOffset = 0;
+                snapBack(activeEl);
+            }
+        };
+
+        const onTouchEnd = () => {
+            if (activeEl && (pulling || Math.abs(currentOffset) > 0.5)) {
+                snapBack(activeEl);
+            }
+            activeEl = null;
+            pulling = false;
+            currentOffset = 0;
+        };
+
+        document.addEventListener('touchstart', onTouchStart, { passive: true });
+        document.addEventListener('touchmove', onTouchMove, { passive: true });
+        document.addEventListener('touchend', onTouchEnd, { passive: true });
+        document.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+        return () => {
+            document.removeEventListener('touchstart', onTouchStart);
+            document.removeEventListener('touchmove', onTouchMove);
+            document.removeEventListener('touchend', onTouchEnd);
+            document.removeEventListener('touchcancel', onTouchEnd);
+        };
+    }, []);
+
     return null;
 }

@@ -1259,7 +1259,7 @@ export default function ClosetPage() {
                   ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4'
                   : 'space-y-4' // List for outfits
                   }`}>
-                  {(filteredContent as Outfit[]).map((outfit) => (
+                  {(filteredContent as Outfit[]).map((outfit, idx) => (
                     <div
                       key={outfit.id}
                       className="relative rounded-[20px]"
@@ -1277,7 +1277,7 @@ export default function ClosetPage() {
                       )}
                       <OutfitCard
                         outfit={outfit}
-                        index={0}
+                        index={Math.min(idx, 8)}
                         selectionMode={selectionMode}
                         isSelected={selectionMode && selectedIds.has(outfit.id)}
                         onClick={handleOutfitClick}

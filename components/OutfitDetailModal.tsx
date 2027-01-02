@@ -89,13 +89,13 @@ export function OutfitDetailModal({
         setMounted(true);
     }, []);
 
-    if (!isOpen || !outfit || !mounted) return null;
+    if (!mounted) return null;
 
-    const styleKey = (outfit.occasion || outfit.style || 'everyday').toLowerCase();
-    const config = styleConfig[styleKey] || { icon: <Layers className="w-3.5 h-3.5" />, label: outfit.occasion || outfit.style || 'Estilo' };
+    const styleKey = (outfit?.occasion || outfit?.style || 'everyday').toLowerCase();
+    const config = styleConfig[styleKey] || { icon: <Layers className="w-3.5 h-3.5" />, label: outfit?.occasion || outfit?.style || 'Estilo' };
 
     // @ts-ignore
-    const items = outfit.items || outfit.outfit_items || [];
+    const items = outfit?.items || outfit?.outfit_items || [];
 
     const getItemImage = (item: any) => 
         item.imageUrl || item.image_url || item.clothing_items?.image_url || item.clothing_item?.image_url;
@@ -117,15 +117,15 @@ export function OutfitDetailModal({
 
     return createPortal(
         <AnimatePresence>
-            {isOpen && (
+            {isOpen && outfit && (
                 <>
                     {/* Backdrop */}
                     <motion.div
                         key="outfit-backdrop"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.25 }}
+                        exit={{ opacity: 0, transition: { duration: 0.14 } }}
+                        transition={{ duration: 0.2 }}
                         onClick={onClose}
                         className="fixed inset-0 bg-black/60 backdrop-blur-md z-[6015]"
                     />
@@ -135,7 +135,7 @@ export function OutfitDetailModal({
                         key="outfit-wrapper"
                         initial={{ opacity: 0, scale: 0.96, y: 12 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                        exit={{ opacity: 0, scale: 0.95, y: 8, transition: { duration: 0.14, ease: [0.4, 0, 1, 1] } }}
                         transition={{ 
                             type: 'spring',
                             damping: 28,

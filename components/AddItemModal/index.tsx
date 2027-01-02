@@ -461,8 +461,8 @@ export default function AddItemModal({
                             key="add-item-content"
                             initial={{ y: 20, opacity: 0, scale: 0.95 }}
                             animate={{ y: 0, opacity: 1, scale: 1 }}
-                            exit={{ y: 20, opacity: 0, scale: 0.95 }}
-                            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+                            exit={{ y: 14, opacity: 0, scale: 0.96, transition: { duration: 0.14, ease: [0.4, 0, 1, 1] } }}
+                            transition={{ type: 'spring', damping: 28, stiffness: 360 }}
                             onClick={(e) => e.stopPropagation()}
                             className={`w-full bg-[var(--background)] rounded-3xl overflow-hidden flex flex-col shadow-2xl border border-[var(--border-color)] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-40px)] ${
                                 isBatch
@@ -488,7 +488,7 @@ export default function AddItemModal({
                             </div>
 
                             {/* ── Scrollable Content ── */}
-                            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-4 md:px-6 py-4 custom-scrollbar space-y-4">
+                            <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-auto scroll-rubber-band touch-pan-y px-4 md:px-6 py-4 custom-scrollbar space-y-4">
 
                                 {/* Mode Toggle — only relevant when CREATING a new item and not in multi-batch */}
                                 {!isEditing && !isBatch && (

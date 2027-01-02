@@ -1783,8 +1783,8 @@ export default function KloePage() {
             <motion.div
               initial={{ opacity: 0, y: 15, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              transition={{ type: 'spring', damping: 20, stiffness: 300 }}
+              exit={{ opacity: 0, y: 4, scale: 0.92, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
+              transition={{ type: 'spring', damping: 22, stiffness: 340 }}
               className="flex gap-3 items-center justify-start"
             >
               <div className="shrink-0">
@@ -1807,10 +1807,21 @@ export default function KloePage() {
                     />
                   ))}
                 </div>
-                
-                <span className="text-xs text-[var(--foreground-secondary)] font-medium">
-                  {thinkingMessages[typingStep]}
-                </span>
+
+                <div className="overflow-hidden">
+                  <AnimatePresence mode="wait">
+                    <motion.span
+                      key={typingStep}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
+                      transition={{ duration: 0.18 }}
+                      className="block text-xs text-[var(--foreground-secondary)] font-medium"
+                    >
+                      {thinkingMessages[typingStep]}
+                    </motion.span>
+                  </AnimatePresence>
+                </div>
               </div>
             </motion.div>
           )}
@@ -2063,18 +2074,20 @@ export default function KloePage() {
               disabled={isTyping || !isInputUnlocked}
               className="min-w-0 w-full flex-1 bg-transparent text-base sm:text-sm text-[var(--foreground)] outline-none placeholder:text-[var(--foreground-tertiary)] px-1"
             />
-            <button
+            <motion.button
               type="submit"
+              whileTap={(inputMessage.trim() || attachedItems.length > 0 || attachedPost || attachedImage) && !isTyping && isInputUnlocked ? { scaleX: 1.08, scaleY: 0.9 } : undefined}
+              transition={{ duration: 0.09 }}
               disabled={(!inputMessage.trim() && attachedItems.length === 0 && !attachedPost && !attachedImage) || isTyping || !isInputUnlocked}
               className={`w-9 h-9 flex items-center justify-center rounded-full transition-all shrink-0 ${
                 (inputMessage.trim() || attachedItems.length > 0 || attachedPost || attachedImage) && !isTyping && isInputUnlocked
-                  ? 'kz-pink-surface border border-white/25 text-white hover:scale-105 active:scale-95 cursor-pointer'
+                  ? 'kz-pink-surface border border-white/25 text-white hover:scale-105 cursor-pointer'
                   : 'text-[var(--foreground-tertiary)] opacity-40 cursor-not-allowed'
               }`}
               aria-label="Enviar mensaje"
             >
               <Send className="w-4 h-4" />
-            </button>
+            </motion.button>
           </form>
         ) : (
           <div

@@ -609,7 +609,7 @@ export default function CreatePostPage() {
                                         <div
                                             ref={carouselScrollRef}
                                             onScroll={handleCarouselScroll}
-                                            className="flex w-full h-full overflow-x-auto snap-x snap-mandatory no-scrollbar select-none overscroll-x-contain"
+                                            className="flex w-full h-full overflow-x-auto snap-x snap-mandatory no-scrollbar select-none overscroll-x-auto"
                                             style={{ WebkitOverflowScrolling: 'touch' }}
                                         >
                                             {slides.map((slide) => (

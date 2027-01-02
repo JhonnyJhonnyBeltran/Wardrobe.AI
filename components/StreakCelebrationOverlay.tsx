@@ -554,19 +554,27 @@ export default function StreakCelebrationOverlay() {
                 >
                   <span
                     aria-hidden="true"
-                    className="block w-[68px] h-[78px] transition-colors duration-300"
+                    className="block w-[68px] h-[78px]"
                     style={{
-                      backgroundColor: activeVisual.color,
-                      WebkitMaskImage: "url('/streak-flame.png')",
-                      maskImage: "url('/streak-flame.png')",
-                      WebkitMaskRepeat: 'no-repeat',
-                      maskRepeat: 'no-repeat',
-                      WebkitMaskPosition: 'center',
-                      maskPosition: 'center',
-                      WebkitMaskSize: 'contain',
-                      maskSize: 'contain',
+                      filter: activeVisual.hasGlow ? `drop-shadow(${activeVisual.glowShadow})` : undefined,
                     }}
-                  />
+                  >
+                    <motion.span
+                      animate={{ backgroundColor: activeVisual.color }}
+                      transition={{ duration: 0.35, ease: 'easeInOut' }}
+                      className="block w-full h-full"
+                      style={{
+                        WebkitMaskImage: "url('/streak-flame.png')",
+                        maskImage: "url('/streak-flame.png')",
+                        WebkitMaskRepeat: 'no-repeat',
+                        maskRepeat: 'no-repeat',
+                        WebkitMaskPosition: 'center',
+                        maskPosition: 'center',
+                        WebkitMaskSize: 'contain',
+                        maskSize: 'contain',
+                      }}
+                    />
+                  </span>
                 </motion.div>
 
                 {/* Rolling Puffy Number (X -> Y) */}

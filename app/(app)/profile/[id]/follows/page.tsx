@@ -7,6 +7,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, UserMinus, UserPlus, UserCheck, Clock } from 'lucide-react';
+import { SkeletonUserList } from '@/components/Skeleton';
 import { useUser } from '@/store/userStore';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
@@ -157,21 +158,35 @@ export default function FollowListPage() {
           <div className="flex">
             <button
               onClick={() => setActiveTab('followers')}
-              className={`flex-1 py-3 text-sm font-semibold transition-all ${activeTab === 'followers'
-                ? 'text-[var(--brand-pink)] border-b-2 border-[var(--brand-pink)]'
+              className={`relative flex-1 py-3 text-sm font-semibold transition-colors ${activeTab === 'followers'
+                ? 'text-[var(--brand-pink)]'
                 : 'text-[var(--foreground-tertiary)]'
                 }`}
             >
               Seguidores ({followers.length})
+              {activeTab === 'followers' && (
+                <motion.span
+                  layoutId="follows-tab-indicator"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  className="absolute bottom-0 inset-x-0 h-[2px] bg-[var(--brand-pink)]"
+                />
+              )}
             </button>
             <button
               onClick={() => setActiveTab('following')}
-              className={`flex-1 py-3 text-sm font-semibold transition-all ${activeTab === 'following'
-                ? 'text-[var(--brand-pink)] border-b-2 border-[var(--brand-pink)]'
+              className={`relative flex-1 py-3 text-sm font-semibold transition-colors ${activeTab === 'following'
+                ? 'text-[var(--brand-pink)]'
                 : 'text-[var(--foreground-tertiary)]'
                 }`}
             >
               Siguiendo ({following.length})
+              {activeTab === 'following' && (
+                <motion.span
+                  layoutId="follows-tab-indicator"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  className="absolute bottom-0 inset-x-0 h-[2px] bg-[var(--brand-pink)]"
+                />
+              )}
             </button>
           </div>
         </div>
@@ -180,9 +195,7 @@ export default function FollowListPage() {
       {/* List */}
       <div className="max-w-lg mx-auto px-4 py-4">
         {loading ? (
-          <div className="flex justify-center py-8">
-            <div className="w-6 h-6 border-2 border-[var(--brand-pink)] border-t-transparent rounded-full animate-spin" />
-          </div>
+          <SkeletonUserList count={6} />
         ) : currentList.length === 0 ? (
           <div className="text-center py-12 text-[var(--foreground-tertiary)]">
             {activeTab === 'followers' ? 'Sin seguidores' : 'No sigue a nadie'}

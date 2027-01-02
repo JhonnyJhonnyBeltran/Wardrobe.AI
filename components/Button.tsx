@@ -6,7 +6,7 @@
  */
 
 import React, { ReactNode } from 'react';
-import { motion, HTMLMotionProps } from 'framer-motion';
+import { motion, HTMLMotionProps, useReducedMotion } from 'framer-motion';
 import LoadingSpinner from './LoadingSpinner';
 import { haptics } from '@/lib/haptic';
 
@@ -85,6 +85,7 @@ export default function Button({
   };
 
   const isDisabled = disabled || loading;
+  const prefersReducedMotion = useReducedMotion();
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!isDisabled) {
@@ -101,8 +102,8 @@ export default function Button({
 
   return (
     <motion.button
-      whileTap={!isDisabled ? { scale: 0.97 } : {}}
-      transition={{ duration: 0.08, ease: 'easeOut' }}
+      whileTap={!isDisabled && !prefersReducedMotion ? { scaleX: 1.04, scaleY: 0.94 } : {}}
+      transition={{ duration: 0.09, ease: [0.32, 0.72, 0, 1] }}
       className={`
         ${baseStyles}
         ${variants[variant]}

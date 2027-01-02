@@ -335,7 +335,7 @@ export default function StreakModal({
                 onClose();
               }}
               aria-label="Cerrar"
-              className="absolute top-3.5 right-3.5 w-10 h-10 rounded-full flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--background-secondary)] active:scale-90 transition-all cursor-pointer"
+              className="absolute top-3 right-3 w-11 h-11 rounded-full flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--background-secondary)] active:scale-90 transition-all cursor-pointer"
             >
               <X className="w-5 h-5" strokeWidth={2.2} />
             </button>
@@ -385,9 +385,11 @@ export default function StreakModal({
                 className="relative flex items-center justify-center gap-1"
               >
                 {visual.hasGlow && (
-                  <span
+                  <motion.span
                     aria-hidden="true"
-                    className="pointer-events-none absolute w-40 h-40 rounded-full opacity-25"
+                    animate={prefersReducedMotion ? undefined : { opacity: [0.18, 0.34, 0.18], scale: [0.96, 1.06, 0.96] }}
+                    transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                    className="pointer-events-none absolute w-40 h-40 rounded-full"
                     style={{
                       background: `radial-gradient(circle, ${visual.color} 0%, transparent 68%)`,
                     }}
@@ -397,17 +399,25 @@ export default function StreakModal({
                   aria-hidden="true"
                   className="relative z-10 block w-[58px] h-[66px]"
                   style={{
-                    backgroundColor: visual.color,
-                    WebkitMaskImage: "url('/streak-flame.png')",
-                    maskImage: "url('/streak-flame.png')",
-                    WebkitMaskRepeat: 'no-repeat',
-                    maskRepeat: 'no-repeat',
-                    WebkitMaskPosition: 'center',
-                    maskPosition: 'center',
-                    WebkitMaskSize: 'contain',
-                    maskSize: 'contain',
+                    filter: visual.hasGlow ? `drop-shadow(${visual.glowShadow})` : undefined,
                   }}
-                />
+                >
+                  <motion.span
+                    animate={{ backgroundColor: visual.color }}
+                    transition={{ duration: 0.4 }}
+                    className="block w-full h-full"
+                    style={{
+                      WebkitMaskImage: "url('/streak-flame.png')",
+                      maskImage: "url('/streak-flame.png')",
+                      WebkitMaskRepeat: 'no-repeat',
+                      maskRepeat: 'no-repeat',
+                      WebkitMaskPosition: 'center',
+                      maskPosition: 'center',
+                      WebkitMaskSize: 'contain',
+                      maskSize: 'contain',
+                    }}
+                  />
+                </span>
                 <span
                   className="relative z-10 -ml-1 text-[44px] font-bold tabular-nums leading-none tracking-tight select-none"
                   style={{

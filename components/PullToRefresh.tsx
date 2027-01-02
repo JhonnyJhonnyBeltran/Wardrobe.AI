@@ -152,7 +152,7 @@ export default function PullToRefresh({
               opacity: 1 
             }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
             className="w-full flex items-center justify-center overflow-hidden pointer-events-none md:hidden py-1"
           >
             {isRefreshing || isTriggered ? (

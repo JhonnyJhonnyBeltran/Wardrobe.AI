@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Flame, ArrowRight, Plus, Search, Check, X } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { ArrowRight, Plus, Search, Check, X } from 'lucide-react';
 import { haptics } from '@/lib/haptic';
+import { STREAK_MILESTONES, getStreakVisualForTier } from '@/lib/streak';
 
 interface CalendarIntroModalProps {
   isOpen: boolean;
@@ -191,7 +192,20 @@ function IosWidgetCodePreview() {
             <div className="w-[116px] h-[116px] rounded-[24px] bg-[#FF66C4] p-2.5 relative overflow-hidden shadow-lg flex items-center justify-between">
               <div className="flex flex-col justify-between h-full z-10">
                 <div className="flex items-center gap-1 text-white">
-                  <Flame className="w-4 h-4 fill-white text-white" />
+                  <span
+                    aria-hidden="true"
+                    className="block w-4 h-[18px] bg-white"
+                    style={{
+                      WebkitMaskImage: "url('/streak-flame.png')",
+                      maskImage: "url('/streak-flame.png')",
+                      WebkitMaskRepeat: 'no-repeat',
+                      maskRepeat: 'no-repeat',
+                      WebkitMaskPosition: 'center',
+                      maskPosition: 'center',
+                      WebkitMaskSize: 'contain',
+                      maskSize: 'contain',
+                    }}
+                  />
                   <span className="text-base font-bold leading-none">7</span>
                 </div>
                 <img
@@ -278,10 +292,27 @@ function IosWidgetCodePreview() {
 
 export default function CalendarIntroModal({ isOpen, streak, onClose }: CalendarIntroModalProps) {
   const [step, setStep] = useState<0 | 1>(0);
+  const [tierIdx, setTierIdx] = useState<number>(0);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
-    if (isOpen) setStep(0);
+    if (isOpen) {
+      setStep(0);
+      setTierIdx(0);
+    }
   }, [isOpen]);
+
+  // Smoothly cycle through all 5 official streak colors (pink -> red -> green -> blue -> gold)
+  useEffect(() => {
+    if (!isOpen || step !== 0 || prefersReducedMotion) return;
+    const interval = setInterval(() => {
+      setTierIdx((prev) => (prev + 1) % STREAK_MILESTONES.length);
+    }, 1350);
+    return () => clearInterval(interval);
+  }, [isOpen, step, prefersReducedMotion]);
+
+  const activeMilestone = STREAK_MILESTONES[tierIdx] ?? STREAK_MILESTONES[0];
+  const activeVisual = getStreakVisualForTier(activeMilestone.tier);
 
   return (
     <AnimatePresence>
@@ -290,17 +321,30 @@ export default function CalendarIntroModal({ isOpen, streak, onClose }: Calendar
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
+            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.16 }}
             onClick={onClose}
             className="fixed inset-0 bg-black/55 backdrop-blur-md"
           />
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 18 }}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0, transition: { duration: 0.12 } }
+                : { opacity: 0, scale: 0.95, y: 10, transition: { duration: 0.13, ease: [0.4, 0, 1, 1] } }
+            }
             transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+            drag={prefersReducedMotion ? false : 'y'}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0.08, bottom: 0.25 }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y > 90 || info.velocity.y > 420) {
+                haptics.tap();
+                onClose();
+              }
+            }}
             className="relative z-10 w-full max-w-[360px] rounded-[30px] bg-[var(--card-bg)] border border-[var(--border-color)] shadow-2xl p-5 overflow-hidden"
           >
             <button
@@ -310,9 +354,9 @@ export default function CalendarIntroModal({ isOpen, streak, onClose }: Calendar
                 onClose();
               }}
               aria-label="Cerrar"
-              className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-[var(--background-secondary)] flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)] active:scale-90 transition-transform cursor-pointer"
+              className="absolute top-3 right-3 z-20 w-11 h-11 rounded-full flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--background-secondary)] active:scale-90 transition-all cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
 
             <AnimatePresence mode="wait">
@@ -321,22 +365,119 @@ export default function CalendarIntroModal({ isOpen, streak, onClose }: Calendar
                   key="step-streak"
                   initial={{ opacity: 0, x: -16 }}
                   animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -16 }}
+                  exit={{ opacity: 0, x: -16, transition: { duration: 0.13 } }}
                   transition={{ duration: 0.2 }}
                   className="flex flex-col items-center text-center pt-3"
                 >
-                  {/* Animated Streak Flame Badge */}
-                  <div className="relative mb-4">
+                  {/* Animated Official Streak Flame Stage with Color-Cycling Evolution */}
+                  <div className="relative mb-4 flex flex-col items-center">
                     <motion.div
-                      animate={{ scale: [1, 1.07, 1] }}
-                      transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-                      className="w-24 h-24 rounded-[28px] bg-[#FF66C4]/12 border border-[#FF66C4]/25 flex flex-col items-center justify-center gap-0.5"
+                      animate={{
+                        backgroundColor: `${activeVisual.color}18`,
+                        borderColor: `${activeVisual.color}38`,
+                      }}
+                      transition={{ duration: 0.45, ease: 'easeInOut' }}
+                      className="relative w-32 h-28 rounded-[28px] border flex items-center justify-center gap-1.5 overflow-hidden"
                     >
-                      <Flame className="w-10 h-10 text-[#FF66C4] fill-[#FF66C4]" />
-                      <span className="text-xl font-bold text-[#FF66C4] leading-none">
-                        {Math.max(1, streak)}
-                      </span>
+                      {/* Breathing radial halo tinted to active tier color */}
+                      <motion.span
+                        aria-hidden="true"
+                        animate={
+                          prefersReducedMotion
+                            ? { opacity: activeVisual.hasGlow ? 0.24 : 0.12 }
+                            : {
+                                opacity: activeVisual.hasGlow ? [0.22, 0.38, 0.22] : [0.1, 0.18, 0.1],
+                                scale: [0.95, 1.08, 0.95],
+                              }
+                        }
+                        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                        className="pointer-events-none absolute w-36 h-36 rounded-full"
+                        style={{
+                          background: `radial-gradient(circle, ${activeVisual.color} 0%, transparent 68%)`,
+                        }}
+                      />
+
+                      {/* Official /streak-flame.png mask silhouette with smooth color evolution */}
+                      <motion.div
+                        key={`flame-pop-${tierIdx}`}
+                        initial={prefersReducedMotion ? false : { scale: 0.88, y: 2 }}
+                        animate={{ scale: [1, 1.1, 1], y: [0, -3, 0] }}
+                        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                        className="relative z-10 flex items-center justify-center"
+                        style={{
+                          filter: activeVisual.hasGlow
+                            ? `drop-shadow(${activeVisual.glowShadow})`
+                            : undefined,
+                        }}
+                      >
+                        <motion.span
+                          aria-hidden="true"
+                          animate={{ backgroundColor: activeVisual.color }}
+                          transition={{ duration: 0.45, ease: 'easeInOut' }}
+                          className="block w-[50px] h-[58px]"
+                          style={{
+                            WebkitMaskImage: "url('/streak-flame.png')",
+                            maskImage: "url('/streak-flame.png')",
+                            WebkitMaskRepeat: 'no-repeat',
+                            maskRepeat: 'no-repeat',
+                            WebkitMaskPosition: 'center',
+                            maskPosition: 'center',
+                            WebkitMaskSize: 'contain',
+                            maskSize: 'contain',
+                          }}
+                        />
+                      </motion.div>
+
+                      {/* Rolling puffy milestone number */}
+                      <div className="relative z-10 h-11 min-w-[42px] flex items-center justify-center overflow-hidden">
+                        <AnimatePresence mode="popLayout" initial={false}>
+                          <motion.span
+                            key={activeMilestone.days}
+                            initial={prefersReducedMotion ? { opacity: 0 } : { y: 16, opacity: 0, scale: 0.85 }}
+                            animate={{ y: 0, opacity: 1, scale: 1 }}
+                            exit={prefersReducedMotion ? { opacity: 0 } : { y: -16, opacity: 0, scale: 0.85 }}
+                            transition={{ type: 'spring', stiffness: 440, damping: 28 }}
+                            className="text-[32px] font-bold tabular-nums leading-none tracking-tight select-none"
+                            style={{
+                              color: activeVisual.color,
+                              fontFamily: 'var(--font-bubble), ui-rounded, "SF Pro Rounded", sans-serif',
+                            }}
+                          >
+                            {activeMilestone.days}
+                          </motion.span>
+                        </AnimatePresence>
+                      </div>
                     </motion.div>
+
+                    {/* Interactive milestone color progression dots */}
+                    <div className="mt-2.5 flex items-center gap-2">
+                      {STREAK_MILESTONES.map((m, idx) => {
+                        const v = getStreakVisualForTier(m.tier);
+                        const isCurrent = idx === tierIdx;
+                        return (
+                          <button
+                            key={m.days}
+                            type="button"
+                            onClick={() => {
+                              haptics.tap();
+                              setTierIdx(idx);
+                            }}
+                            aria-label={`${m.days} días`}
+                            className="p-1 cursor-pointer"
+                          >
+                            <motion.span
+                              animate={{
+                                scale: isCurrent ? 1.25 : 1,
+                                opacity: isCurrent ? 1 : 0.45,
+                              }}
+                              transition={{ type: 'spring', stiffness: 480, damping: 28 }}
+                              className="block w-2.5 h-2.5 rounded-full"
+                              style={{ backgroundColor: v.color }}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <h2 className="text-xl font-bold tracking-tight text-[var(--foreground)]">
@@ -348,24 +489,32 @@ export default function CalendarIntroModal({ isOpen, streak, onClose }: Calendar
                     llama evoluciona de color a los 7, 30, 50 y 100 días.
                   </p>
 
-                  <button
+                  {streak > 0 && (
+                    <p className="mt-1.5 text-xs font-semibold text-[#FF66C4]">
+                      Racha actual: {streak} {streak === 1 ? 'día' : 'días'}
+                    </p>
+                  )}
+
+                  <motion.button
                     type="button"
+                    whileTap={prefersReducedMotion ? undefined : { scaleX: 1.04, scaleY: 0.94 }}
+                    transition={{ duration: 0.09 }}
                     onClick={() => {
                       haptics.selection();
                       setStep(1);
                     }}
-                    className="mt-6 w-full py-3.5 rounded-full bg-[#FF66C4] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md active:scale-[0.97] transition-transform cursor-pointer"
+                    className="mt-6 w-full py-3.5 rounded-full bg-[#FF66C4] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md cursor-pointer"
                   >
                     <span>Siguiente</span>
                     <ArrowRight className="w-4 h-4" />
-                  </button>
+                  </motion.button>
                 </motion.div>
               ) : (
                 <motion.div
                   key="step-widget"
                   initial={{ opacity: 0, x: 16 }}
                   animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 16 }}
+                  exit={{ opacity: 0, x: 16, transition: { duration: 0.13 } }}
                   transition={{ duration: 0.2 }}
                   className="flex flex-col items-center text-center pt-1"
                 >
@@ -379,16 +528,18 @@ export default function CalendarIntroModal({ isOpen, streak, onClose }: Calendar
                     Verás tu outfit del día y tu racha directamente en la pantalla de inicio.
                   </p>
 
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={prefersReducedMotion ? undefined : { scaleX: 1.04, scaleY: 0.94 }}
+                    transition={{ duration: 0.09 }}
                     onClick={() => {
                       haptics.success();
                       onClose();
                     }}
-                    className="mt-5 w-full py-3.5 rounded-full bg-[#FF66C4] text-white text-sm font-bold shadow-md active:scale-[0.97] transition-transform cursor-pointer"
+                    className="mt-5 w-full py-3.5 rounded-full bg-[#FF66C4] text-white text-sm font-bold shadow-md cursor-pointer"
                   >
                     Entendido
-                  </button>
+                  </motion.button>
                 </motion.div>
               )}
             </AnimatePresence>

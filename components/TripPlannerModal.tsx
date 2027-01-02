@@ -8,6 +8,7 @@ import { haptics } from '@/lib/haptic';
 import InteractiveOutfitViewer from '@/components/InteractiveOutfitViewer';
 import { getTripDates, type UserTrip } from '@/lib/trips/userTrips';
 import { useLanguageStore } from '@/store/languageStore';
+import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 import type { DailyWeatherEntry } from '@/app/api/weather/route';
 
 interface TripPlannerModalProps {
@@ -188,13 +189,15 @@ export default function TripPlannerModal({
   const tripDates = trip ? getTripDates(trip) : [];
   const missingDaysCount = tripDates.filter((d) => (calendarData[d]?.length || 0) === 0).length;
 
+  useBodyScrollLock(Boolean(mode));
+
   return (
     <AnimatePresence>
       {mode && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          exit={{ opacity: 0, transition: { duration: 0.14 } }}
           transition={{ duration: 0.16 }}
           className="fixed inset-0 z-[6050] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={onClose}
@@ -202,13 +205,13 @@ export default function TripPlannerModal({
           <motion.div
             initial={{ y: '100%', opacity: 0.9 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: '100%', opacity: 0.9 }}
+            exit={{ y: '100%', opacity: 0.9, transition: { duration: 0.15, ease: [0.4, 0, 1, 1] } }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
             className="w-full sm:max-w-lg bg-[var(--card-bg)] rounded-t-3xl sm:rounded-3xl border border-[var(--border-color)] shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden"
           >
             {mode === 'create' ? (
-              <form onSubmit={handleCreateSubmit} className="p-5 sm:p-6 space-y-5 overflow-y-auto">
+              <form onSubmit={handleCreateSubmit} className="p-5 sm:p-6 space-y-5 overflow-y-auto scroll-rubber-band">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-full bg-sky-500/15 text-sky-500 flex items-center justify-center">
