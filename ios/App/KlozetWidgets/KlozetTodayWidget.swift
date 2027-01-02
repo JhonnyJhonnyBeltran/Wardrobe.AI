@@ -301,9 +301,9 @@ struct KlozetTodayWidgetView: View {
     private var sadRememberMeLayout: some View {
         let midnightPurpleGradient = LinearGradient(
             gradient: Gradient(colors: [
-                Color(red: 0.09, green: 0.03, blue: 0.18),
-                Color(red: 0.18, green: 0.06, blue: 0.33),
-                Color(red: 0.29, green: 0.09, blue: 0.48)
+                Color(red: 0.16, green: 0.06, blue: 0.30),
+                Color(red: 0.28, green: 0.11, blue: 0.49),
+                Color(red: 0.43, green: 0.17, blue: 0.67)
             ]),
             startPoint: .top,
             endPoint: .bottom
@@ -323,23 +323,23 @@ struct KlozetTodayWidgetView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .padding(.horizontal, 8)
-                    .padding(.top, h * 0.18)
+                    .padding(.top, h * 0.16)
 
                 // Bottom-left real 3D crying Black Kloe tilted slightly
                 Image("KloeBlackCrying")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: w * 0.64, height: h * 0.72)
+                    .frame(width: w * 0.62, height: h * 0.70)
                     .rotationEffect(.degrees(8))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .offset(x: -w * 0.07, y: h * 0.11)
+                    .offset(x: -w * 0.08, y: h * 0.11)
 
-                // Bottom-right real 3D Glossy Pink-Purple Broken Heart
+                // Bottom-right large real 3D Glossy Pink-Purple Broken Heart
                 Image("WidgetBrokenHeart")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: w * 0.42, height: h * 0.36)
-                    .shadow(color: Color(red: 1.0, green: 0.25, blue: 0.70).opacity(0.30), radius: 6, y: 3)
+                    .frame(width: w * 0.39, height: h * 0.34)
+                    .shadow(color: Color(red: 1.0, green: 0.25, blue: 0.70).opacity(0.35), radius: 7, y: 3)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(.trailing, 10)
                     .padding(.bottom, 20)
