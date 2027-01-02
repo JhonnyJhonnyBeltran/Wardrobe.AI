@@ -17,7 +17,7 @@ const COOKIE_OPTIONS = {
   sameSite: 'lax' as const,
 };
 
-const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
+const DEFAULT_FETCH_TIMEOUT_MS = 8_000;
 const STORAGE_UPLOAD_TIMEOUT_MS = 35_000;
 
 const fetchWithTimeout: typeof fetch = async (input, init) => {

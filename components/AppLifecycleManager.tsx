@@ -31,6 +31,8 @@ export default function AppLifecycleManager() {
     // Safety ref to prevent double-firing in strict mode
     const isWakingRef = useRef(false);
     const wasOfflineRef = useRef(typeof navigator !== 'undefined' ? !navigator.onLine : false);
+    const userIdRef = useRef<string | null>(user?.id ?? null);
+    userIdRef.current = user?.id ?? null;
 
     // Register Service Worker for silent offline caching + silent revalidation when connection returns
     useEffect(() => {
@@ -40,7 +42,12 @@ export default function AppLifecycleManager() {
             navigator.serviceWorker.register('/sw.js').catch(() => {});
         }
 
+        let onlineDebounceTimer: ReturnType<typeof setTimeout> | null = null;
         const handleOffline = () => {
+            if (onlineDebounceTimer) {
+                clearTimeout(onlineDebounceTimer);
+                onlineDebounceTimer = null;
+            }
             wasOfflineRef.current = true;
             setIsOnline(false);
         };
@@ -48,24 +55,30 @@ export default function AppLifecycleManager() {
         const handleOnline = () => {
             wasOfflineRef.current = false;
             setIsOnline(true);
-            try {
-                useProfileStore.getState().invalidate();
-            } catch {}
-            supabase.auth.getSession().catch(() => {});
-            triggerRefetch();
-            if (user?.id) {
-                refreshProfile().catch(() => {});
+            if (onlineDebounceTimer) clearTimeout(onlineDebounceTimer);
+            onlineDebounceTimer = setTimeout(() => {
                 try {
-                    useRealtimeStore.getState().checkActivity(user.id);
+                    useProfileStore.getState().invalidate();
                 } catch {}
-            }
+                supabase.auth.getSession().catch(() => {});
+                triggerRefetch();
+                const uid = userIdRef.current;
+                if (uid) {
+                    refreshProfile().catch(() => {});
+                    try {
+                        useRealtimeStore.getState().checkActivity(uid);
+                    } catch {}
+                }
+            }, 1200);
         };
 
         setIsOnline(navigator.onLine);
         window.addEventListener('offline', handleOffline);
         window.addEventListener('online', handleOnline);
 
-        // Block Safari/WKWebView page-level pinch-zoom (does not interfere with canvas touchstart/touchmove)
+        const isNative = Capacitor.isNativePlatform();
+
+        // Block Safari mobile web page-level pinch-zoom (on native iOS SceneDelegate already disables pinch zoom)
         const preventPageGestureZoom = (e: Event) => {
             e.preventDefault();
         };
@@ -91,15 +104,18 @@ export default function AppLifecycleManager() {
             }
         };
 
-        document.addEventListener('gesturestart', preventPageGestureZoom, { passive: false });
-        document.addEventListener('gesturechange', preventPageGestureZoom, { passive: false });
-        document.addEventListener('gestureend', preventPageGestureZoom, { passive: false });
+        if (!isNative) {
+            document.addEventListener('gesturestart', preventPageGestureZoom, { passive: false });
+            document.addEventListener('gesturechange', preventPageGestureZoom, { passive: false });
+            document.addEventListener('gestureend', preventPageGestureZoom, { passive: false });
+        }
         document.addEventListener('visibilitychange', onVisibilityReset);
         window.addEventListener('pageshow', resetStuckViewportZoom);
         window.addEventListener('focus', resetStuckViewportZoom);
 
+        let cancelled = false;
         let capListener: { remove: () => Promise<void> } | null = null;
-        if (Capacitor.isNativePlatform()) {
+        if (isNative) {
             CapacitorApp.addListener('appStateChange', ({ isActive }) => {
                 if (isActive) {
                     resetStuckViewportZoom();
@@ -110,16 +126,24 @@ export default function AppLifecycleManager() {
                     handleOffline();
                 }
             }).then((handle) => {
-                capListener = handle;
+                if (cancelled) {
+                    handle.remove().catch(() => {});
+                } else {
+                    capListener = handle;
+                }
             }).catch(() => {});
         }
 
         return () => {
+            cancelled = true;
+            if (onlineDebounceTimer) clearTimeout(onlineDebounceTimer);
             window.removeEventListener('offline', handleOffline);
             window.removeEventListener('online', handleOnline);
-            document.removeEventListener('gesturestart', preventPageGestureZoom);
-            document.removeEventListener('gesturechange', preventPageGestureZoom);
-            document.removeEventListener('gestureend', preventPageGestureZoom);
+            if (!isNative) {
+                document.removeEventListener('gesturestart', preventPageGestureZoom);
+                document.removeEventListener('gesturechange', preventPageGestureZoom);
+                document.removeEventListener('gestureend', preventPageGestureZoom);
+            }
             document.removeEventListener('visibilitychange', onVisibilityReset);
             window.removeEventListener('pageshow', resetStuckViewportZoom);
             window.removeEventListener('focus', resetStuckViewportZoom);
@@ -127,7 +151,7 @@ export default function AppLifecycleManager() {
                 capListener.remove().catch(() => {});
             }
         };
-    }, [triggerRefetch, setIsOnline, refreshProfile, user]);
+    }, [triggerRefetch, setIsOnline, refreshProfile]);
 
     // Global native deep link listener for OAuth return
     useEffect(() => {
@@ -186,9 +210,15 @@ export default function AppLifecycleManager() {
         );
     }, [user]);
 
-    // Ensure scroll lock is safely reset on route transitions
+    // Ensure scroll locks & global overlays are safely reset on route transitions
+    // without restoring the previous page's scroll Y onto the new route.
     useEffect(() => {
-        forceUnlockBodyScroll();
+        forceUnlockBodyScroll(false);
+        const ui = useUiStore.getState();
+        ui.closeFolderModal();
+        ui.closePremiumModal();
+        ui.closeModal();
+        ui.setTabBarHidden(false);
     }, [pathname]);
 
     useEffect(() => {
@@ -202,7 +232,8 @@ export default function AppLifecycleManager() {
             
             const recoveredFromOffline = wasOfflineRef.current;
             const now = Date.now();
-            const timeSinceLastFocus = now - lastFocusTimestamp;
+            const lastFocus = useUiStore.getState().lastFocusTimestamp;
+            const timeSinceLastFocus = now - lastFocus;
             
             if (recoveredFromOffline || timeSinceLastFocus > 2 * 60 * 1000) {
                 isWakingRef.current = true;
@@ -217,7 +248,7 @@ export default function AppLifecycleManager() {
                     triggerRefetch();
                     
                     // 2. Proactively refresh auth session to prevent "Access Required" glitches
-                    if (user) {
+                    if (userIdRef.current) {
                         await refreshProfile();
                     }
                 } catch {
@@ -287,122 +318,12 @@ export default function AppLifecycleManager() {
             window.removeEventListener('error', onResourceError, true);
             window.removeEventListener('unhandledrejection', onUnhandledRejection);
         };
-    }, [triggerRefetch, lastFocusTimestamp, setLastFocusTimestamp, refreshProfile, user]);
+    }, [triggerRefetch, setLastFocusTimestamp, setIsOnline, refreshProfile]);
 
-    // Global springy rubber-band overscroll for all inner scrollable modals, bottom sheets, drawers, and lists
-    useEffect(() => {
-        if (typeof window === 'undefined') return;
-        const prefersReduced =
-            window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (prefersReduced) return;
-
-        const MAX_OFFSET = 42;
-        let activeEl: HTMLElement | null = null;
-        let startY = 0;
-        let startX = 0;
-        let pulling = false;
-        let currentOffset = 0;
-        const snapTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
-
-        const findScrollableContainer = (target: EventTarget | null): HTMLElement | null => {
-            let node = target as HTMLElement | null;
-            while (node && node !== document.body && node !== document.documentElement) {
-                if (
-                    node.dataset?.noRubberBand === 'true' ||
-                    node.classList?.contains('touch-none')
-                ) {
-                    return null;
-                }
-                const style = window.getComputedStyle(node);
-                const oy = style.overflowY;
-                if ((oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight + 2) {
-                    return node;
-                }
-                node = node.parentElement;
-            }
-            return null;
-        };
-
-        const rubberDamp = (delta: number): number => {
-            const sign = delta < 0 ? -1 : 1;
-            const absDelta = Math.abs(delta);
-            return sign * ((1 - 1 / ((absDelta * 0.55) / MAX_OFFSET + 1)) * MAX_OFFSET);
-        };
-
-        const snapBack = (el: HTMLElement) => {
-            const prev = snapTimers.get(el);
-            if (prev) clearTimeout(prev);
-            el.style.transition = 'transform 340ms cubic-bezier(0.22, 1.38, 0.36, 1)';
-            el.style.transform = 'translate3d(0px, 0px, 0px)';
-            const t = setTimeout(() => {
-                el.style.transition = '';
-                el.style.transform = '';
-                snapTimers.delete(el);
-            }, 350);
-            snapTimers.set(el, t);
-        };
-
-        const onTouchStart = (e: TouchEvent) => {
-            if (e.touches.length !== 1) return;
-            const container = findScrollableContainer(e.target);
-            if (!container) {
-                activeEl = null;
-                return;
-            }
-            activeEl = container;
-            startY = e.touches[0].clientY;
-            startX = e.touches[0].clientX;
-            pulling = false;
-            currentOffset = 0;
-            const prev = snapTimers.get(container);
-            if (prev) {
-                clearTimeout(prev);
-                snapTimers.delete(container);
-            }
-        };
-
-        const onTouchMove = (e: TouchEvent) => {
-            if (!activeEl || e.touches.length !== 1) return;
-            const dy = e.touches[0].clientY - startY;
-            const dx = Math.abs(e.touches[0].clientX - startX);
-            if (!pulling && dx > Math.abs(dy) * 1.15) return;
-
-            const atTop = activeEl.scrollTop <= 0;
-            const atBottom = activeEl.scrollTop + activeEl.clientHeight >= activeEl.scrollHeight - 1;
-
-            if ((atTop && dy > 0) || (atBottom && dy < 0)) {
-                pulling = true;
-                currentOffset = rubberDamp(dy);
-                activeEl.style.transition = 'none';
-                activeEl.style.transform = `translate3d(0px, ${currentOffset.toFixed(1)}px, 0px)`;
-            } else if (pulling) {
-                pulling = false;
-                currentOffset = 0;
-                snapBack(activeEl);
-            }
-        };
-
-        const onTouchEnd = () => {
-            if (activeEl && (pulling || Math.abs(currentOffset) > 0.5)) {
-                snapBack(activeEl);
-            }
-            activeEl = null;
-            pulling = false;
-            currentOffset = 0;
-        };
-
-        document.addEventListener('touchstart', onTouchStart, { passive: true });
-        document.addEventListener('touchmove', onTouchMove, { passive: true });
-        document.addEventListener('touchend', onTouchEnd, { passive: true });
-        document.addEventListener('touchcancel', onTouchEnd, { passive: true });
-
-        return () => {
-            document.removeEventListener('touchstart', onTouchStart);
-            document.removeEventListener('touchmove', onTouchMove);
-            document.removeEventListener('touchend', onTouchEnd);
-            document.removeEventListener('touchcancel', onTouchEnd);
-        };
-    }, []);
+    // Native iOS WKWebView (sv.bounces = true, alwaysBounceVertical = true) + CSS
+    // `-webkit-overflow-scrolling: touch` already provides 120Hz hardware rubber-band bounce.
+    // Avoid global document touchstart/touchmove transform mutations which cause forced reflow
+    // and cancel iOS momentum scrolling.
 
     return null;
 }

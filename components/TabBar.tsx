@@ -72,17 +72,19 @@ export default function TabBar() {
     if (href === '/notifications') {
       useRealtimeStore.getState().markActivityAsViewed();
     }
-    if (href !== activeTab) {
-      setActiveTab(href);
-      try {
-        triggerHaptic('medium');
-      } catch {}
-    } else {
+    // Only prevent navigation when already on the committed route (`pathname`),
+    // never on optimistic `activeTab` — otherwise a stalled WiFi RSC transition locks the tab forever.
+    if (pathname === href) {
       e.preventDefault();
       try {
         triggerHaptic('light');
       } catch {}
+      return;
     }
+    setActiveTab(href);
+    try {
+      triggerHaptic('medium');
+    } catch {}
   };
 
   return (

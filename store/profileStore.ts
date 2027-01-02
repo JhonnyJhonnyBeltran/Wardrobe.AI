@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { createDebouncedLocalStorage } from '@/lib/storage/debouncedStorage';
 import { supabase } from '@/lib/supabase/client';
 import * as followService from '@/lib/services/followService';
 
@@ -350,7 +351,7 @@ export const useProfileStore = create<ProfileState>()(
     }),
     {
       name: 'klozet_profile_cache',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => createDebouncedLocalStorage(600)),
       partialize: (state) => ({
         posts: state.posts.slice(0, 40),
         savedPosts: state.savedPosts.slice(0, 40),

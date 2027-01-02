@@ -68,34 +68,9 @@ export default function SmartModelPreloader() {
     };
   }, [pathname, user]);
 
-  useEffect(() => {
-    if (!user || globalWarmupStarted.current) return;
-
-    globalWarmupStarted.current = true;
-
-    const startWarmup = () => {
-      if (isModelLoaded('quality')) return;
-
-      void preloadModel('quality').catch(error => {
-        console.warn('[SmartPreloader] Global warmup failed, will retry on use:', error);
-      });
-    };
-
-    const warmupTimeout = setTimeout(() => {
-      if ('requestIdleCallback' in window) {
-        idleHandleRef.current = window.requestIdleCallback(() => startWarmup(), { timeout: 12000 });
-      } else {
-        startWarmup();
-      }
-    }, 12000);
-
-    return () => {
-      clearTimeout(warmupTimeout);
-      if (idleHandleRef.current && 'cancelIdleCallback' in window) {
-        window.cancelIdleCallback(idleHandleRef.current);
-      }
-    };
-  }, [user]);
+  // Note: Removed unconditional 12s global ONNX/WASM warmup (~84MB) because on iOS WKWebView
+  // (where requestIdleCallback is unavailable) it caused sudden 1-4s main-thread freezes while
+  // scrolling Feed/Search/Closet. Model loads on-demand inside AddItemModal instead.
 
   return null; // Logic-only component
 }

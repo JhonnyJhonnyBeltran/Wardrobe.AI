@@ -346,7 +346,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
           avatar: undefined,
           subscriptionTier: SubscriptionTier.FREE,
           createdAt: new Date(session.user.created_at || Date.now()),
-          styleCompleted: false,
+          styleCompleted: undefined,
           isPrivate: false,
           notificationSettings: {
             popupToasts: true,
@@ -424,10 +424,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
     let isMounted = true;
 
     // Supabase native auth listener.
-    // This will synchronously fire INITIAL_SESSION if a session exists in localStorage.
+    // Defer async DB/auth calls with setTimeout(0) so GoTrue releases its internal
+    // Web Lock before fetchUserProfile runs (prevents lock re-entrancy deadlocks on WKWebView).
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: string, session: Session | null) => {
       if (!isMounted) return;
-      handleSession(session, event);
+      setTimeout(() => {
+        if (isMounted) handleSession(session, event);
+      }, 0);
     });
 
     // Fallback: Just in case INITIAL_SESSION fails to fire due to a bug in Supabase client
@@ -462,9 +465,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const refreshProfile = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await fetchUserProfile(user);
+      // Use cached session first (avoids blocking GoTrue network lock on every focus/online event)
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        await fetchUserProfile(session.user);
       }
     } catch {
       // Preserve cached profile on transient network errors

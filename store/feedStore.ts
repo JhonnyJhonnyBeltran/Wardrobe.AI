@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { createDebouncedLocalStorage } from '@/lib/storage/debouncedStorage';
 import { syncOfflineVaultSection } from '@/lib/offline/syncOfflineVault';
 import { resolveToAbsoluteUrl } from '@/lib/widgets/syncWidget';
 
@@ -80,7 +81,7 @@ export const useFeedStore = create<FeedState>()(
     }),
     {
       name: 'klozet_feed_cache',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => createDebouncedLocalStorage(600)),
       partialize: (state) => ({
         posts: state.posts.slice(0, 40),
         hasMore: state.hasMore,

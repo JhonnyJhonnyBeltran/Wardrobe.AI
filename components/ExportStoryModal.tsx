@@ -13,6 +13,7 @@ import {
   Camera,
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
+import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
 import { hapticLight, hapticSuccess } from '@/lib/utils/haptic';
 import { resolveImageUrl } from '@/lib/imageUtils';
 
@@ -124,16 +125,8 @@ export default function ExportStoryModal({
     setMounted(true);
   }, []);
 
-  // Lock body scroll when modal is open
-  useEffect(() => {
-    if (isOpen) {
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = prevOverflow;
-      };
-    }
-  }, [isOpen]);
+  // Lock body scroll cleanly via shared reference-counted hook
+  useBodyScrollLock(isOpen);
 
   // Normalize items & garments preserving exact outfit canvas positions, scales, rotations, and layer order
   const outfitItems = useMemo(() => {

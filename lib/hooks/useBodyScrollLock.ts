@@ -1,19 +1,14 @@
 import { useEffect } from 'react';
 
 let lockCount = 0;
-let originalOverflow = '';
-let originalPaddingRight = '';
-let originalPosition = '';
-let originalTop = '';
-let originalWidth = '';
-let originalOverscroll = '';
 let lockedScrollY = 0;
 
 /**
- * Safely force-unlocks all body scroll locks
- * Useful during route changes or emergency error recovery
+ * Safely force-unlocks all body/html scroll locks.
+ * Pass `restoreScroll = false` during route changes so the new page is not
+ * scrolled to the previous page's locked Y offset.
  */
-export function forceUnlockBodyScroll() {
+export function forceUnlockBodyScroll(restoreScroll = true) {
     if (typeof window === 'undefined') return;
     lockCount = 0;
     const top = document.body.style.top;
@@ -21,18 +16,21 @@ export function forceUnlockBodyScroll() {
     document.body.style.paddingRight = '';
     document.body.style.position = '';
     document.body.style.top = '';
+    document.body.style.inset = '';
     document.body.style.width = '';
     document.body.style.overscrollBehavior = '';
+    document.documentElement.style.overflow = '';
     document.documentElement.classList.remove('modal-open');
-    if (top) {
-        window.scrollTo(0, parseInt(top || '0', 10) * -1);
+    if (restoreScroll && top) {
+        const y = Math.max(0, parseInt(top || '0', 10) * -1);
+        window.scrollTo({ top: y, left: 0, behavior: 'instant' as ScrollBehavior });
     }
 }
 
 /**
- * Hook to lock body scroll when a modal or drawer is open
- * Uses reference counting so multiple nested modals do not break scroll on close.
- * Uses iOS-tested position:fixed technique to prevent iOS Safari background freeze.
+ * Hook to lock body scroll when a modal or drawer is open.
+ * Uses reference counting and always clears inline lock styles cleanly to ''
+ * (never snapshotting 'fixed'/'hidden' from another page/modal).
  */
 export function useBodyScrollLock(isLocked: boolean) {
     useEffect(() => {
@@ -40,13 +38,6 @@ export function useBodyScrollLock(isLocked: boolean) {
 
         if (lockCount === 0) {
             lockedScrollY = window.scrollY;
-            originalOverflow = document.body.style.overflow;
-            originalPaddingRight = document.body.style.paddingRight;
-            originalPosition = document.body.style.position;
-            originalTop = document.body.style.top;
-            originalWidth = document.body.style.width;
-            originalOverscroll = document.body.style.overscrollBehavior;
-
             const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
 
             document.body.style.position = 'fixed';
@@ -69,16 +60,18 @@ export function useBodyScrollLock(isLocked: boolean) {
 
             if (lockCount === 0) {
                 const prevTop = document.body.style.top;
-                document.body.style.position = originalPosition || '';
-                document.body.style.top = originalTop || '';
-                document.body.style.width = originalWidth || '';
-                document.body.style.overflow = originalOverflow || '';
-                document.body.style.paddingRight = originalPaddingRight || '';
-                document.body.style.overscrollBehavior = originalOverscroll || '';
+                document.body.style.position = '';
+                document.body.style.top = '';
+                document.body.style.inset = '';
+                document.body.style.width = '';
+                document.body.style.overflow = '';
+                document.body.style.paddingRight = '';
+                document.body.style.overscrollBehavior = '';
+                document.documentElement.style.overflow = '';
                 document.documentElement.classList.remove('modal-open');
 
-                const restoreY = prevTop ? parseInt(prevTop, 10) * -1 : lockedScrollY;
-                window.scrollTo(0, restoreY);
+                const restoreY = prevTop ? Math.max(0, parseInt(prevTop, 10) * -1) : lockedScrollY;
+                window.scrollTo({ top: restoreY, left: 0, behavior: 'instant' as ScrollBehavior });
             }
         };
     }, [isLocked]);

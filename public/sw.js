@@ -1,10 +1,16 @@
 // Service Worker for Klozet — Offline Caching (Static, Media & Pages) + Web Push
 // Pure vanilla JavaScript (ES6)
 
-const STATIC_CACHE = 'klozet-static-v2';
-const MEDIA_CACHE = 'klozet-media-v2';
-const PAGES_CACHE = 'klozet-pages-v2';
+const STATIC_CACHE = 'klozet-static-v3';
+const MEDIA_CACHE = 'klozet-media-v3';
+const PAGES_CACHE = 'klozet-pages-v3';
 const MAX_MEDIA_ENTRIES = 220;
+
+function fetchWithTimeout(req, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(req, { signal: controller.signal }).finally(() => clearTimeout(timer));
+}
 
 const PRECACHE_ASSETS = [
   '/k-bubble-black.png',
@@ -68,20 +74,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Never intercept API routes or Supabase auth/REST database mutations
-  if (url.pathname.startsWith('/api/')) return;
+  // Never intercept /sw.js, Next.js RSC/prefetch payloads, API routes, or Supabase DB/auth calls
+  if (
+    url.pathname === '/sw.js' ||
+    url.pathname.startsWith('/api/') ||
+    url.searchParams.has('_rsc') ||
+    req.headers.get('rsc') === '1' ||
+    req.headers.has('next-router-prefetch')
+  ) {
+    return;
+  }
   if (url.hostname.includes('supabase.co') && !url.pathname.includes('/storage/v1/object/public/')) {
     return;
   }
 
-  // 1. Supabase public garment/outfit/avatar images -> Cache-First with bounded storage
+  // 1. Supabase public garment/outfit/avatar images -> Cache-First with bounded timeout
   if (url.hostname.includes('supabase.co') && url.pathname.includes('/storage/v1/object/public/')) {
     event.respondWith(
       caches.open(MEDIA_CACHE).then(async (cache) => {
         const cached = await cache.match(req);
         if (cached) return cached;
         try {
-          const networkRes = await fetch(req);
+          const networkRes = await fetchWithTimeout(req, 8000);
           if (networkRes && networkRes.ok) {
             cache.put(req, networkRes.clone());
             trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES);
@@ -98,17 +112,17 @@ self.addEventListener('fetch', (event) => {
   // Only cache same-origin static assets and navigations below
   if (url.origin !== self.location.origin) return;
 
-  // 2. Next.js static chunks, icons, brand PNGs, fonts -> Cache-First
+  // 2. Next.js hashed static chunks, icons, brand PNGs, fonts -> Cache-First with timeout
   if (
     url.pathname.startsWith('/_next/static/') ||
-    /\.(png|jpg|jpeg|webp|svg|woff2|woff|css|js)$/i.test(url.pathname)
+    /\.(png|jpg|jpeg|webp|svg|woff2|woff)$/i.test(url.pathname)
   ) {
     event.respondWith(
       caches.open(STATIC_CACHE).then(async (cache) => {
         const cached = await cache.match(req);
         if (cached) return cached;
         try {
-          const networkRes = await fetch(req);
+          const networkRes = await fetchWithTimeout(req, 8000);
           if (networkRes && networkRes.ok) {
             cache.put(req, networkRes.clone());
           }
@@ -121,12 +135,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. App HTML page navigations -> Network-First with instant cached fallback when offline
+  // 3. App HTML page navigations -> Network-First (4s timeout) with instant cached fallback on flaky WiFi
   if (req.mode === 'navigate') {
     event.respondWith(
       caches.open(PAGES_CACHE).then(async (cache) => {
         try {
-          const networkRes = await fetch(req);
+          const networkRes = await fetchWithTimeout(req, 4000);
           if (networkRes && networkRes.ok) {
             cache.put(req, networkRes.clone());
           }

@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Capacitor } from '@capacitor/core';
 import { triggerHaptic } from '@/lib/haptic';
 
@@ -16,13 +16,18 @@ const SESSION_FLAG = 'klozet_launch_splash_done';
  * - Runs strictly once per cold app session and unmounts cleanly afterwards.
  */
 export default function LaunchSplashOverlay() {
-  const prefersReducedMotion = useReducedMotion();
+  const startedRef = useRef(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [visible, setVisible] = useState(false);
   const [stage, setStage] = useState<'hold' | 'anticipation' | 'expand'>('hold');
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || startedRef.current) return;
+    startedRef.current = true;
+
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    setPrefersReducedMotion(reduced);
 
     // Detect dark mode synchronously (DOM class, persisted theme preference, or OS preference)
     try {
@@ -52,7 +57,7 @@ export default function LaunchSplashOverlay() {
         .catch(() => {});
     }
 
-    if (prefersReducedMotion) {
+    if (reduced) {
       const tEnd = window.setTimeout(() => setVisible(false), 240);
       return () => window.clearTimeout(tEnd);
     }
@@ -70,7 +75,7 @@ export default function LaunchSplashOverlay() {
       } catch {}
     }, 220);
 
-    // Unmount cleanly after expansion finishes
+    // Unmount cleanly after expansion finishes (failsafe guarantees splash can never stick)
     const tUnmount = window.setTimeout(() => {
       setVisible(false);
     }, 760);
@@ -80,7 +85,7 @@ export default function LaunchSplashOverlay() {
       window.clearTimeout(tExpand);
       window.clearTimeout(tUnmount);
     };
-  }, [prefersReducedMotion]);
+  }, []);
 
   return (
     <AnimatePresence>

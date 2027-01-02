@@ -55,7 +55,7 @@ function PostCard({
     const [isLikedState, setIsLikedState] = useState(post.isLiked || false);
     const [likesCountState, setLikesCountState] = useState(post.likes || 0);
     const [showPreviewModal, setShowPreviewModal] = useState(false);
-    const { showSaveToast, openFolderModal, triggerRefetch } = useUiStore();
+    // Use getState() in handlers instead of subscribing all 40-80+ PostCards to the entire useUiStore
     const { burst: likeBurst, triggerBurst: triggerLikeBurst } = useLikeBurst();
     const router = useRouter();
 
@@ -72,6 +72,12 @@ function PostCard({
         setIsLikedState(post.isLiked || false);
         setLikesCountState(post.likes || 0);
     }, [post.isLiked, post.likes]);
+
+    useEffect(() => {
+        return () => {
+            if (longPressTimer.current) clearTimeout(longPressTimer.current);
+        };
+    }, []);
 
     const handleTouchStart = () => {
         isLongPressedRef.current = false;
@@ -141,12 +147,12 @@ function PostCard({
         setIsSavedState(!previousState);
 
         if (!previousState) {
-            showSaveToast({
+            useUiStore.getState().showSaveToast({
                 message: "Guardado",
                 actionLabel: "Añadir a carpeta",
                 onAction: () => {
                     setShowPreviewModal(false);
-                    openFolderModal(post.id);
+                    useUiStore.getState().openFolderModal(post.id);
                 }
             });
 
@@ -157,7 +163,6 @@ function PostCard({
                     body: JSON.stringify({ post_id: post.id })
                 });
                 if (!res.ok) throw new Error('Save failed');
-                triggerRefetch();
             } catch (err) {
                 console.error(err);
                 setIsSavedState(previousState);
@@ -168,7 +173,6 @@ function PostCard({
             try {
                 const res = await fetch(`/api/saves?post_id=${post.id}`, { method: 'DELETE' });
                 if (!res.ok) throw new Error('Unsave failed');
-                triggerRefetch();
             } catch (err) {
                 console.error(err);
                 setIsSavedState(previousState);

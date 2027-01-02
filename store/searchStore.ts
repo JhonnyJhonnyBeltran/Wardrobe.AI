@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { createDebouncedLocalStorage } from '@/lib/storage/debouncedStorage';
 import { type Post } from '@/components/Feed/PostCard';
 
 export interface SearchUserProfile {
@@ -123,7 +124,7 @@ export const useSearchStore = create<SearchState>()(
     }),
     {
       name: 'klozet_search_cache',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => createDebouncedLocalStorage(600)),
       partialize: (state) => ({
         explorePosts: state.explorePosts.slice(0, 40),
         lastFetchedAt: state.lastFetchedAt,

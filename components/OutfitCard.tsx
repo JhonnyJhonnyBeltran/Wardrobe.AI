@@ -170,8 +170,9 @@ const OutfitCard = ({ outfit, isLocked = false, selectionMode = false, isSelecte
                                             <img
                                                 src={imgSrc}
                                                 alt={item.name || 'Prenda'}
-                                                className="w-full h-auto object-contain drop-shadow-md pointer-events-none"
+                                                className="w-full h-auto object-contain pointer-events-none"
                                                 loading="lazy"
+                                                decoding="async"
                                                 onError={(e) => {
                                                     const target = e.target as HTMLImageElement;
                                                     target.style.display = 'none';
@@ -193,6 +194,7 @@ const OutfitCard = ({ outfit, isLocked = false, selectionMode = false, isSelecte
                             alt={outfit.name}
                             className="w-full h-full object-cover dark:mix-blend-normal"
                             loading="lazy"
+                            decoding="async"
                             onError={() => setImageError(true)}
                         />
                     ) : (
@@ -210,8 +212,9 @@ const OutfitCard = ({ outfit, isLocked = false, selectionMode = false, isSelecte
                                                 <img
                                                     src={imgSrc}
                                                     alt={item.name}
-                                                    className="w-full h-full object-contain drop-shadow-sm"
+                                                    className="w-full h-full object-contain"
                                                     loading="lazy"
+                                                    decoding="async"
                                                     onError={(e) => {
                                                         const target = e.target as HTMLImageElement;
                                                         target.style.display = 'none';

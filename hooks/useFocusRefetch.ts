@@ -13,12 +13,15 @@ import { useUiStore } from '@/store/uiStore';
 export function useFocusRefetch(onRefetch: () => void, dependencies: any[] = []) {
     const refetchTrigger = useUiStore((state) => state.refetchTrigger);
     const lastRefetchTrigger = useRef(refetchTrigger);
+    const onRefetchRef = useRef(onRefetch);
+    onRefetchRef.current = onRefetch;
 
     useEffect(() => {
         // If the global refetch trigger has incremented, it means focus was regained
         if (refetchTrigger > lastRefetchTrigger.current) {
-            onRefetch();
             lastRefetchTrigger.current = refetchTrigger;
+            onRefetchRef.current();
         }
-    }, [refetchTrigger, onRefetch, ...dependencies]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [refetchTrigger, ...dependencies]);
 }

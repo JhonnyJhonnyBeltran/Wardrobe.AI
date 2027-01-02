@@ -71,7 +71,6 @@ export default function SaveModal() {
       });
       const data = await response.json();
 
-      triggerRefetch();
       closeFolderModal();
       showSaveToast({ message: `Guardado en ${folderName}` });
     } catch (error) {
